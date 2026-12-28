@@ -70,8 +70,8 @@ def false_statements(text: str, bs: list[chess.Board], you: chess.Color, foe: st
         out.append("no mate anywhere")
     for m in re.finditer(r"\b(?:down|lost|lose|loses|up|win|wins|won) (?:a|the|your|her|his) (?:whole )?(queen|rook|bishop|knight|pawn|piece)\b", t, re.I):
         word = m.group(1).lower()
-        if re.search(r"\b(?:nobody|no one|neither|without|not|never)\b", t[: m.start()][-30:], re.I):
-            continue
+        if re.search(r"\b(?:nobody|no one|neither|without|not|never)\b", t[: m.start()][-30:], re.I) or word == "up" and re.search(r"\bpick(?:s|ed|ing)? $", t[: m.start()], re.I):
+            continue  # "when you picked up the knight" is about a hand
         kinds = {2, 3} if word == "piece" else {PIECE[word]}
         gone = {k for k in range(1, 6) for a in bs for b in bs if a.ply() == b.ply() - 1 and any(len(b.pieces(k, c)) < len(a.pieces(k, c)) for c in (True, False))}
         if not kinds & gone:
