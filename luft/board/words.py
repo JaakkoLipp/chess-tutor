@@ -81,9 +81,9 @@ def say(board: chess.Board, move: chess.Move, names: Names | None = None) -> str
     owner = f"{names.owner(piece.color)} " if names else ""
     if len(twins | {move.from_square}) > 1:
         name, owner = f"{name} on {chess.square_name(move.from_square)}", owner or "the "
-    how = "takes" if board.is_capture(move) else "to"
+    how = "takes" if board.is_capture(move) else "goes to" if names and move.promotion else "to"
     passing = " en passant" if board.is_en_passant(move) else ""
-    crown = f", becoming a {chess.piece_name(move.promotion)}" if move.promotion else ""
+    crown = f"{' and becomes' if names else ', becoming'} a {chess.piece_name(move.promotion)}" if move.promotion else ""  # with an owner it is a sentence
     return f"{owner}{name} {how} {target}{passing}{crown}{end}"
 
 

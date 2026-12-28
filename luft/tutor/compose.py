@@ -1104,10 +1104,9 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "your_words": (  # what comes next is a finding they had made themselves, in their own words
         "You put your finger on it yourself.",
-        "You knew that yourself.",
-        "That was your own finding, and it was right.",
-        "You had it before I did.",
-        "Nobody had to tell you.",
+        "You told me yourself how it came about.",
+        "How that happened, you knew without me.",
+        "Your own words fit it best.",
     ),
     "second_time": (  # the same thinking error twice on one day, both in the notebook
         "That is the second time today: {about}",
@@ -1314,6 +1313,24 @@ LINES: dict[str, tuple[str, ...]] = {
         "Take your time. Some of them want a clever move and some just want a sensible one.",
         "Your move. Whether there is something in it is the first thing to find out.",
     ),
+    # They found the first move, and the other side has answered.
+    "and_now": (
+        "And now?",
+        "How does it go on?",
+        "What was the idea?",
+        "And then?",
+        "Your move again.",
+        "Go on.",
+        "last|Now comes the reason you played it.",
+        "last|What did you have in mind for now?",
+    ),
+    "gets_through": ("{It} gets through now.", "Nobody catches {it} any more.", "Nothing stops {it} now.", "And {it} runs.", "{It} becomes a queen. Nobody can stop that."),
+    # What it was, by its name, once they have played it to the end.
+    "named_fork": ("One piece, two targets. That is a fork.", "That was a fork. One of the two always falls.", "Two at once, and only one move to save them. That is a fork."),
+    "named_pin": ("That was a pin. The piece in front could not move, because of the one behind it.", "One piece stood in front of another and could not step aside. That is a pin."),
+    "named_skewer": ("That was a skewer. The one in front had to go, and the one behind it fell.", "The one in front had to step aside. That is a skewer, a pin the other way round."),
+    "named_discovered": ("One piece stepped aside, and the one behind it did the work. That is a discovered attack.", "That was a discovered attack. The piece that moved was not the one that hit."),
+    "named_defender": ("First the piece that guarded it, then the piece itself. That order wins a lot of games.", "Take away the guard, and the rest falls by itself."),
     "nothing_due": ("None of your old positions is due today. They need a few days to get cold. How about a game?", "Nothing is due today. A game would give me something new to work with."),
     "score_none": ("Then we leave them for another day.", "Another time, then."),
     "score_one": ("You found it at the first try.", "One position, one try."),
@@ -1619,6 +1636,11 @@ def essence(text: str, looked: re.Pattern) -> str:
         return ""
     best = max(good, key=lambda p: (bool(looked.search(p)), bool(_LOOKS.search(p)), -abs(len(p.split()) - 12)))
     return best[:1].upper() + best[1:]
+
+
+def lasting(sentence: str, looked: re.Pattern) -> bool:
+    """How they looked is worth reading again before the next game. "The pawn on e4 just takes it" is not."""
+    return bool(looked.search(sentence) or _LOOKS.search(sentence)) and not re.search(r"\b[a-h][1-8]\b|\bnow\b", sentence)
 
 
 def lines(kind: str, **words: str) -> tuple[str, ...]:

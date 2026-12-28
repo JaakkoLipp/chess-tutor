@@ -5,13 +5,14 @@ Nothing on the screen says which kind it is. A real game gives no warning either
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from dataclasses import dataclass, field
 
 import chess
 
-from luft.board import words
+from luft.board import hints, words
 from luft.board.facts import line_facts, mistake_facts, point
 from luft.board.judge import follow, judge
 from luft.board.model import Fact, Line, Names, Verdict
@@ -26,6 +27,8 @@ from luft.tutor.speak import Brief
 
 RIGHT = 4.0  # win chance a move may lose and still count as right; the line Lichess draws as well
 CALM = 9.0  # where there is nothing to find, every sound move is right
+LONGEST = 4  # moves of their own in one position
+PAUSE = 0.4  # seconds between their move and the answer to it
 
 _POINTS_AT = re.compile(r"\b(?:king|queen|rook|bishop|knight|horse|pawn)s?\b|\b[a-h][1-8]\b", re.I)
 _NO_ANSWER = ("play_on", "tell_me", "feeling", "quiet", "goal", "resign", "progress", "takeback")  # a move named with one of these is not their answer
@@ -86,6 +89,9 @@ class Cards(Scene):
         self.tasks, self.title, self.inside, self.quick = tasks, title, inside, quick
         self.at, self.wrong, self.hints, self.level = 0, 0, 0, 0
         self.done, self.right = False, 0
+        self.found: list[str] = []  # the ideas behind their right moves in this position
+        self.named: set[str] = set()  # what she has called by its name already
+        self.ms = 0
         self.slip = ""  # the idea behind their first wrong move in this position
         self.log: list[dict] = []
         self.facts: list[Fact] = []
@@ -146,8 +152,8 @@ class Cards(Scene):
 
     async def _deal(self, first: bool = False) -> None:
         self.board = chess.Board(self.task.fen)
-        self.wrong = self.hints = self.level = 0
-        self.done, self.facts = False, []
+        self.wrong = self.hints = self.level = self.ms = 0
+        self.done, self.facts, self.found = False, [], []
         self.slipped = None
         await self.room.show()
         self.room.spawn(self.room.analyst.lines(self.board.copy(), 3))
@@ -163,38 +169,69 @@ class Cards(Scene):
         await self.room.look("thinking", True)
         v = await judge(self.room.analyst, self.board, move)
         self.room.face, self.room.busy, self.tried = "calm", False, None
-        # In a moment of their own they have to avoid something, not to find the one best move.
-        calm = "quiet" in (self.task.source, self.task.skill) or bool(self.task.card) and self.task.card.get("kind") == "allowed"
-        if v.drop < (CALM if calm else RIGHT) or v.label == "best":
-            return await self._solved(v, ms)
+        self.ms += ms
+        if v.drop < (CALM if self.calm else RIGHT) or v.label == "best":
+            return await self._right(v)
         await self._not_yet(v, asked)
+
+    @property
+    def calm(self) -> bool:
+        """Nothing to win here, or a moment of their own in which they have to avoid something. Any sound move will do."""
+        return "quiet" in (self.task.source, self.task.skill) or bool(self.task.card) and self.task.card.get("kind") == "allowed"
 
     def _pick(self, options) -> str:
         return self.room.pick(options)
 
-    async def _solved(self, v: Verdict, ms: int) -> None:
-        before, task = self.board.copy(), self.task
+    async def _right(self, v: Verdict) -> None:
+        """Right. When the point of it is still to come, the other side answers and they play on, as they would in a game."""
+        before = self.board.copy()
         self.board.push(v.move)
-        self.done, self.right = True, self.right + (self.wrong == 0 and self.hints == 0)
-        clean = self.wrong == 0 and self.hints == 0
-        self._record(self.wrong == 0, ms)
-        self.room.face = "amused" if clean and task.source == "own" else "calm"
         await self.room.show()
         best = await self._told(before, v.best[0])
         mine = best if best.moves[0] == v.move else await follow(self.room.analyst, before, Line((v.move, *v.reply.moves), v.best[0].cp, v.best[0].mate))
-        idea, there = find_idea(before, mine), find_idea(before, best)
+        idea = find_idea(before, mine)
+        self.found.append(idea.id)
+        wins = not self.calm and idea.id != "quiet" and idea.gain >= 1
+        steps = line_facts(before, mine, self.names, since=chess.Board(self.task.fen)) if wins or len(self.found) > 1 else []
+        left = sum("move" in f.data for f in steps)
+        if wins and idea.id == "promotion" and idea.ply:  # that can take many moves, and each of them is easy
+            steps = [Fact("runs", "line", f"{steps[0].text} {self._gets_through(mine, idea)}", 4, self.board.fen(), arrows=steps[0].arrows, tone="good", data=steps[0].data)]
+        elif wins and left >= 3 and len(self.found) < LONGEST:
+            await asyncio.sleep(PAUSE)
+            answer, start = steps[1], self.board.copy()
+            self.board.push(mine.moves[1])
+            self.facts, self.level, self.slipped = [], 0, None
+            await self.room.tell(Brief(act="goes_on", job="", by_hand=True, facts=(answer,), names=self.names, now=self.board, before=start, fallback=tuple(f"{answer.text} {x}" for x in hints.usable(compose.LINES["and_now"], {"last"} if left == 3 else set()))), cues=[[CLEAR]])
+            return await self.room.show()
+        await self._solved(v, before, steps, find_idea(before, best))
+
+    def _gets_through(self, line: Line, idea) -> str:
+        """The pawn that becomes a queen a few moves later, and where it stands now."""
+        square = line.moves[idea.ply].from_square
+        for m in reversed(line.moves[1 : idea.ply]):
+            square = m.from_square if m.to_square == square else square
+        return self._pick(compose.lines("gets_through", it="it" if square == line.moves[0].to_square else f"your pawn on {chess.square_name(square)}"))
+
+    async def _solved(self, v: Verdict, before: chess.Board, steps: list[Fact], there) -> None:
+        task, clean = self.task, self.wrong == 0 and self.hints == 0
+        self.done, self.right = True, self.right + clean
+        self._record(self.wrong == 0, self.ms)
+        self.room.face = "amused" if clean and task.source == "own" else "calm"
+        await self.room.show()
         past = None
         if why := await self._averted(v):
             why = point(before, v.move, self.names) or why
             facts, text = (why,), why.text
-        elif idea.id != "quiet" and idea.gain >= 1:
-            steps = line_facts(before, mine, self.names)
+        elif steps:
             took = before.piece_type_at(v.move.to_square)
             news = lambda f: f.kind == "count" and f.data["got"] and not f.data["lost"] and f.data["got"] != ({chess.piece_name(took): 1} if took else None)  # noqa: E731
             facts = (steps[0], *(f for f in steps[1:] if ", mate" not in steps[0].text and news(f)))  # what it comes to, when the move itself does not say it
             text = " ".join(f.text for f in facts)
             if len(facts) == 1 and not before.is_capture(v.move) and not self.board.is_check():
                 text += f" {self._pick(compose.BEST if v.move == v.best[0].moves[0] else compose.LINES['as_good'])}"
+            if len(self.found) > 1 and (name := self.found[0]) not in self.named and f"named_{name}" in compose.LINES:
+                self.named.add(name)
+                text += "\n" + self._pick(compose.LINES[f"named_{name}"])
         elif avoided := await self._avoided(before, v.move):
             facts, text = (avoided,), avoided.text
         else:
@@ -264,7 +301,7 @@ class Cards(Scene):
             start, line, steps, shown = after, v.reply, [], [CLEAR, play(self.board, v.move), {"do": "wait", "ms": 450}]
         else:
             start, line, steps, shown = self.board, v.best[0], [Fact("more", "verdict", self._pick(compose.filled(compose.MISSED, foe=self.names.foe)), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
-        told = [f for f in line_facts(start, line, self.names, since=self.board) if not (f.kind == "count" and ("nobody" in f.text or "ends the game" in f.text))]
+        told = [f for f in line_facts(start, line, self.names, since=self.board) if not (f.kind == "count" and ("nobody" in f.text or f.data["mate"]))]
         steps += told if len(told) <= 3 else [told[0], *(f for f in told[1:] if f.kind == "count")]
         cues, board = [], start
         for i, f in enumerate(steps):

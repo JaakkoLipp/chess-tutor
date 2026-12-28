@@ -1005,7 +1005,7 @@ class Moment(Scene):
             await self._tell("close", "close", "", by_hand=True, fallback=self._lines("still_the_first" if old else "still", habit=habit), cues=[[CLEAR]])
             return await self._done()
         sentence = compose.essence(heard.text, LOOKED)
-        keeps = bool(sentence) and not words.invented(sentence, self._boards(), self.who.you)  # still thinking aloud, or about a piece that is not there: nothing to keep
+        keeps = bool(sentence) and compose.lasting(sentence, LOOKED) and not words.invented(sentence, self._boards(), self.who.you)  # about this move only, or about a piece that is not there: nothing to keep
         if keeps:
             s.add("notes", at=s.stamp(), kind="takeaway", text=sentence, source=f"mistake {self.row}")
         self._save()
@@ -1078,7 +1078,7 @@ class Moment(Scene):
         about, habit = how.data["about"], how.data["habit"]
         if not how.data["clear"]:
             return "", habit
-        if self.diagnosis.theirs and self.room.rng.random() < 0.6:
+        if self.diagnosis.theirs and not self.told and self.room.rng.random() < 0.6:
             about = f"{self._fresh_line('your_words')} {about}"
         return about, habit if self.room.rng.random() < 0.67 else ""
 

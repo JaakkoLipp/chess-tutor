@@ -1,4 +1,5 @@
 import type { Connect, ServerMessage } from './protocol';
+import { typeset } from './typeset';
 
 /** The WebSocket to our own server. Comes back by itself after a restart or a sleeping laptop, without a fuss. */
 export const socket: Connect = (events) => {
@@ -15,7 +16,7 @@ export const socket: Connect = (events) => {
       ws.send(JSON.stringify({ t: 'hello' }));
       events.online(true);
     };
-    ws.onmessage = (e) => events.message(JSON.parse(e.data) as ServerMessage);
+    ws.onmessage = (e) => events.message(JSON.parse(e.data, typeset) as ServerMessage);
     ws.onclose = () => {
       if (closed) return;
       events.online(false);

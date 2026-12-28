@@ -6,6 +6,7 @@
 
 import { createSubscriber } from 'svelte/reactivity';
 import type { Color, Wishes } from './protocol';
+import { typeset } from './typeset';
 
 export interface Homework {
   kind: 'positions' | 'game';
@@ -172,7 +173,7 @@ export async function call<T>(method: 'GET' | 'PUT' | 'DELETE', path: string, bo
   const init = body === undefined ? { method } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   const answer = await fetch(`/api/${path}`, init);
   if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
-  return answer.json() as Promise<T>;
+  return JSON.parse(await answer.text(), typeset) as T;
 }
 
 const kept = new Map<string, unknown>();

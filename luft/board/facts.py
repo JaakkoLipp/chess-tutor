@@ -454,7 +454,7 @@ def _count(before: chess.Board, s: Story) -> Fact:
         text += f" A few moves later {_piece(end, pawn, names)} becomes a {chess.piece_name(s.moves[s.idea.ply].promotion)}."
         proof.append(["after", [m.uci() for m in s.moves[s.end + 1 : s.idea.ply]], "legal", s.moves[s.idea.ply].uci()])
     return Fact("count", "count", text, 4, end.fen(), tone="idea", data={
-        "count": True, "you": chess.COLOR_NAMES[names.you], "from": before.fen(), "lost": lost_ids, "got": got_ids, "proof": proof})
+        "count": True, "mate": end.is_checkmate(), "you": chess.COLOR_NAMES[names.you], "from": before.fen(), "lost": lost_ids, "got": got_ids, "proof": proof})
 
 
 # ---------------------------------------------------------------- the better move

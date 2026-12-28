@@ -17,7 +17,7 @@ export interface Stage {
   heard(msg: TutorMessage, beat: number, cut: boolean): void;
   /** The last word is said, or she was interrupted: put the board back. */
   finish(cut: boolean): void;
-  /** Lines she did not get round to, because somebody answered before she was done. They can still be read. */
+  /** Lines she did not get round to, because somebody was quicker. They can still be read. */
   unsaid(lines: string[]): void;
 }
 
@@ -109,8 +109,8 @@ export class Player {
     this.quiet?.();
   }
 
-  /** The student speaks, types or moves: stop in the middle of the word. `answered`: keep what was still to come. */
-  cut(answered = false) {
+  /** The student speaks, types or moves: stop in the middle of the word. */
+  cut() {
     const now = this.current;
     const rest = [...(now?.msg?.beats.slice(now.beat + 1) ?? []), ...this.queue.flatMap((m) => ('beats' in m ? m.beats : []))].map((b) => b.text);
     this.queue = [];
@@ -123,7 +123,7 @@ export class Player {
       this.stage.reveal(1);
       this.stage.heard(now.msg, now.beat, true);
     }
-    if (answered) this.stage.unsaid(rest);
+    this.stage.unsaid(rest);
     this.stage.finish(true);
   }
 

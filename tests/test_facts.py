@@ -363,7 +363,7 @@ def test_what_comes_after_taking_back(ladders):
                 if uci := f.data["next"]:
                     follows += 1
                     end, victim, square = played(after, [uci]), after.piece_type_at(chess.Move.from_uci(uci).to_square), uci[2:4]
-                    assert f.fen == end.fen() and (f"takes your {chess.piece_name(victim)} on {square}" in f.text if victim else f"to {square}" in f.text or "becoming" in f.text or "castles" in f.text or "en passant" in f.text), f.text
+                    assert f.fen == end.fen() and (f"takes your {chess.piece_name(victim)} on {square}" in f.text if victim else f"to {square}" in f.text or "becomes a" in f.text or "castles" in f.text or "en passant" in f.text), f.text
                     assert ("mate" in f.text) == end.is_checkmate() and (", check" in f.text) == (end.is_check() and not end.is_checkmate()), f.text
                 else:
                     sums += 1

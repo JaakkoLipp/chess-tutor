@@ -55,7 +55,7 @@ class Lesson(Scene):
 
     def extra(self) -> dict:
         title = "The first lesson" if self.first else f"Lesson {self.number}"
-        return {"lesson": {"title": title, "goal": self.goal.what[:1].upper() + self.goal.what[1:] if self.goal else "Getting to know your chess", "minutes": 10,
+        return {"lesson": {"title": title, "goal": self.goal.what[:1].upper() + self.goal.what[1:] if self.goal else "Getting to know your chess", "minutes": 15 if self.first else 10,
                            "steps": [{"label": x, "done": i < self.step or self.stage == "over", "now": i == self.step and self.stage != "over"} for i, x in enumerate(self.steps)]}}
 
     def buttons(self) -> list[Button]:
@@ -65,7 +65,7 @@ class Lesson(Scene):
             case "choose":
                 return [Button("choose", "From my own games", "primary", {"own": True}), Button("choose", "Something new", "primary", {"own": False})]
             case "ready":
-                return [Button("next", "Go on" if self.at == 4 else "I am ready", "primary")]
+                return [Button("next", "Go on" if self.at == 4 else "I'm ready", "primary")]
             case "words":
                 return [Button("next", "You say it")]
             case "over":
@@ -126,8 +126,7 @@ class Lesson(Scene):
             await room.push(Cards(room, self._first_positions(), "A few positions", inside=self.id, quick=True))
         elif self.at == 2:
             self.stage = "ready"
-            await self._say("short_game", "The positions are done. Now you would like to see them play: ten moves each against someone from the chess club. Tell them that you will mostly just watch, and ask whether they are ready.", ask=True,
-                            fallback=("Now I would like to see you play. Ten moves each, against somebody from the club. I will mostly watch. Ready?",))
+            await self._say("short_game", "", by_hand=True, ask=True, fallback=("Now I would like to see you play. Ten moves each, against somebody from the club. I will mostly watch. Ready?",))
         elif self.at == 3:
             self.stage = "practice"
             foe = min(REGULARS, key=lambda p: abs(p.rating - room.rating))

@@ -61,7 +61,7 @@ class Explore(Scene):
             first = Fact("idea", "line", f"{first.text} {aim.text.split('. ', 1)[1]}", 0, after.fen(), arrows=aim.arrows, tone="you", data=first.data)
         steps = line_facts(after, v.reply, self.who, since=self.start) if v.reply.moves else []
         count = steps[-1] if steps and steps[-1].kind == "count" else None
-        hurts = v.is_mistake and count is not None and (bool(count.data["lost"]) or "mate" in str(count.data["proof"]) or "ends the game" in count.text)
+        hurts = v.is_mistake and count is not None and (bool(count.data["lost"]) or "mate" in str(count.data["proof"]) or count.data["mate"])
         if hurts:
             self.room.played_out.add((self.start.fen(), move.uci()))
             await self._costly([first, *steps], v)

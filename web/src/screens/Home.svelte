@@ -46,6 +46,8 @@
   });
 
   const main = $derived(data?.offers[0]);
+  /** When it is the one thing to do now, it is not said a second time at the side. */
+  const homework = $derived(!open && main?.title === 'Homework' ? null : data?.homework);
   // The talk about the last game has its own place, at the foot of the page.
   const rest = $derived((data?.offers.slice(open ? 0 : 1) ?? []).filter((o) => o.kind !== 'review' || o.args.game !== data?.last?.id));
   const begin = (o: Offer) => start(desk, o.act, o.args);
@@ -153,7 +155,7 @@
     {/if}
   </div>
 
-  {#if data && !first && (data.takeaway || data.homework)}
+  {#if data && !first && (data.takeaway || homework)}
     <aside in:fade={{ duration: 400, delay: 160 }}>
       {#if data.takeaway}
         <figure>
@@ -161,8 +163,8 @@
           <figcaption class="small">What you took home from {data.takeaway.source}</figcaption>
         </figure>
       {/if}
-      {#if data.homework}
-        <div class="homework"><Homework task={data.homework} /></div>
+      {#if homework}
+        <div class="homework"><Homework task={homework} /></div>
       {/if}
     </aside>
   {/if}

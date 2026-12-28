@@ -97,3 +97,13 @@ def test_take_is_a_capture_and_nothing_else(text, sounds):
     from luft.tutor import style
 
     assert any("sounds like a capture" in p for p in style.check(text, [])) == sounds
+
+
+@pytest.mark.parametrize(("sentence", "keep"), [
+    ("I looked at her pieces this time, and whether anything was attacking my queen", True), ("I checked if he can give me check first", True), ("I looked at what he actually has to respond to", True),
+    ("The pawn on e4 just takes it", False), ("The king is covered now so there is no discovered check", False), ("I'm getting the pawn and the knight at the same time", False), ("I saw that my knight on f6 is protected", False)])
+def test_only_sentences_that_last_go_into_the_notebook(sentence, keep):
+    from luft.scenes.moment import LOOKED
+    from luft.tutor.compose import lasting
+
+    assert lasting(sentence, LOOKED) == keep

@@ -9,6 +9,7 @@ import { Player } from './player';
 import type { Button, Color, Connect, Cue, Frame, LogEntry, Mark, Mood, RoomState, ServerMessage, Square, TutorMessage, Wire } from './protocol';
 import { prefs } from './prefs.svelte';
 import * as sounds from './sounds';
+import { curly } from './typeset';
 
 export interface Line {
   id: number;
@@ -167,14 +168,14 @@ export class Desk {
   say(text: string, via: 'text' | 'voice') {
     const words = text.trim();
     if (!words) return;
-    this.interrupt(true);
+    this.interrupt();
     this.said(words);
     this.wire?.send({ t: 'say', text: words, via });
   }
 
   /** Put the student's words on the screen; Maren begins to think at once. */
   said(text: string) {
-    this.speakLine({ who: 'you', text });
+    this.speakLine({ who: 'you', text: curly(text) });
     this.shown = 1;
     this.thinking = true;
   }
@@ -198,8 +199,8 @@ export class Desk {
   }
 
   /** Stop talking and put the real position back. */
-  interrupt(answered = false) {
-    this.player.cut(answered);
+  interrupt() {
+    this.player.cut();
     this.finish(true);
     this.looking = null;
     this.error = '';

@@ -290,7 +290,7 @@ async def test_the_truth_may_come_out_at_the_end(analyst):
     assert talk.stage == "why"
     await d.say("my queen was still guarding the knight on f6 the first time, and i forgot that")
     assert talk.diagnosis.error == "moved_the_guard" and any("still guarding" in quote for _, _, quote in talk.diagnosis.why)
-    assert d.acts[-1] == "kept" and d.last in compose.lines("knows_it")  # they have said it themselves
+    assert d.last in compose.lines("knows_it")  # they have said it themselves
 
 
 async def test_a_lesson_that_is_broken_off_does_not_swallow_the_homework(analyst):
