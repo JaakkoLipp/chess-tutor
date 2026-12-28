@@ -122,6 +122,11 @@ def count(store: Store, idea: str, days: int = 30) -> Memory | None:
                   data={"idea": idea, "games": len(games)}, refs=tuple(r["id"] for r in rows))
 
 
+def moments(store: Store, game: int) -> list[dict]:
+    """The mistakes of one game, one for each position. After a take-back the same one can be made twice; the last time counts."""
+    return list({r["fen"]: r for r in store.rows("select * from mistakes where game = ? order by id", game)}.values())
+
+
 def record(store: Store, foe: str) -> Memory | None:
     """The score against one opponent."""
     rows = store.rows("select id, result from games where foe=? and result in ('won', 'lost', 'drawn') order by id", foe)

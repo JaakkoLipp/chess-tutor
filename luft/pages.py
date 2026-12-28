@@ -34,7 +34,8 @@ async def people(request: Request) -> dict:
     return {"regulars": [one(p) for p in REGULARS], "visitors": [one(p) for p in VISITORS], "level": level}
 
 
-GAMES = "select g.*, (select count(*) from mistakes m where m.game = g.id) as moments, (select count(*) from mistakes m where m.game = g.id and m.solved = 0) as open from games g"
+GAMES = ("select g.*, (select count(distinct m.fen) from mistakes m where m.game = g.id) as moments, "
+         "(select count(distinct m.fen) from mistakes m where m.game = g.id and m.solved = 0 and m.fen not in (select fen from mistakes where game = g.id and solved = 1)) as open from games g")
 
 
 def _game(s, r: dict) -> dict:
@@ -158,9 +159,12 @@ async def today(request: Request) -> dict:
     if last and last["open"] and s.row("select id from games where id=? and ended > ?", last["id"], s.stamp(days=-2)):
         n = last["open"]
         offers.append(_offer("review", f"Your game with {last['foe']}", f"{'One moment' if n == 1 else f'{memory.number(min(n, 3)).capitalize()} moments'} to talk about.", "Talk it through", "start_review", game=last["id"]))
-    if waiting or (task and task["kind"] == "positions" and task["done"] < task["target"]):
-        n = max(waiting, (task["target"] - task["done"]) if task and task["kind"] == "positions" else 0)
-        offers.append(_offer("positions", "Your positions", f"{memory.number(n).capitalize()} {'is' if n == 1 else 'are'} waiting.", "Look at them", "start_cards"))
+    left = task["target"] - task["done"] if task and task["kind"] == "positions" else 0
+    if waiting:
+        n = f"{memory.number(waiting).capitalize()} from your own games"
+        offers.append(_offer("positions", "Your positions", f"{n}, and the homework." if left > waiting else f"{n} {'is' if waiting == 1 else 'are'} waiting.", "Look at it" if waiting == 1 else "Look at them", "start_cards"))
+    elif left:
+        offers.append(_offer("positions", "Homework", f"{memory.number(left).capitalize()} position{'' if left == 1 else 's'} to go.", "Do it now", "start_cards"))
     foe = task["foe"] if task and task["foe"] and task["done"] < task["target"] else min(REGULARS, key=lambda p: abs(p.rating - room.rating)).id
     offers.append(_offer("play", f"A game with {memory.foe_name(foe)}", next(p.line for p in REGULARS if p.id == foe), "Play", "start_game", opponent=foe, foe=foe))
     return {"name": room.settings["name"], **_level(s), "lessons": lesson["number"] if lesson else 0, "waiting": waiting, "homework": task, "offers": offers, "last": last,

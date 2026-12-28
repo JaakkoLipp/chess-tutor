@@ -297,7 +297,7 @@ class Game(Scene):
         s = self.room.store
         s.set("games", self.id, result=result, reason=reason, ended=s.stamp(), curve=self._line())
         self.room.spawn(self._fill_in())
-        self.notes = [r["id"] for r in s.rows("select id from mistakes where game=? and solved=0 order by win_before - win_after desc", self.id)]
+        self.notes = [r["id"] for r in memory.moments(s, self.id) if not r["solved"]]
         cards.from_game(s, self.id)
         if self.lesson:
             await self.room.show()

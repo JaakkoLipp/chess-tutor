@@ -24,7 +24,7 @@ def give(store: Store, lesson: int, skill: str, rng: random.Random) -> dict:
         text, target, data = f"Play one game with {foe.name}, and keep an eye on {what}.", 1, {"foe": foe.id, "skill": skill}
     else:
         target = 2 if small else 3
-        text, data = f"Solve {number(target)} of the positions that are waiting for you.", {"skill": skill}
+        text, data = f"Solve {number(target)} positions about {plan.GOALS[skill][0]}.", {"skill": skill}
     id = store.add("homework", lesson=lesson, at=store.stamp(), kind=kind, text=text, target=target, data=data)
     return store.row("select * from homework where id=?", id)
 

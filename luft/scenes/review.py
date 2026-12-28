@@ -14,6 +14,7 @@ from luft.opponents.roster import EVERYONE
 from luft.scenes import talk
 from luft.scenes.base import CLEAR, Button, Scene, View, place
 from luft.scenes.moment import Moment
+from luft.store import memory
 from luft.store.memory import number
 from luft.tutor import compose
 from luft.tutor.speak import Brief
@@ -32,7 +33,7 @@ class Review(Scene):
         self.you = self.g["you"] == "white"
         self.who = Names(self.you, p.name, p.he, p.him, p.his)
         self.moves = [chess.Move.from_uci(u) for u in json.loads(self.g["moves"])]
-        rows = s.rows("select * from mistakes where game=? order by (win_before - win_after) desc", game)
+        rows = sorted(memory.moments(s, game), key=lambda r: r["win_after"] - r["win_before"])
         open_ = [r for r in rows if not (r["told"] and r["solved"])][:MOST]
         self.moments = sorted(open_, key=lambda r: r["ply"])
         self.all = rows

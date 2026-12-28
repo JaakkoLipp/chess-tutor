@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import random
 
+from luft.store import memory
 from luft.store.db import Store
 
 STAGES = (1, 7, 30)  # days
@@ -15,7 +16,8 @@ STAGES = (1, 7, 30)  # days
 
 def from_game(store: Store, game: int) -> int:
     """Make cards from the mistakes of a game that has just ended. Returns how many are new."""
-    rows = store.rows("select m.* from mistakes m left join cards c on c.mistake = m.id where m.game = ? and c.id is null", game)
+    have = {r["fen"] for r in store.rows("select c.fen from cards c join mistakes m on m.id = c.mistake where m.game = ?", game)}
+    rows = [m for m in memory.moments(store, game) if m["fen"] not in have]
     for m in rows:
         store.add("cards", mistake=m["id"], fen=m["fen"], idea=m["idea"], answer=m["better"], due=store.stamp(days=STAGES[0]), created=store.stamp())
     return len(rows)
