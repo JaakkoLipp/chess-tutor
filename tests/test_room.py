@@ -215,7 +215,8 @@ async def test_a_quiet_mistake_gets_a_plain_reason(analyst):
 
 
 async def _queen_lost_for_nothing(d: Desk):
-    """Queen to g4, and the knight takes it. They see it, and play something else."""
+    """Queen to g4, and the knight takes it. They see it, and play something else. This time she asks how they found it."""
+    d.room.rng.random = lambda: 0.5
     await _talk_about(d, "rnbqkb1r/pppp1ppp/5n2/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3", "d1g4", "i only looked at my own attack, i wanted to take on g7")
     await d.say("his knight takes my queen")
     moment = d.room.top
@@ -465,3 +466,17 @@ async def test_what_becomes_of_the_threat_is_said_in_particular(analyst):
         for seed in range(6):
             fact = await answered(analyst, random.Random(seed), who, before, rook, now, 0, (chess.E2, chess.E1))
             assert "rook" in fact.text and (must or "king") in fact.text, fact.text
+
+
+async def test_after_erasing_she_has_never_met_them(analyst):
+    d = Desk(analyst)
+    await d.game(["e2e4", "e7e5"])
+    d.room.store.put("settings", {"name": "Kim", "pace": 0.9})
+    await d.say("i wanted to attack")
+    await d.room.erase()
+    s = d.room.store
+    assert d.room.top.name == "lobby" and not s.rows("select * from games") and not s.rows("select * from said")
+    await d.quiet()
+    assert d.room.settings["name"] == "" and d.room.settings["pace"] == 0.9
+    assert {"t": "log", "entries": []} in d.got
+    assert "Maren" in d.last  # she says who she is, as on the first day

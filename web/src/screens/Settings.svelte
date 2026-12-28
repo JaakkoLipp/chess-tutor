@@ -1,7 +1,7 @@
 <!-- Settings: a plain list. What it is on the left, what you want on the right, and what it means in half a line. -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { ask, call, type Settings } from '../lib/api';
+  import { ask, call, forget, type Settings } from '../lib/api';
   import type { Desk } from '../lib/desk.svelte';
   import { prefs, type Light } from '../lib/prefs.svelte';
   import Choice from './parts/Choice.svelte';
@@ -57,7 +57,7 @@
   const moved = $derived(!!data && form.api.trim() !== data.llm.api && !form.key);
   const stands = $derived.by(() => {
     if (!llm) return '';
-    if (!llm.ready) return 'No key yet. Until there is one, Maren speaks in prepared sentences and understands less of what you say.';
+    if (!llm.ready) return 'No key yet. Until there is one, Maren understands less of what you say.';
     if (llm.trouble) return llm.trouble;
     return llm.calls ? `It works: ${count(llm.calls, 'answer')} since Luft was started${llm.cost >= 0.01 ? `, for about $${llm.cost.toFixed(2)}` : ''}.` : 'A key is saved. It has not been used since Luft was started.';
   });
@@ -67,6 +67,21 @@
     await keep('llm', { llm: { api: form.api, model: form.model, ...(form.key && { key: form.key }) } });
     form.key = '';
     void status.load();
+  }
+
+  // -- your data ------------------------------------------------------------------------------------------------------------------
+
+  let erasing = $state<'' | 'sure?' | 'now' | 'failed'>('');
+
+  async function erase() {
+    erasing = 'now';
+    try {
+      await call('DELETE', 'everything');
+      forget();
+      location.hash = '#/';
+    } catch {
+      erasing = 'failed';
+    }
   }
 </script>
 
@@ -164,7 +179,7 @@
     <div class="group">
       <h2>Her words</h2>
       <form onsubmit={connect}>
-        <p class="lead">Maren finds her words with a language model. What the two of you say goes to the address below, together with facts about the position and the notes she is about to mention. The chess analysis, her voice and the notebook itself stay on this computer.</p>
+        <p class="lead">Maren uses a language model to understand you, and to find some of her words. For that, what the two of you say goes to the address below, with facts about the position and the notes she is about to mention. The chess analysis, her voice and the notebook itself stay on this computer.</p>
         <p class={['state', { bad: llm && (!llm.ready || llm.trouble) }]} role="status">{stands}</p>
         <label for="api">Address</label><input id="api" type="url" bind:value={form.api} spellcheck="false" autocomplete="off" required />
         <label for="model">Model</label><input id="model" bind:value={form.model} spellcheck="false" autocomplete="off" required />
@@ -175,6 +190,26 @@
         </div>
         <div class="save"><button>Save</button> {@render mark('llm')}</div>
       </form>
+    </div>
+
+    <div class="group">
+      <h2>What she knows</h2>
+      <div class="row">
+        <div><b>Keep a copy</b><p>Every game, lesson, note and conversation, in one file. The key is not in it.</p></div>
+        <div class="acts"><a href="/api/copy" download>Save a copy</a></div>
+      </div>
+      <div class="row">
+        <div><b>Start again</b><p>Maren forgets you: your name, your games, your mistakes, your notes and all you have said. The other settings stay.</p></div>
+        <div class="acts" aria-live="polite">
+          {#if erasing === ''}
+            <button onclick={() => (erasing = 'sure?')}>Erase everything</button>
+          {:else}
+            <p>{erasing === 'failed' ? 'That did not work. Is Luft still running?' : 'This cannot be undone.'}</p>
+            <button class="danger" disabled={erasing === 'now'} onclick={erase}>{erasing === 'now' ? 'Erasing' : 'Yes, erase it'}</button>
+            <button onclick={() => (erasing = '')}>Keep it</button>
+          {/if}
+        </div>
+      </div>
     </div>
   {/if}
 </section>
@@ -450,6 +485,39 @@
   }
   .save button:hover {
     background: color-mix(in oklab, var(--ink) 86%, var(--air));
+  }
+
+  /* -- your data ---------------------------------------------------------------------------------------------------------------------- */
+
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+  }
+  .acts p {
+    flex-basis: 100%;
+    color: var(--ink);
+  }
+  .acts a,
+  .acts button {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink-2) 55%, transparent);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .acts a:hover,
+  .acts button:hover {
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .acts .danger {
+    box-shadow: inset 0 0 0 1px var(--danger-text);
+    color: var(--danger-text);
   }
 
   @media (max-width: 820px) {

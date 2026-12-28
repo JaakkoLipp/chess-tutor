@@ -137,12 +137,22 @@ export interface LogEntry {
   now?: boolean; // said since the student sat down for what is going on
 }
 
+/** Settings that can also be changed by asking her. */
+export interface Wishes {
+  name: string;
+  voice: boolean;
+  pace: number;
+  interrupts: 'none' | 'few' | 'some' | 'many';
+  overlays: 'auto' | 'on' | 'off';
+}
+
 export type ServerMessage =
   | RoomState
   | TutorMessage
   | { t: 'foe'; text: string; who?: string; audio?: string | null }
   | { t: 'noted'; count: number }
   | { t: 'log'; entries: LogEntry[] }
+  | ({ t: 'prefs' } & Partial<Wishes>)
   | { t: 'error'; text: string };
 
 export type ClientMessage =

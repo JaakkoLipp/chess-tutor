@@ -30,6 +30,9 @@ _TAIL = re.compile(r"(?:[\s,]+(?:though|tho|right|no|yes|yeah|(?:is|does|can|has
 _ASKS = re.compile(r"^(is|are|does|do|can|has|have)(n't)?\b", re.I)
 _POINTS = re.compile(r"\b(?:it|this|that|these|those|they|them|there|one|him|her(?! (?:own |last |other )?(?:king|queen|rook|bishop|knight|pawn|piece)s?\b))\b", re.I)
 _ON_IT = re.compile(r"\b((?:tak|attack|protect|defend|guard|cover|hit|reach|captur|threaten)\w*) it\b", re.I)
+# "I think he wants my e4 pawn." If something of his looks at it, they are right.
+_AIMS = re.compile(r"^(?:(?:i (?:think|guess|suppose|bet|believe)|maybe|perhaps|probably|it (?:seems|looks like))(?: that)? )*(he|she|they|\w+)(?:'s| is| are)? (?:probably |now |just |really |also )*"
+                   r"(?:wants?|after|going for|goes after|aiming (?:at|for)|eyeing|has (?:his|her|their) eye on|threatens?|threatening|looking at)(?: to (?:take|win|get|attack|capture|have))? (my .+)$", re.I)
 _NAMES_ONE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn)\b", re.I)
 _PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
 
@@ -55,6 +58,8 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
     for raw in sentences(text.replace("\u2019", "'")):
         for part in re.split(r";|\s+[\u2013\u2014-]\s+|,\s+(?:but|and|so)\s+", raw):
             said = _TAIL.sub("", _LEAD.sub("", part.strip(" ,?!.\u2026"))).strip(" ,")
+            if (aim := _AIMS.match(said)) and _NAMES_ONE.search(aim[2]):
+                said = f"{aim[1]} attacks {aim[2]}"
             if len(said.split()) < 3 or _NOT_NOW.search(said):
                 continue
             if ghost := _ghost(said, boards, names):
@@ -79,6 +84,8 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
             found = [(f, b) for b in real if (f := _settle(claims, b, names))]
             if found:
                 (true, fact), board = next((x for x in found if x[0][0]), found[0])
+                if aim and not true:
+                    continue  # it may be a plan of his for later, and who knows
                 mine = any(t.colour == names.you for c in claims for t in _readings(c, board, names)[0].a if t.sort in ("piece", "side", "who"))
                 his = any(c.what in ("event", "attack") or c.what == "state" and "protected" not in c.more.get("state", "") for c in claims) and not mine
                 return Hearsay(_sentence(said), true, fact, bool(asks), mine, his, board)

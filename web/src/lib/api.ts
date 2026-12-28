@@ -5,7 +5,7 @@
  */
 
 import { createSubscriber } from 'svelte/reactivity';
-import type { Color } from './protocol';
+import type { Color, Wishes } from './protocol';
 
 export interface Homework {
   kind: 'positions' | 'game';
@@ -146,12 +146,7 @@ export interface Notebook {
   mistakes: { id: number; when: string; foe: string; what: string; words: string; solved: boolean; game: number | null; ply: number }[];
   waiting: number;
 }
-export interface Settings {
-  name: string;
-  voice: boolean;
-  pace: number;
-  interrupts: 'none' | 'few' | 'some' | 'many';
-  overlays: 'auto' | 'on' | 'off';
+export interface Settings extends Wishes {
   llm: { api: string; model: string; has_key: boolean };
 }
 export interface Status {
@@ -181,6 +176,8 @@ export async function call<T>(method: 'GET' | 'PUT' | 'DELETE', path: string, bo
 }
 
 const kept = new Map<string, unknown>();
+/** After everything has been erased: what was on the screens is about somebody who is gone. */
+export const forget = () => kept.clear();
 
 export class Ask<T> {
   private value: T | null;

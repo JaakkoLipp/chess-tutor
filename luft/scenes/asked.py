@@ -172,8 +172,12 @@ async def standing(scene: Scene, board: chess.Board, win: float | None = None, s
 # -- what does he want? ----------------------------------------------------------------------------------------------------
 
 
-async def threat(scene: Scene, board: chess.Board) -> None:
-    """Is there a threat? Then the first answer is a question that helps to find it, and each time they ask again it says a little more."""
+TACTICS = {"fork": "fork", "pin": "pin", "skewer": "skewer", "mate": "mate", "backrank": "mate", "discovered": "discovered attack"}
+
+
+async def threat(scene: Scene, board: chess.Board, text: str = "") -> None:
+    """Is there a threat? Then the first answer is a question that helps to find it, and each time they ask again it says a little more.
+    `text`: "can he fork me?" is no when he can do something else."""
     room, names = scene.room, scene.names
     if board.is_check() and board.turn == names.you:
         return await say(scene, "threat", line(scene, "check_first"))
@@ -191,10 +195,11 @@ async def threat(scene: Scene, board: chess.Board) -> None:
     if found[0].win - (100 - now) < THREAT:
         return await say(scene, "threat", line(scene, "small_threat"))
     steps = threat_facts(chess.Board(passed.fen()), *found, names)
-    await _climb(scene, "threat", board, steps, "threat_yes", "if_he_could")
+    meant = TACTICS.get(skills.named(text) or "")
+    await _climb(scene, "threat", board, steps, "threat_yes", "if_he_could", line(scene, "not_that_but", what=meant) if meant and meant != TACTICS.get(found[1].id) else "")
 
 
-async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], opens: str, tells: str) -> None:
+async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], opens: str, tells: str, lead: str = "") -> None:
     """One step up a hint ladder each time they ask about the same position."""
     level = scene.asked[1] + 1 if scene.asked and scene.asked[0] == board.fen() else 1
     scene.asked = board.fen(), level
@@ -203,7 +208,7 @@ async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], 
         return await say(scene, act, f"{line(scene, tells)} {blow.text}", (blow,), draw((blow,)))
     fact = next(f for f in steps if f.reveals == min(level, 3))
     question = scene.room.pick(fact.data["ask"])
-    text = f"{line(scene, opens)} {question}" if level == 1 else f"{fact.text} {question}"
+    text = f"{lead or line(scene, opens)} {question}" if level == 1 else f"{lead} {fact.text} {question}"
     await say(scene, act, text.strip(), (fact,), draw((fact,)) if level >= 2 else [])
 
 

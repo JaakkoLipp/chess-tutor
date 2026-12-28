@@ -20,6 +20,7 @@ from luft.board import hearsay, words
 from luft.board.model import Names
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
+from luft.scenes import ready
 from luft.scenes.base import Scene, draw
 from luft.store import memory
 from luft.store.db import Store
@@ -51,6 +52,7 @@ class Room:
         self.aside = ""  # a word to the person that goes before whatever comes next
         self.asides: set[tuple[str, int]] = set()  # which of them there have been in this game
         self.greeting = False
+        self.offer: tuple[str, dict] | None = None  # what a "yes" would start
         self.refused: tuple | None = None  # the last move that was not allowed and has been explained
         self.board_id = 0
         self._shown = ""
@@ -119,6 +121,22 @@ class Room:
         rows = self.store.rows("select id, who, text, at, scene, act from said order by id desc limit ?", n)
         return [r | {"now": r["id"] > self.began} for r in rows[::-1]]
 
+    async def erase(self) -> None:
+        """Start again with somebody she has never met."""
+        async with self.lock:
+            while len(self.stack) > 1:
+                await self.stack.pop().leave()
+            for task in list(self.tasks):
+                task.cancel()
+            self.store.erase()
+            self.mood, self.face, self.busy, self.aside, self.offer, self.refused = "calm", "calm", False, "", None, None
+            self.recalled, self.played_out, self.asides, self.picked, self.working_on = set(), set(), set(), [], set()
+            self.noted = self.began = 0
+            await self.prefer(name="")
+            await self.send({"t": "log", "entries": []})
+            await self.show()
+        self.spawn(self.hello())
+
     async def new_model(self) -> None:
         from luft.app import model_settings
 
@@ -153,15 +171,25 @@ class Room:
             case "say":
                 if text := " ".join(str(msg.get("text", "")).split())[:600]:
                     self.store.said("you", text, None, self.top.name, self.top.game_id)
-                    await self.top.on_say(text)
+                    if not await ready.at_once(self.top, text):
+                        await self.top.on_say(text)
             case "act":
-                name, args = msg.get("name", ""), msg.get("args") or {}
-                for scene in reversed(self.stack):
-                    if await scene.on_act(name, args):
-                        break
+                self.offer = None
+                await self.act(msg.get("name", ""), msg.get("args") or {})
             case "prefs":
                 self.store.put("settings", self.store.get("settings", {}) | {k: v for k, v in msg.items() if k in DEFAULTS})
                 await self.show()
+
+    async def act(self, name: str, args: dict) -> None:
+        """A button, or a wish that comes to the same. The top scene is asked first."""
+        for scene in reversed(self.stack):
+            if await scene.on_act(name, args):
+                break
+
+    async def prefer(self, **changed) -> None:
+        """They have asked her for something that is a setting. The browser keeps some of these as well."""
+        self.store.put("settings", self.store.get("settings", {}) | changed)
+        await self.send({"t": "prefs", **changed})
 
     def spawn(self, work: Coroutine) -> asyncio.Task:
         task = asyncio.create_task(work)

@@ -5,7 +5,7 @@ Placeholders, so that one sentence serves both when the student is hit and when 
 {a_move}, {a_piece} belong to H ("one enemy move" / "one of your moves"), {something}, {one} to V ("one of your pieces").
 {it} is the piece in danger, {sq} its square, {them} all pieces that get hit, {doer} the piece that does it.
 
-A sentence may only be used when it is true: words before a "|" are conditions that facts.py has checked on the board
+"played" means that it is about a move the student has made. A sentence may only be used when it is true: words before a "|" are conditions that facts.py has checked on the board
 ("check|Which checks could {H} give?"), "!" means not. Nothing at step 1 names a square, the piece that strikes or the
 piece that falls.
 """
@@ -89,7 +89,15 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "now|Which captures are there for {H}, and which of them could {V} not answer?",
         "now lost|Be {foe} for a moment. What do you take?",
         "now|Where do {Hs} pieces and {Vs} pieces meet?",
-        "now lost|What does {foe} like about your move?",
+        "now lost played|What does {foe} like about your move?",
+        "now lost played|Your move is on the board. What does {foe} take?",
+        "now lost|It is {foe}'s turn. Which of your pieces would you worry about?",
+        "now lost|Go round {foe}'s pieces once. What does each of them attack?",
+        "now|Which capture would cost {H} nothing?",
+        "alone !pawn|Name the protector of each of {Vs} pieces. Where do you get stuck?",
+        "!alone cheaper|Where does something small attack something bigger?",
+        "!alone outnumbered|Where are there more attackers than protectors?",
+        "alone !pawn !lost|Which of {foe}'s pieces has nobody to look after it?",
         "!now|Which of {Vs} pieces will need a protector soon?",
         "!alone|Which of {Vs} pieces is protected, but perhaps not well enough?",
         "!alone|If {H} starts taking, who is ahead when the taking stops?",
@@ -104,6 +112,10 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "lost|Take the enemy pieces one by one. Which of them could attack a lot with its next move?",
         "!lost|Take your own pieces one by one. Which of them could attack a lot with its next move?",
         "What could {H} attack that {V} cannot save in one move?",
+        "now lost|After which move of {Hs} would you have to save two things at once?",
+        "now !lost|After which of your moves would {foe} have to save two things at once?",
+        "check|Go through {Hs} checks one by one. What else does each of them attack?",
+        "Which of {Vs} pieces stand so that one enemy piece could look at both?",
     ),
     "pin": (
         "Follow the lines that lead to {Vs} king. What stands on them?",
@@ -127,6 +139,8 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "Who is looking after the row where {Vs} king lives?",
         "Which of {Hs} pieces could get to that edge of the board?",
         "How would {Vs} king get some air?",
+        "Suppose something big of {Hs} reached that last row. What could {V} do?",
+        "What keeps {H} from giving check along the edge?",
     ),
     "mate": (
         "check|Which checks could {H} give?",
@@ -135,6 +149,9 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "How many of {Hs} pieces can get near {Vs} king, and how many of {Vs} pieces can help it?",
         "What is the most forcing move {H} could play?",
         "Leave the material aside for a moment. How safe is {Vs} king?",
+        "at_once lost|Which move of {foe}'s would you have no answer to?",
+        "at_once !lost|Which move would {foe} have no answer to?",
+        "Which of {Hs} pieces look at the squares around {Vs} king?",
     ),
     "discovered": (
         "Which of {Hs} pieces has another one behind it on the same line?",
@@ -172,6 +189,9 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "Which squares did this move give up?",
         "If you could move one of your pieces to any square, which one and where?",
         "Whose pieces have more room, and what could you do about it?",
+        "What can {foe} do now that {he} could not do before?",
+        "Which part of the board is this move for, and is that where the game is?",
+        "Which of {foe}'s pieces would you like to see gone, and which of yours could see to it?",
     ),
 }
 

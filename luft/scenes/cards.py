@@ -6,6 +6,7 @@ Nothing on the screen says which kind it is. A real game gives no warning either
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 
 import chess
@@ -15,7 +16,7 @@ from luft.board.facts import line_facts, mistake_facts, point
 from luft.board.judge import judge
 from luft.board.model import Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
-from luft.lessons import cards, homework, plan, positions, skills
+from luft.lessons import cards, homework, plan, positions, skills, today
 from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, ladder, place, play
 from luft.store import memory
@@ -25,6 +26,9 @@ from luft.tutor.speak import Brief
 
 RIGHT = 4.0  # win chance a move may lose and still count as right; the line Lichess draws as well
 CALM = 9.0  # where there is nothing to find, every sound move is right
+
+_NO_ANSWER = ("play_on", "tell_me", "feeling", "quiet", "goal", "resign", "progress", "takeback")  # a move named with one of these is not their answer
+_WHAT_IS_IT = re.compile(r"\bmate in (?:one|two|three|four|\d|how many)\b|\bhow (?:many moves|long) (?:is|are|does|do)\b|\bis (?:it|this|that|there) (?:a |an |one of |just )?(?:\w+ )?(?:check)?(?:mate|fork|pin|skewer|tactic|trick|combination|sacrifice|quiet|calm|nothing|something|anything|win)\b|\bwhat (?:kind|sort) of (?:puzzle|position|tactic)\b", re.I)
 
 
 @dataclass
@@ -133,8 +137,8 @@ class Cards(Scene):
     async def enter(self) -> None:
         if not self.tasks:
             await self.room.show()
-            return await self.room.tell(Brief(act="nothing_due", ask=None, words=22, job="They want to look at their old positions, but none is due today. Tell them so, and suggest a game instead.",
-                                              fallback=("Nothing is due today. Play a game and give me something to work with.",)))
+            self.room.offer = "start_game", {"opponent": today.near(self.room.rating).id}
+            return await asked.say(self, "nothing_due", asked.line(self, "nothing_due"))
         await self._deal(first=True)
 
     async def _deal(self, first: bool = False) -> None:
@@ -145,10 +149,7 @@ class Cards(Scene):
         await self.room.show()
         self.room.spawn(self.room.analyst.lines(self.board.copy(), 3))
         if first and not self.quick:
-            await self.room.tell(Brief(act="deal", ask=None, words=30, names=self.names, now=self.board, facts=(Fact("rule", "general", "Some of these positions have something in them and some have nothing. You are not told which.", 0),),
-                                       job=f"You put the first of {words.number(len(self.tasks))} positions on the board. They are to move, as in a game. Tell them the rule in your own words, briefly.",
-                                       fallback=("Your move, as in a game. Some of these have something in them, some have nothing. I am not saying which.",)))
-            await self.room.show()
+            await asked.say(self, "deal", asked.line(self, "cards_open"))
 
     async def on_move(self, move: chess.Move, ms: int, asked: bool = False) -> None:
         """`asked`: they only ask about the move. If it is right it counts, if not it costs them nothing."""
@@ -239,7 +240,7 @@ class Cards(Scene):
             start, line, steps, shown = after, v.reply, [], [CLEAR, play(self.board, v.move), {"do": "wait", "ms": 450}]
         else:
             start, line, steps, shown = self.board, v.best[0], [Fact("more", "verdict", self._pick(compose.MISSED), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
-        told = [f for f in line_facts(start, line, self.names) if not (f.kind == "count" and ("nobody" in f.text or "ends the game" in f.text))]
+        told = [f for f in line_facts(start, line, self.names, since=self.board) if not (f.kind == "count" and ("nobody" in f.text or "ends the game" in f.text))]
         steps += told if len(told) <= 3 else [told[0], *(f for f in told[1:] if f.kind == "count")]
         cues, board = [], start
         for i, f in enumerate(steps):
@@ -259,6 +260,18 @@ class Cards(Scene):
         if self.slipped:  # they have seen what goes wrong, so only the better move is left to find
             return (*known, self.slipped[1]), tuple(f for f in secret if f.kind == "better")
         return known, secret
+
+    async def prepare(self) -> None:
+        if not self.facts and not self.done:
+            self.facts = await self._chance()
+
+    def rephrase(self) -> str:
+        if self.done or not self.level:
+            return "" if self.done else self._pick(compose.LINES["puzzle_again"])
+        fact = next((f for f in self.facts if f.reveals == self.level), None)
+        if not fact:
+            return self._pick(compose.LINES[f"calm_{self.level}"])
+        return self._pick(fact.data["ask"]) if self.level == 1 else f"{fact.text} {self._pick(fact.data['ask'])}"
 
     def answer_to_it(self) -> Fact | None:
         return self.slipped[1] if self.slipped and not self.done else None
@@ -313,16 +326,18 @@ class Cards(Scene):
         skills.learn(s, skill, clean and not self.hints, t.rating or self.room.rating)
         if t.card:
             cards.answered(s, t.card, clean, self.hints)
-        self.log.append({"source": t.source, "right": clean and not self.hints})
+        self.log.append({"source": t.source, "right": clean and not self.hints, "clean": clean})
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are solving a position. The tutor waits for their move.", self.board, tried=self.slipped[0] if self.slipped else None)
-        if (heard.hearsay or heard.intent == "question") and not self.facts and not self.done:
-            self.facts = await self._chance()
+        if heard.hearsay or heard.intent == "question":
+            await self.prepare()
         if self.done:
             return await (self.on_act("next", {}) if heard.intent == "play_on" else talk.reply(self, heard))
-        if (named := words.definite(heard.mentions, self.board, foe=False)) and heard.intent in ("why_not", "answers", "explains"):  # "can my queen take it?" is an answer with a question mark
-            return await self.on_move(named, 0, asked=heard.intent == "why_not")
+        if (named := words.definite(heard.mentions, self.board, foe=False)) and heard.intent not in _NO_ANSWER:  # "can my queen take it?" is an answer with a question mark
+            return await self.on_move(named, 0, asked=heard.intent == "why_not" or "?" in text)
+        if not named and _WHAT_IS_IT.search(text):  # "is it mate in one?"
+            return await asked.say(self, "not_telling", asked.line(self, "not_telling"))
         if not named and heard.intent in ("why_not", "answers", "explains") and words.open_ended(heard.mentions, self.board):
             await self.room.tell(Brief(act="where_to", job="", by_hand=True, names=self.names, now=self.board, fallback=compose.LINES["which_square"]))
             return await self.room.show()
@@ -358,11 +373,22 @@ class Cards(Scene):
         self.done = True
         if self.inside:
             return await self.room.pop(done=self.log)
-        n = len(self.log)
-        fact = Fact("score", "result", f"You solved {words.number(self.right)} of {words.number(n)} at the first try.", 0, data={"right": self.right, "total": n})
         await self.room.show()
-        await self.room.tell(Brief(act="cards_done", facts=(fact,), ask=None, words=28, names=self.names, job="The positions are done. Say how it went, plainly, with the fact.", fallback=(fact.text,)))
-        await self.room.show()
+        await asked.say(self, "cards_done", " ".join(self._score()))
+
+    def _score(self) -> list[str]:
+        """How it went, what comes back tomorrow, and what that means for the homework."""
+        n, right, s = len(self.log), self.right, self.room.store
+        fill = {"n": words.number(n), "N": words.number(n).capitalize(), "right": words.number(right), "Right": words.number(right).capitalize()}
+        kind = "none" if not n else "all" if right == n > 1 else "one" if right == n else "shown" if n == 1 else "some" if right else "zero"
+        out = [asked.line(self, f"score_{kind}", **fill)]
+        if back := sum(x["source"] == "own" and not x["clean"] for x in self.log):
+            out.append(asked.line(self, "back_tomorrow" if n == 1 else "back_tomorrow_more"))
+        if right and (task := homework.open_task(s)) and task["kind"] == "positions" and task["done"] < task["target"]:
+            left = task["target"] - homework.progress(s, task)
+            if left <= 0 or not back:
+                out.append(asked.line(self, "homework_left", left=words.number(left)) if left > 0 else asked.line(self, "homework_done"))
+        return out
 
     async def _leave(self) -> None:
         await self.room.home()

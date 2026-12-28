@@ -78,6 +78,13 @@ class Scene:
         """What the student has been told about this position, and what they are still to find out by themselves."""
         return (), ()
 
+    async def prepare(self) -> None:
+        """Before a question about the board is answered: find out what must not be given away."""
+
+    def rephrase(self) -> str:
+        """What she has just asked or said, in other words, for somebody who did not get it. Empty when there is nothing to say again."""
+        return ""
+
     def answer_to_it(self) -> Fact | None:
         """What the other side does about the move they have just tried, when they have seen it already."""
         return None

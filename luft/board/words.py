@@ -618,6 +618,9 @@ class _Reader:
             idle = w in ("take", "taking") and who != "foe" and _TAKE_IDLE.match(" ".join(x.text for x in self.words[i + 1:i + 5]))
             return None if idle else self._takes(i, _Want(i, i + 1, who))
         if w in ("trade", "trades", "swap", "swaps", "exchange", "trading", "exchanging") and (noun := _noun(self.words, i + 1, self.foe)):
+            j, mover = noun
+            if self.at(j) == "for" and (other := _noun(self.words, j + 1, self.foe)):  # "trade my bishop for his knight"
+                return _Want(i, other[0], self._who(i) or mover.whose or self._opposite(other[1].whose), mover.kind, mover.where, other[1].where, takes=True, victim=other[1].kind)
             return _Want(i, noun[0], self._who(i), noun[1].kind, takes=True, victim=noun[1].kind, vague=True)
         if w in ("promote", "promotes", "promoting", "queening"):
             return self._tail(i + 1, _Want(i, i + 1, self._who(i), chess.PAWN, target=chess.BB_BACKRANKS, vague=True))

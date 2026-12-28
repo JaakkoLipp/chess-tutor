@@ -11,6 +11,7 @@ there are. Lines that begin with ~ are dry or have an image in them; pick() lets
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from luft.tutor import style
 
@@ -453,6 +454,7 @@ LINES: dict[str, tuple[str, ...]] = {
     # -- what does he want?
     "threat_yes": ("Yes, there is something.", "{He} is up to something, yes.", "There is. Look for it.", "There is a threat, yes."),
     "no_threat": ("Nothing that hurts you right now.", "No threat that I can see.", "At the moment {he} threatens nothing.", "Nothing you have to stop."),
+    "not_that_but": ("No {what}. Something else, though.", "It is not a {what}, but there is something."),
     "small_threat": ("Small things. Nothing that would change the game.", "Nothing that would change much.", "{He} could nibble at something. It would not change the game."),
     "nothing_free": ("{Foe} has nothing to take for free.", "There is nothing {foe} can take for free."),
     "check_first": ("You are in check. That comes first.", "{He} wants your king. You are in check."),
@@ -659,17 +661,17 @@ LINES: dict[str, tuple[str, ...]] = {
         "~Then it had better cost {him} something. What?",
     ),
     "aloud": (  # they tell her a plan before they play it; the answer never says whether it is good
-        "And then? What does {foe} play?",
-        "Follow it one move further. What does {he} do?",
-        "Keep thinking out loud. Whose turn is it after that, and what would {he} do with it?",
-        "That is your half of the story. What is {foe}'s half?",
-        "Go on to the next move, {his} one.",
+        "Say you have played it. What does {foe} do?",
+        "Follow it one move further. What does {he} play then?",
         "Before you play it: what can {foe} do at once?",
-        "Look at the whole board once more with that move already played. What do you see?",
-        "And if {he} does not go along with it?",
-        "Say the reply out loud as well.",
-        "Now play {foe} for a moment. What do you do with that?",
-        "How does {he} answer?",
+        "Look at the whole board with that move already played. What do you see?",
+        "What if {he} does not go along with it?",
+        "Now play {foe} for a moment. How would you answer that move?",
+        "How does {he} answer that?",
+        "What does it do for you, and what does it leave behind?",
+        "Tell me the move you would least like to see after it.",
+        "Play it in your head first. Is everything of yours still protected?",
+        "That is one candidate. What does {foe} do about it?",
     ),
     "insists": (
         "The same one again. What do you see in it?",
@@ -896,6 +898,86 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "his_turn": ("But it is {foe}'s turn then.", "It is {foe}'s move next, though.", "And then {foe} gets a move.", "But {foe} moves before you do.", "Now sit on the other side for a moment."),
     "and_then": ("What do you make of it?", "And what follows from that?", "What does that tell you?", "Go on from there.", "And now?", "Keep that. What else do you see?"),
+    "can_take_back": ("You can take back on {square}.", "And you can take back on {square}."),
+    # -- answered at once, by code (luft/scenes/ready.py)
+    "how_are_you": ("Well, thank you. And you?", "Good. Better with a board in front of me. You?", "I can't complain. How was your day?", "Fine, thank you. How are you today?"),
+    "why_ask": (
+        "Because the board shows me the move, but not the thought behind it.",
+        "The same move can come from a plan, from a feeling, or from a hurry. I would like to know which.",
+        "I can see what you played. What you were after, only you know.",
+        "How you found a move tells me more than the move does.",
+    ),
+    "ask_simply": (
+        "I only mean this: why the {piece}, and why there?",
+        "Put simply: what should the {piece} do for you there?",
+        "What went through your head just before you moved the {piece}?",
+        "What did you hope would happen after {move}?",
+    ),
+    "simple_again": ("Forget the big board for a minute. Here {who} to play, and one move wins something. Which one?", "Only these few pieces count now. {Who} to play: which move wins something?"),
+    "retry_again": ("The position is the one before {move}, and it is your turn. Play something else.", "We are one move back. {Move} is off the board; play another move instead."),
+    "split_again": ("Yes or no is enough: did you see it before you moved?", "I only want to know whether you had seen it, or whether it surprised you."),
+    "why_again": ("Tell me how you found this move. What did you look at?", "What did you check before you played it this time?"),
+    "then_again": ("Suppose {foe} plays it all the same. What do you answer?", "It is the same idea of {foe}'s, against your new move. How do you meet it?"),
+    "aloud_again": ("After your move it is {foe}'s turn. What would you do in {his} place?", "I mean the move after yours. What will {foe} play then?"),
+    "ask_precisely": ("Ask me about one piece or one square, then I can be precise.", "Then I was not clear. Which piece or which square is it about?"),
+    "puzzle_again": ("There is no trick in the question: play the move you would play in a game.", "Just play. It is your move, as in a game."),
+    "not_telling": ("I am not telling. Nobody would in a game.", "That would be a hint. Do you want one?", "Look and see. In a game nobody tells you either.", "I would rather you find that out. Ask for a hint, if you want one."),
+    "english_only": ("Only English, I'm afraid. The moves are the same everywhere.", "English only, sorry."),
+    "can_do": (
+        "Ask me why a move does not work, and I play it out for you. Ask who is better, or what the other side wants. Or tell me your plan, and I ask you about it.",
+        "Say what you see, or what you are afraid of. Ask \"why not this move?\" and I show you. When you are stuck, say so.",
+    ),
+    "can_do_here": (
+        "We can play, look at your last game, solve a few positions, or have a lesson. Say which.",
+        "A game, a lesson, some positions, or a talk about your last game. You choose.",
+    ),
+    "delete_me": ("In the settings, at the very bottom. It deletes everything I know about you, and you can save a copy before.", "You can do that yourself: settings, at the very bottom. Save a copy first if you are not sure."),
+    "slower": ("Slower, then. Is this better?", "Like this? Say so if it is still too quick."),
+    "slowest": ("This is as slow as I can speak.", "I am at my slowest already."),
+    "faster": ("A little quicker, then.", "Like this?"),
+    "fastest": ("This is as quick as I can speak.", "I am at my fastest already."),
+    "mute": ("Then I write.", "All right, in writing from now on."),
+    "unmute": ("There I am again. Can you hear me?", "Can you hear me now?"),
+    "not_heard": ("My voice is on. Is your speaker?", "I am speaking. Have a look at the volume in the settings."),
+    "never_interrupt": ("Then I keep everything for after the game.", "All right. We talk when the game is over."),
+    "interrupt_more": ("Then I will speak up more often.", "All right, I will stop you more often."),
+    "bye": ("Until next time. The board stays as it is.", "See you soon, then.", "Goodbye. It was good to have you here."),
+    "good_night": ("Good night.", "Sleep well. The board stays as it is.", "Good night, then. We go on where we stopped."),
+    "bye_game": ("Go. The game will wait for you.", "Until later. Nothing moves here while you are away."),
+    "your_level": ("About {rating}, give or take {give}. I get that from the moves you play here.", "I would put you at {rating}, give or take {give}."),
+    "level_unknown": ("Too early to say. Play a game or two, then I can tell you.", "I would be guessing. I need to see you play first."),
+    "harder": ("{who} is a step up: {rating}. Shall I set up the board?", "Then try {who}. {rating}, so expect resistance. Shall we?"),
+    "hardest": ("{who} is the strongest I can offer: {rating}. Shall I set up the board?", "Nobody in the club is stronger than {who}: {rating}. Shall we?"),
+    "easier": ("{who}, then: {rating}. Shall I set up the board?", "{who} is a little weaker, {rating}. Shall we?"),
+    "easiest": ("{who} is the gentlest opponent I have: {rating}. Shall we?", "Nobody in the club is easier to beat than {who}, {rating}. Shall I set up the board?"),
+    "this_first": ("This game first. If you have had enough of it, you can resign.", "One game at a time. This one is still going.", "After this one, gladly. It is still going.", "First we finish this game. Then I am all yours."),
+    "harder_later": ("This one stays as it is. After it I would send you to {who}: {rating}.", "Not in the middle of a game. Next time take {who}, {rating}."),
+    "easier_later": ("This one we play to the end. After it there is {who}, {rating}: a little gentler.", "Not in the middle of a game. Next time take {who}, {rating}."),
+    "work_on_it": ("Then that is what we work on. I can put a few positions about {what} on the board. Shall I?", "Good that you see it yourself. I have positions about exactly that: {what}. Shall we?"),
+    "watch_for_it": ("Then this game has a second purpose: {habit}", "Good that you know it. So, in this game: {habit}", "Then we watch for it, here and now: {habit}"),
+    "cards_open": (
+        "Your move, as in a game. Some of these have something in them, some have nothing. I am not saying which.",
+        "The same rule as in a game: nobody tells you whether there is something to find.",
+        "You are to move in all of them. In some there is something to find, in others a calm move is the best there is.",
+        "Not every one of these has a trick in it. Look first at what the other side wants.",
+        "Take your time. Some of them want a clever move and some just want a sensible one.",
+        "Your move. Whether there is something in it is the first thing to find out.",
+    ),
+    "nothing_due": ("None of your old positions is due today. They need a few days to get cold. How about a game?", "Nothing is due today. A game would give me something new to work with."),
+    "score_none": ("Then we leave them for another day.", "Another time, then."),
+    "score_one": ("You found it at the first try.", "One position, one try."),
+    "score_all": ("All {n} at the first try.", "{N} positions, and every one at the first try.", "Nothing to correct today: all {n} at the first try."),
+    "score_some": ("{Right} of {n} at the first try.", "{Right} out of {n} without a second try.", "You solved {right} of {n} at the first try."),
+    "score_zero": ("None at the first try today. That is what practice is for.", "Not one at the first try. So there was something in them for you.", "Today they were stronger than you. That changes."),
+    "score_shown": ("That one you have seen now.", "That one was worth a look."),
+    "back_tomorrow": ("It comes back tomorrow.", "Tomorrow you will see it again."),
+    "back_tomorrow_more": ("The ones that went wrong come back tomorrow.", "What went wrong today you will see again tomorrow."),
+    "homework_done": ("And that was your homework, all of it.", "With that your homework is done."),
+    "homework_left": ("For your homework {left} more to go.", "Your homework wants {left} more."),
+    "as_you_like": ("As you like. What would you rather do?", "Something else, then. What do you feel like?"),
+    "nothing_to_review": ("There is no finished game yet. Play one, then we have something to talk about.", "We have no finished game to look at yet. That is easy to change."),
+    "bored": ("Then let us change that.", "That can be helped."),
+    "piece_worth": ("About {n}.", "{N}, roughly."),
     "unsure": (
         "Say that once more, in other words?",
         "I did not catch what you mean. Which piece are you talking about?",
@@ -906,14 +988,13 @@ LINES: dict[str, tuple[str, ...]] = {
 # The plain word at the start of the first hint: that it fails, not why. All of them say the same thing.
 COST = (
     "That move does not work.",
-    "That one fails.",
     "There is a problem with that move.",
     "Something goes wrong after that move.",
     "That move loses something.",
-    "That goes wrong.",
     "That move has a problem.",
     "There is an answer to that move.",
-    "That one does not work.",
+    "The move itself does not work.",
+    "The trouble starts right after it.",
     "~That one does not survive a second look.",
     "~That one does not go unanswered.",
     "~There is a hole in that move.",
@@ -1004,7 +1085,6 @@ PLAYABLE = (
     "You can play that.",
     "That works.",
     "Nothing bad comes of it.",
-    "That holds.",
     "That one is fine.",
     "There is nothing wrong with that one.",
     "~You could do that and sleep well.",
@@ -1051,6 +1131,7 @@ _DRY = re.compile("|".join(re.sub(r"\\\{\w+\\\}", ".{1,80}?", re.escape(t[1:])) 
 APART = 25  # of her lines between two dry ones
 SOME = 0.07  # how often a dry one is wanted at all
 FAR = 1500  # how many of her lines she looks back for a dry one she has used before
+LATELY = 400  # and for a plain one
 
 
 def pick(options, recent: list[str], rng) -> str:
@@ -1061,8 +1142,18 @@ def pick(options, recent: list[str], rng) -> str:
         far = "\n".join(recent)
         if fresh := [o for o in dry if o not in far and not style.worn(o, recent)]:
             return rng.choice(fresh)
-    near, last = "\n".join(recent[:APART]), "\n".join(recent[:4])
-    return rng.choice([o for o in plain if o not in near and not style.worn(o, recent)] or [o for o in plain if o not in last] or plain or dry)
+    if not plain:
+        return rng.choice(dry)
+    said = [_bare(r) for r in recent[:LATELY]]
+    age = {o: next((i for i, r in enumerate(said) if _bare(o) in r), LATELY) for o in plain}
+    rested = [o for o in plain if age[o] >= 0.7 * max(age.values())]  # one of those that have not been used for longest
+    return rng.choice([o for o in rested if not style.worn(o, recent)] or rested)
+
+
+@lru_cache(maxsize=4096)
+def _bare(text: str) -> str:
+    """The same sentence about Rosa and about Tomasz is the same sentence."""
+    return style.nameless(text)
 
 
 def moments(n: int, number: str, recent: list[str], rng) -> str:

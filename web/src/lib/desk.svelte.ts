@@ -243,6 +243,13 @@ export class Desk {
         return;
       case 'log':
         return this.recall(m.entries);
+      case 'prefs':
+        // They have asked her to speak up, to be quiet, to slow down. The settings page asks the server when it opens.
+        if (m.voice === undefined || m.voice === prefs.voice) return;
+        prefs.voice = m.voice;
+        prefs.save();
+        if (!m.voice) this.player.hush();
+        return;
       case 'error':
         this.thinking = false;
         this.error = m.text;
@@ -298,7 +305,7 @@ export class Desk {
   }
 
   private recall(entries: LogEntry[]) {
-    if (this.now) return; // only useful after a reload
+    if (this.now && entries.length) return; // only useful after a reload, or when everything has been erased
     const lines = entries.map((e): Line => ({ id: ++this.lines, who: e.who === 'maren' || e.who === 'you' ? e.who : 'foe', text: e.text }));
     const first = entries.findIndex((e) => e.now);
     this.since = first < 0 ? this.lines + 1 : lines[first].id;

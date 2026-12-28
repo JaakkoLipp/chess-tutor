@@ -84,8 +84,9 @@ def shut_in(board: chess.Board, colour: chess.Color) -> bool:
 
 
 class Story:
-    def __init__(self, board: chess.Board, line: Line, idea: Idea, names: Names):
-        self.names, self.idea, self.moves = names, idea, line.moves
+    def __init__(self, board: chess.Board, line: Line, idea: Idea, names: Names, played: bool = False):
+        """`played`: this is about a move the student has made, and not only about a position."""
+        self.names, self.idea, self.moves, self.played = names, idea, line.moves, played
         self.hunter = board.turn
         self.lost = board.turn != names.you  # the student is the one who suffers
         self.boards = [board.copy(stack=False)]
@@ -139,7 +140,7 @@ class Story:
         before, move = self.boards[i.ply], self.moves[i.ply]
         king = start.king(foe)
         out = {
-            "lost": self.lost, "now": i.ply == 0, "mate": i.gain >= MATE_GAIN, "at_once": then.is_checkmate(), "check": then.is_check(),
+            "lost": self.lost, "played": self.played, "now": i.ply == 0, "mate": i.gain >= MATE_GAIN, "at_once": then.is_checkmate(), "check": then.is_check(),
             "king": bool(i.targets) and self.boards[i.ply + 1].piece_type_at(i.targets[0]) == chess.KING, "two": len(i.targets) == 2,
             "guard": self.guard, "shut_in": shut_in(start, foe), "stuck": not king_steps(start, foe),
         }
@@ -194,7 +195,7 @@ def _in_area(square: chess.Square) -> list:
 
 
 def _ask(options: tuple[str, ...], flags: set[str], w: dict[str, str], seed: str) -> list[str]:
-    return [_cap(hints.fill(q, w)) for q in hints.pick(hints.usable(options, flags), seed, 6)]
+    return [_cap(hints.fill(q, w)) for q in hints.pick(hints.usable(options, flags), seed, len(options))]
 
 
 def _hints(s: Story) -> list[Fact]:
@@ -497,7 +498,7 @@ def _pressure(after: chess.Board, to: chess.Square, names: Names) -> tuple[str, 
     own, guards, it = after.attackers(you, s), after.attackers(foe, s), _piece(after, s, names)
     look, arrows = ["attacks", _name(to), _name(s)], [(a, s) for a in own]
     if not guards:
-        return f"It attacks {it}, and nothing protects it.", [(to, s)], [look, ["no_guard", _name(s)]]
+        return f"It attacks {it}, which nothing protects.", [(to, s)], [look, ["no_guard", _name(s)]]
     if VALUE[after.piece_type_at(to)] < VALUE[after.piece_type_at(s)]:
         return f"It attacks {it}, which is worth more.", [(to, s)], [look, ["lesser", _name(to), _name(s)]]
     if len(own) == 2 and len(guards) == 1:
@@ -598,9 +599,9 @@ def mistake_facts(verdict: Verdict, names: Names, ms: int | None = None) -> list
     if ms is not None:
         out.append(_time(ms, after.fen(), names))
     if v.kind == "missed":
-        story = Story(v.board, v.best[0], v.idea, names)
+        story = Story(v.board, v.best[0], v.idea, names, played=True)
     elif v.reply.moves:
-        story = Story(after, v.reply, v.idea, names)
+        story = Story(after, v.reply, v.idea, names, played=True)
     else:
         return [*out, *_over(v, names), *_better(v, names, None)]
     plain = plans.reason(v, names) if v.idea.id == "quiet" else None
@@ -662,11 +663,11 @@ def _quiet_hints(v: Verdict, names: Names, story: Story) -> list[Fact]:
 # ---------------------------------------------------------------- any line, any position
 
 
-def line_facts(board: chess.Board, line: Line, names: Names) -> list[Fact]:
+def line_facts(board: chess.Board, line: Line, names: Names, since: chess.Board | None = None) -> list[Fact]:
     """A line told move by move, up to the point where it has been decided, with an honest count at the end.
 
     Pass the whole line: it is cut where its idea has paid off. A line in which nothing happens is cut after a few moves,
-    and the count says so.
+    and the count says so. `since`: count from this position. A move before the line may have taken something already.
     """
     if not line.moves:
         return []
@@ -676,7 +677,7 @@ def line_facts(board: chess.Board, line: Line, names: Names) -> list[Fact]:
     if not found:
         story.end = story._end(min(2, len(line.moves) - 1))
     facts = _steps(story, "line")
-    return [*facts, _count(board, story)]
+    return [*facts, _count(since or board, story)]
 
 
 def _material(board: chess.Board, names: Names) -> tuple[str, list]:

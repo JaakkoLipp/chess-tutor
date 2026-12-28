@@ -78,6 +78,10 @@ _DULL = frozenset((
     "take takes taken go goes move moves moved play plays played check mate back after before still also attack attacks hit hits").split())
 
 
+def nameless(text: str) -> str:
+    return _WHO.sub("<w>", text)
+
+
 def template(text: str) -> list[str]:
     """The sentence as words, with pieces, squares, numbers and people blanked out."""
     t = text.replace("’", "'").lower()

@@ -63,7 +63,7 @@ async def reply(scene: Scene, heard: Heard) -> None:
     room, view = scene.room, scene.view()
     board, names = view.board, scene.names
     base = {"names": names, "now": board, "heard": heard.text}
-    if heard.hearsay and heard.intent in ("chat", "answers", "explains", "question", "why_not", "no_idea"):
+    if heard.hearsay and (heard.intent in ("chat", "answers", "explains", "question", "why_not", "no_idea") or heard.intent == "threat" and not heard.hearsay.asked):
         text, cues = weighed(scene, heard.hearsay)
         await room.tell(Brief(act="weighed", job="", by_hand=True, fallback=(text,), **base), cues=[[CLEAR, *cues]] if cues else [[]])
         return await room.show()
@@ -90,12 +90,12 @@ async def reply(scene: Scene, heard: Heard) -> None:
         case "standing" if scene.game_id:
             return await asked.standing(scene, board)
         case "threat" if scene.game_id:
-            return await asked.threat(scene, board)
+            return await asked.threat(scene, board, heard.text)
         case "progress":
             return await asked.progress(scene, heard.text)
         case "question" | "was_it_ok" | "standing" | "threat":
             entries = glossary.find(heard.text)
-            if entries and entries[0].more:
+            if entries and (entries[0].more or entries[0].exact):
                 await room.tell(Brief(act="answer", job="", by_hand=True, facts=(Fact(entries[0].id, "general", entries[0].text),), fallback=(entries[0].text, *entries[0].more), **base))
                 return await room.show()
             known, secret = scene.held_back()

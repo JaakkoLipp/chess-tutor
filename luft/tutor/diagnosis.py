@@ -275,43 +275,49 @@ def split(d: Diagnosis, seen: bool | None) -> None:
 # Questions that separate two families. Plain, and none of them says that something is wrong.
 BETWEEN: dict[frozenset, tuple[str, ...]] = {
     frozenset({"missed_threat", "wrong_calculation"}): (
-        "When you had your hand on the piece, did you have an answer in mind for {foe}, or were you still with your own idea?",
+        "Did you have {foe}'s answer in mind when you played it, or only your own idea?",
         "What did you think {foe} would do about it?",
-        "Did you follow it one move further, to the reply?"),
+        "Did you follow it one move further, to the reply?",
+        "What reply did you expect?"),
     frozenset({"missed_threat", "bad_plan"}): (
-        "Which came first: the wish to put the piece there, or a look at what {foe} is up to?",
+        "What came first: the idea to put the {piece} there, or a look at what {foe} is up to?",
         "What were {foe}'s pieces doing while you were making that plan?",
-        "Was there anything over on the other side that you checked before you went ahead?"),
+        "What did you see on {foe}'s side of the board just then?",
+        "And {foe}? What did you think the other side was busy with?"),
     frozenset({"missed_threat", "rushed_move"}): (
         "How long was that one in your head before it was on the board?",
-        "Did you get as far as the other side of the board, or did the hand go first?",
-        "What did you check before you let go?"),
+        "Did you go through {foe}'s pieces first, or did the hand go first?",
+        "What did you check before you let go?",
+        "Was there anything you looked at on the other side before you moved?"),
     frozenset({"wrong_calculation", "bad_plan"}): (
-        "Was there a line of moves behind it, or more a feeling that the piece belongs there?",
-        "Did you see actual moves, or a direction?",
-        "What was the next move going to be, if {foe} did nothing?"),
+        "Was there a line of moves behind it, or more a feeling that the {piece} belongs there?",
+        "Did you see actual moves, or more a direction?",
+        "What was the next move going to be, if {foe} did nothing?",
+        "How did you see it going on from there?"),
     frozenset({"wrong_calculation", "rushed_move"}): (
         "Did you count it through, or did it look right at first sight?",
         "How far did you get with it in your head?",
-        "Did you play it out, or trust it?"),
+        "Did you play it through in your head, or did you trust it?",
+        "How many moves ahead did you look with this one?"),
     frozenset({"bad_plan", "rushed_move"}): (
-        "Was that a plan, or a move that needed making?",
+        "Was that part of a plan, or a move because you had to make one?",
         "Had you been thinking about that for a while, or did it just come?",
-        "What was it going to lead to?"),
+        "What was the move going to lead to?",
+        "Was it the first move that came to you, or did you choose between a few?"),
 }
 
 
 # When the board points to one particular error, there is a better question than those. None of them says that anything is wrong.
 ABOUT: dict[str, tuple[str, ...]] = {
-    "attacked_alone": ("Which of your pieces were going to help with that?", "Who comes along to the attack?"),
-    "one_move_threat": ("Say {foe} sees it and steps away. Do you like your {piece} where it is then?", "And once {foe} has answered that, what does your {piece} do there?"),
-    "traded_without_reason": ("Who is happier once those two are off the board, you or {foe}?", "What did you like about the swap?"),
-    "moved_the_guard": ("What was the {piece} doing on its old square?", "Did the {piece} have a job where it came from?"),
-    "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?"),
-    "relaxed_when_winning": ("How did the game feel to you just before that move?", "How did you think you were standing?"),
-    "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?"),
-    "grabbed_material": ("How do you think it came to stand there?", "What did you think when you saw it standing there?"),
-    "automatic_recapture": ("What did you look at before you took back?", "{foe} had just taken something. What went through your head then?"),
+    "attacked_alone": ("Which of your pieces were going to help with that?", "Who else was going to join the attack?", "How many of your pieces were going to take part in it?"),
+    "one_move_threat": ("Say {foe} sees it and steps away. Do you like your {piece} where it is then?", "And once {foe} has answered that, what does your {piece} do there?", "What was your next move going to be, if {foe} simply got out of the way?"),
+    "traded_without_reason": ("Who is happier once those two are off the board, you or {foe}?", "What did you like about the swap?", "What was the trade good for?"),
+    "moved_the_guard": ("What was the {piece} doing on its old square?", "Did the {piece} have a job where it came from?", "What had the {piece} been looking after until then?"),
+    "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?", "Why do you think {foe} had played that last move?"),
+    "relaxed_when_winning": ("How did the game feel to you just before that move?", "How did you think you were standing?", "How sure of the game were you at that point?"),
+    "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?", "Had you put the last few moves out of your mind when you played this one?"),
+    "grabbed_material": ("How do you think that {taken} came to stand there?", "What did you think when you saw that {taken} standing there?", "Was there a reason for {foe} to leave that {taken} there?"),
+    "automatic_recapture": ("What did you look at before you took back?", "{foe} had just taken something. What went through your head then?", "Was there anything else to choose from, or only taking back?"),
 }
 
 

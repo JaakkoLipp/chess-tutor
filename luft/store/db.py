@@ -101,6 +101,28 @@ class Store:
     def put(self, key: str, value: Any) -> None:
         self.sql.execute("insert into kv values(?,?) on conflict(key) do update set value=excluded.value", (key, json.dumps(value)))
 
+    def copy(self) -> bytes:
+        """The whole file as it is now, without the key for the language model."""
+        out = sqlite3.connect(":memory:")
+        self.sql.backup(out)
+        out.execute("delete from kv where key = 'llm'")
+        out.commit()
+        out.execute("vacuum")
+        data = out.serialize()
+        out.close()
+        return data
+
+    def erase(self) -> None:
+        """Forget the student. What stays is how the app is set up: the settings and where the words come from."""
+        tables = [r["name"] for r in self.rows("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name != 'kv'")]
+        self.sql.execute("pragma foreign_keys = off")
+        self.sql.execute("begin")
+        for table in tables:
+            self.sql.execute(f"delete from {table}")
+        self.sql.execute("delete from kv where key not in ('settings', 'llm')")
+        self.sql.execute("commit")
+        self.sql.execute("vacuum")
+
     # -- conversation -------------------------------------------------------------------------------------------------
 
     def said(self, who: str, text: str, act: str | None = None, scene: str | None = None, game: int | None = None) -> int:

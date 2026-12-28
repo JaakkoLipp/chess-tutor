@@ -352,7 +352,7 @@ def test_every_step_comes_with_good_questions(ladders):
             assert well_formed(f.text), f.text
             if 1 <= f.reveals <= 3 or f.id == "move":
                 ask = f.data["ask"]
-                assert 4 <= len(ask) <= 6 and len(set(ask)) == len(ask), (v.idea.id, f.reveals, ask)
+                assert len(ask) >= 4 and len(set(ask)) == len(ask), (v.idea.id, f.reveals, ask)
                 assert all(well_formed(q) and q.endswith("?") for q in ask), ask
 
 

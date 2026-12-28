@@ -7,6 +7,7 @@ a lot at first and less later. The map in the app is drawn from these numbers.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 
 from luft.store.db import Store
@@ -21,6 +22,18 @@ BELONGS = {"trapped": "loose", "defender": "calculation", "promotion": "endgame"
            "chased": "threats", "mate_threat": "threats", "hunted": "threats", "at_home": "opening", "castle": "opening", "centre": "opening", "cannot_castle": "opening",
            "king_joins": "endgame", "free_pawn": "endgame", "their_free_pawn": "endgame", **dict.fromkeys(("strong_square", "traded_behind", "trade_when_ahead", "queens_off", "which_takes", "their_king", "their_piece"), "planning"),
            "missed_threat": "threats", "wrong_calculation": "calculation", "bad_plan": "planning", "rushed_move": "patience"}
+
+
+_SAID = tuple((re.compile(p, re.I), skill) for p, skill in (
+    (r"\bfork\w*\b", "fork"), (r"\bpin(?:s|ned|ning)?\b", "pin"), (r"\bskewer\w*\b", "skewer"), (r"\bback[- ]?ranks?\b", "backrank"), (r"\bdiscover\w*\b", "discovered"), (r"\bend ?games?\b", "endgame"),
+    (r"\b(?:loose|hanging|undefended|unprotected|free) (?:pieces?|stuff)\b|\bhang(?:ing)?\b"
+     r"|\b(?:los(?:e|ing)|drop(?:ping)?|blunder(?:ing)?|giv(?:e|ing) away) (?:(?:my|a|all|the|some) )*(?:pieces?|queen|rooks?|bishops?|knights?|stuff|material)\b", "loose"), (r"\b(?:check)?mat(?:es?|ed|ing)\b", "mate"), (r"\bcalculat\w*\b|\bcounting\b", "calculation"),
+    (r"\bthreats?\b", "threats"), (r"\bplans?\b|\bplanning\b|\bstrategy\b", "planning")))
+
+
+def named(text: str) -> str | None:
+    """The skill they speak of: "I want to practise forks"."""
+    return next((skill for pattern, skill in _SAID if pattern.search(text)), None)
 
 
 def of(id: str) -> str:

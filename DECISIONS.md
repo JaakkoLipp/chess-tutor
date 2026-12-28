@@ -38,33 +38,38 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 32. **After a good second try the talk takes different turns.** The opponent plays the old idea all the same, or you say how you found the move, or she names the thinking error, or you just play on. She names the same error at most twice a day. Your sentence goes into the notebook without a remark.
 33. **She asks once before you resign a game that is not lost**, which means at least 40 % winning chances by Stockfish. **Review**: say so if that annoys you.
 34. **"Sorry", "I'm tired" or "ugh" get a word to the person first**, once a game, and then the chess goes on.
+35. **Plain questions are answered at once.** Whose move is it, may I castle, what opening is this, what attacks my knight, how does en passant work, speak a little slower, a game with Rosa as black: code reads these and answers without the language model, so nobody waits and nothing can be made up. If the answer is what you are looking for in a puzzle or a talk, she sends you back to the board instead.
+36. **"Should I play this?" gets a question first.** Before a move is played she only asks what the other side does then, whether the idea is good or bad. Ask again and she plays it out on the board. **Review**: say so if you would rather see it straight away.
+37. **A weakness you name yourself becomes the next step.** "I keep hanging pieces" leads to positions about exactly that. In the middle of a game she gives you the one habit to watch for instead. Your sentence goes into the notebook.
+38. **You can take everything with you, or erase it.** Settings has a copy of the whole database as one file, without your key, and a button that makes her forget you.
 
 ## Truth
 
-35. **The LLM never sees the position or the engine line.** It gets short checked facts, and only those allowed at the current hint level, so it cannot leak an answer it was never told. Its text is still checked, sentence by sentence.
-36. **The LLM reports observations, code makes the diagnosis.** In a first test the model often picked the wrong thinking error when asked directly, but it is good at simple questions. It marks the words in which you say something ("I was worried about his rook"), code checks that you really said them, and decides between twenty thinking errors together with the board and the clock. When the evidence is thin, she asks one more question. When it stays thin, she says nothing about how your mistake came about.
-37. **What you say later counts, too.** The thinking error is decided at the end of the talk. If you mention afterwards that you had stopped looking after the check, that weighs as much as your first answer.
-38. **What you own up to counts for more than what you describe.** "I had a line, and then I lost track of where the knight was" is about losing track, not about the line.
-39. **"Already lost" in the chess test** means Stockfish gives three pawns down or worse, or a forced mate, before the first move. The Lichess puzzle generator draws the same line. 65 of 500 candidates were dropped for this reason.
-40. **The puzzle test was fixed before any tuning.** 60 puzzles per tag, rated 600-1000, in an order that depends only on the puzzle id. 200 open, 100 hidden. All tuning uses a separate pool of 2,000.
-41. **The tutor test has three classes of thirty students.** I tuned on the first. The second was drawn by lot and run once, unseen; after I had read its talks and learned from them it was no longer unseen, so a third class with new games took its place. The report names the score of each and says which one was fresh.
-42. **Code writes statements, the model writes questions and reactions.** That a move fails, what an old game was about, what a wrong answer overlooks and what happens on the board are sentences composed by code from checked facts, in many variants. The model words what depends on what you said. **Review**: this costs a little looseness in her voice and buys that nothing she claims is invented.
-43. **The model may not judge.** "Not that bad" or "the queens can wait" is stopped even when it sounds friendly, unless the facts say so. It may not talk about a position that is not on the board yet, either.
+39. **The LLM never sees the position or the engine line.** It gets short checked facts, and only those allowed at the current hint level, so it cannot leak an answer it was never told. Its text is still checked, sentence by sentence.
+40. **The LLM reports observations, code makes the diagnosis.** In a first test the model often picked the wrong thinking error when asked directly, but it is good at simple questions. It marks the words in which you say something ("I was worried about his rook"), code checks that you really said them, and decides between twenty thinking errors together with the board and the clock. When the evidence is thin, she asks one more question. When it stays thin, she says nothing about how your mistake came about.
+41. **What you say later counts, too.** The thinking error is decided at the end of the talk. If you mention afterwards that you had stopped looking after the check, that weighs as much as your first answer.
+42. **What you own up to counts for more than what you describe.** "I had a line, and then I lost track of where the knight was" is about losing track, not about the line.
+43. **"Already lost" in the chess test** means Stockfish gives three pawns down or worse, or a forced mate, before the first move. The Lichess puzzle generator draws the same line. 65 of 500 candidates were dropped for this reason.
+44. **The puzzle test was fixed before any tuning.** 60 puzzles per tag, rated 600-1000, in an order that depends only on the puzzle id. 200 open, 100 hidden. All tuning uses a separate pool of 2,000.
+45. **The tutor test has three classes of thirty students.** I tuned on the first. The second was drawn by lot and run once, unseen; after I had read its talks and learned from them it was no longer unseen, so a third class with new games took its place. The report names the score of each and says which one was fresh.
+46. **Code writes what has to be true or clear, the model writes the rest.** That a move fails, what an old game was about and what happens on the board are sentences composed by code from checked facts, in many variants. So are all hints and most questions: a hint must be clear at once and may not say a hair more than it should, and the model's versions were often clever where they should have been plain. The model listens to what you say, asks the first question about a move, confirms what you have found, and makes conversation. **Review**: this costs a little looseness in her voice and buys that nothing she claims is invented.
+47. **The model may not judge.** "Not that bad" or "the queens can wait" is stopped even when it sounds friendly, unless the facts say so. It may not talk about a position that is not on the board yet, either.
 
 ## Technology
 
-44. **Python on the server, Svelte in the browser, SQLite for storage.** Speech and models run on the server, so a phone on your network gets the same tutor as your computer.
-45. **Maia-3 runs from ONNX files** (community conversions of the official weights) instead of PyTorch. That saves about 1 GB of installation. A move takes 20-40 ms on a normal CPU.
-46. **Without a language model the tutor still works.** She understands the usual reasons by rules (they agree with the model on 110 of 119 recorded answers, though they were tuned on them) and speaks in sentences written by hand. She sounds less like a conversation and is just as true.
-47. **LLM:** the model you named for testing, `deepseek/deepseek-v4.1-flash-1214` through OpenRouter, is used for the tutor and for the simulated students. The names are the ones you gave: `API`, `API_KEY`, `LLM`.
-48. **Licences. Review:** Stockfish, python-chess and chessground are GPL-3.0, Maia-3's weights are AGPL-3.0. Fine for running it at home. If you ever offer the app to other people, its source has to stay open under a compatible licence.
-49. **Speech runs on the server's CPU:** Parakeet (CC BY 4.0) for listening, Kokoro (Apache-2.0) for speaking, both as ONNX. No audio leaves the house.
-50. **An API key belongs to one address.** If the address is changed in the settings, the old key is not sent along.
-51. **No login.** Anyone in your home network who knows the address can open the app when it is started with `--lan`. **Review**: say so if you want a password.
-52. **Portraits were made with a hosted image model** through your OpenRouter key ($0.39), one style and one prompt frame for everybody (`web/public/people/README.md`). The chess pieces are our own drawings.
+48. **Python on the server, Svelte in the browser, SQLite for storage.** Speech and models run on the server, so a phone on your network gets the same tutor as your computer.
+49. **Maia-3 runs from ONNX files** (community conversions of the official weights) instead of PyTorch. That saves about 1 GB of installation. A move takes 20-40 ms on a normal CPU.
+50. **Opening names** come from the list that Lichess keeps (`lichess-org/chess-openings`, public domain), as a small table of positions. She only names an opening, she does not judge it.
+51. **Without a language model the tutor still works.** She understands the usual reasons by rules (they agree with the model on 110 of 119 recorded answers, though they were tuned on them) and speaks in sentences written by hand. She sounds less like a conversation and is just as true.
+52. **LLM:** the model you named for testing, `deepseek/deepseek-v4.1-flash-1214` through OpenRouter, is used for the tutor and for the simulated students. The names are the ones you gave: `API`, `API_KEY`, `LLM`.
+53. **Licences. Review:** Stockfish, python-chess and chessground are GPL-3.0, Maia-3's weights are AGPL-3.0. Fine for running it at home. If you ever offer the app to other people, its source has to stay open under a compatible licence.
+54. **Speech runs on the server's CPU:** Parakeet (CC BY 4.0) for listening, Kokoro (Apache-2.0) for speaking, both as ONNX. No audio leaves the house.
+55. **An API key belongs to one address.** If the address is changed in the settings, the old key is not sent along.
+56. **No login.** Anyone in your home network who knows the address can open the app when it is started with `--lan`. **Review**: say so if you want a password.
+57. **Portraits were made with a hosted image model** through your OpenRouter key ($0.39), one style and one prompt frame for everybody (`web/public/people/README.md`). The chess pieces are our own drawings.
 
 ## Process
 
-53. **The key you pasted in the chat** is kept in a file outside the repository and is not written to commits or logs. It expires after 24 hours; delete it at OpenRouter if you want it gone sooner.
-54. **Wake-up after the usage reset** uses this session's own scheduler, not GitHub. Scheduled GitHub workflows only run from `main`, and nothing here is pushed to `main`.
-55. **Screenshots of other products in `references/`** are there because you asked for them, for study. **Review**: this repository is public. If you want to be on the safe side, delete `references/screenshots/chesscom`, `lichess` and `maia`; nothing depends on them.
+58. **The key you pasted in the chat** is kept in a file outside the repository and is not written to commits or logs. It expires on 3 January; delete it at OpenRouter if you want it gone sooner.
+59. **Wake-up after the usage reset** uses this session's own scheduler, not GitHub. Scheduled GitHub workflows only run from `main`, and nothing here is pushed to `main`.
+60. **Screenshots of other products in `references/`** are there because you asked for them, for study. **Review**: this repository is public. If you want to be on the safe side, delete `references/screenshots/chesscom`, `lichess` and `maia`; nothing depends on them.

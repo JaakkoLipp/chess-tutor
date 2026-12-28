@@ -10,8 +10,8 @@ import chess
 from luft.board import words
 from luft.board.facts import line_facts, point
 from luft.board.judge import judge
-from luft.board.model import Fact, Names, Verdict
-from luft.scenes import talk
+from luft.board.model import VALUE, Fact, Names, Verdict
+from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, place, play
 from luft.tutor import compose
 from luft.tutor.speak import Brief
@@ -59,7 +59,7 @@ class Explore(Scene):
         first = Fact("idea", "line", f"{own[:1].upper()}{own[1:]}." if foe_too else f"You castle{own.removeprefix('castles')}." if own.startswith("castles") else f"You play {own}.", 0, after.fen(), data={"move": move.uci()})
         if not foe_too and not v.is_mistake and (aim := point(self.start, move, self.who)):
             first = Fact("idea", "line", f"{first.text} {aim.text.split('. ', 1)[1]}", 0, after.fen(), arrows=aim.arrows, tone="you", data=first.data)
-        steps = line_facts(after, v.reply, self.who) if v.reply.moves else []
+        steps = line_facts(after, v.reply, self.who, since=self.start) if v.reply.moves else []
         count = steps[-1] if steps and steps[-1].kind == "count" else None
         hurts = v.is_mistake and count is not None and (bool(count.data["lost"]) or "mate" in str(count.data["proof"]) or "ends the game" in count.text)
         if hurts:
@@ -81,7 +81,9 @@ class Explore(Scene):
     async def _harmless(self, v: Verdict, first: Fact, reply: list[Fact], after: chess.Board, cost: Fact | None) -> None:
         """No worse than other moves: one likely answer and a plain word are enough. When it costs something all the same, that is said."""
         verdict = Fact("verdict", "verdict", self._verdict(v), 0, data={"drop": v.drop})
-        if cost and not v.is_mistake:
+        if cost and not v.is_mistake and reply and (back := self._takes_back(after, v.reply.moves[0])):
+            verdict = Fact("verdict", "verdict", f"{back} {verdict.text}", 0, after.fen(), data={"drop": v.drop})
+        elif cost and not v.is_mistake:
             verdict = Fact("verdict", "verdict", f"{cost.text} {self.room.pick(compose.LINES['no_better' if v.drop < 5 else 'a_bit_better_there'])}", 0, after.fen(), data={"drop": v.drop, "proof": cost.data["proof"]})
         cue = [CLEAR, play(self.start, v.move), *draw([first])]
         if reply:
@@ -89,6 +91,16 @@ class Explore(Scene):
         told = f"{first.text} {reply[0].text}" if reply else first.text
         await self.room.tell(Brief(act="explore", job="", by_hand=True, facts=(first, *reply, verdict), names=self.who, now=self.start, before=self.start, after=(after,), fallback=(f"{told}\n{verdict.text}",)),
                              cues=[cue, [{"do": "wait", "ms": 700}, CLEAR, place(self.start, "whatif")]])
+
+    def _takes_back(self, after: chess.Board, reply: chess.Move) -> str:
+        """What the line of the engine does not show: they could simply take back. Then nothing is gone yet."""
+        if self.start.turn != self.who.you or not after.is_capture(reply):
+            return ""
+        end = after.copy(stack=False)
+        end.push(reply)
+        worth = VALUE[end.piece_type_at(reply.to_square)]
+        by = [m for m in end.legal_moves if m.to_square == reply.to_square and (not end.is_attacked_by(not self.who.you, reply.to_square) or VALUE[end.piece_type_at(m.from_square)] <= worth)]
+        return asked.line(self, "can_take_back", square=chess.square_name(reply.to_square)) if by else ""
 
     async def _costly(self, steps: list[Fact], v: Verdict) -> None:
         """Play it out until the damage is done. That answers "why not?" better than any verdict."""
@@ -114,6 +126,8 @@ class Explore(Scene):
             return await self.play_out(move, text)
         if heard.intent in ("play_on", "takeback"):
             return await self.room.pop()
+        if heard.intent in ("hint", "tell_me", "no_idea") and self.start.turn == self.who.you:
+            return await asked.think(self, self.start)
         await talk.reply(self, heard)
 
     async def on_act(self, name: str, args: dict) -> bool:

@@ -10,7 +10,7 @@ import time
 
 import chess
 
-from luft.board import overlay, words
+from luft.board import lookup, overlay, words
 from luft.board.judge import judge
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.board.motifs import material
@@ -20,6 +20,7 @@ from luft.opponents import play as opponents
 from luft.opponents.roster import EVERYONE
 from luft.scenes import asked, talk
 from luft.scenes.base import Button, Scene, View
+from luft.scenes.explore import Explore
 from luft.scenes.moment import Moment
 from luft.store import memory
 from luft.tutor import compose, moments, tale
@@ -369,16 +370,24 @@ class Game(Scene):
             case "was_it_ok":
                 await self._was_it_ok(heard.text)
             case "explains" | "answers" | "chat" if not self.result and self.board.turn == self.you and self._aloud(heard):
-                # They think aloud before they move. She asks the same thing whether the idea is good or bad.
-                await self.room.tell(Brief(act="aloud", job="", by_hand=True, names=self.who, now=self.board, fallback=compose.lines("aloud", foe=self.foe.name, he=self.who.he, his=self.who.his)))
-                await self.room.show()
+                await self._think_aloud(heard.mentions, text)
             case _:
                 await talk.reply(self, heard)
+
+    async def _think_aloud(self, mentions: list, text: str) -> None:
+        """They think aloud before they move. She asks the same thing whether the idea is good or bad. Whoever asks again gets to see it played out."""
+        if self.room.store.last_act() == "aloud" and lookup.QUESTION.search(text) and (move := words.definite(mentions, self.board, foe=False)):
+            return await self.room.push(Explore(self.room, self.board, move, self.who, game=self.id))
+        await self.room.tell(Brief(act="aloud", job="", by_hand=True, names=self.who, now=self.board, fallback=compose.lines("aloud", foe=self.foe.name, he=self.who.he, his=self.who.his)))
+        await self.room.show()
 
     async def _was_it_ok(self, text: str) -> None:
         """"Was that okay?" An ordinary move gets a plain answer. A mistake is worth a talk: now, if it is not too late, or after the game."""
         start, moves = chess.Board(self.fen) if self.fen else chess.Board(), list(self.board.move_stack)
         i = asked.named(text, start, moves, self.who, dict(enumerate(self._line())))
+        ahead = words.moves_in(text, [self.board], self.who) if not self.result and self.board.turn == self.you else []
+        if words.definite(ahead, self.board, foe=False) and (i is None or lookup.OPENS.match(text) and not re.search(r"\bwas\b|\bdid\b", text, re.I)):  # "is d3 okay here?" Not played yet
+            return await self._think_aloud(ahead, text)
         if i is None and asked.points(text) and not re.search(r"\b(?:that|this|last)\b", text, re.I):
             return await asked.say(self, "was_it_ok", asked.line(self, "which_one"))
         if i is None:
@@ -399,6 +408,12 @@ class Game(Scene):
                 await self.room.note()
             return await asked.say(self, "was_it_ok", asked.line(self, "in_the_book"))
         await asked.say(self, "was_it_ok", asked.worth(self, v, asked.swapped(before, moves[i:])))
+
+    def rephrase(self) -> str:
+        last = self.room.store.last_act()
+        if self.result:
+            return ""
+        return asked.line(self, "aloud_again" if last == "aloud" else "ask_precisely")
 
     def _aloud(self, heard) -> bool:
         return "line" in heard.reasons or bool(re.search(r"\bcastl\w*", heard.text, re.I)) and any(self.board.is_castling(m) for m in self.board.legal_moves) or any(0 < len([m for m in x.own_moves if m in self.board.legal_moves or m in self.board.pseudo_legal_moves]) <= 4 for x in heard.mentions)

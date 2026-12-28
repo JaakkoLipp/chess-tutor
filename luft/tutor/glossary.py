@@ -16,6 +16,11 @@ class Entry:
     words: str  # a pattern that finds it in what the student says
     text: str  # what is true about it
     more: tuple[str, ...] = ()  # other ways to say it. An entry with these is said word for word: it is about her, and nothing may be added
+    exact: bool = False  # a rule of the game: said word for word, because half a rule is a wrong one
+
+
+def _moves(piece: str) -> str:
+    return rf"\bhow (?:does|do|can|is|may) (?:a |the |my |his )?(?:{piece})s? (?:\w+ )?(?:move|go|capture|take|jump|work)|\bhow (?:to|do i|can i) move (?:a |the |my )?(?:{piece})|\bhow (?:a|the) (?:{piece}) moves\b"
 
 
 ENTRIES = (
@@ -31,16 +36,24 @@ ENTRIES = (
     Entry("sacrifice", r"sacrific", "A sacrifice gives up material on purpose for something else: an attack, a mate, time, or a better position. If you cannot say what you get, it is not a sacrifice, it is a gift."),
     Entry("zwischenzug", r"zwischenzug|in[- ]between move|intermezzo", "An in-between move is a move, often a check, that you play before the capture everybody expects."),
     # values and counting
-    Entry("values", r"worth|value|points?\b.*(?:piece|queen|rook)|how (?:much|many)|\bcounts? (?:for )?more\b|\bmore than (?:a|one|two|three) (?:pawn|knight|bishop|rook)s?\b", "Roughly: a pawn is one, a knight or a bishop three, a rook five, a queen nine. They are only a guide; what a piece can do on this board matters more."),
+    Entry("values", r"\bworth\b|\bvalues?\b|points?\b.*(?:piece|queen|rook)|how (?:much|many points)|\bcounts? (?:for )?more\b|\bmore than (?:a|one|two|three) (?:pawn|knight|bishop|rook)s?\b", "Roughly: a pawn is one, a knight or a bishop three, a rook five, a queen nine. They are only a guide; what a piece can do on this board matters more."),
     Entry("counting", r"how (?:do|to|should) (?:i|you) count|attackers|defenders", "On a square where pieces will be traded, count the attackers and the defenders, and look at the values: who takes first, who takes back, who is left. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one."),
     Entry("trade", r"\btrad(?:e|es|ing)\b|swap", "Trade pieces when you are ahead in material, when your opponent's pieces are better than yours, or when it takes the sting out of an attack. Avoid it when you are attacking or behind."),
     # rules
+    Entry("knight_moves", _moves("knight|horse"), "Two squares straight and one to the side, like the letter L. It is the only piece that jumps over others, and it always lands on the other colour.", exact=True),
+    Entry("bishop_moves", _moves("bishop"), "Diagonally, as far as the way is clear. So it stays on its colour for the whole game.", exact=True),
+    Entry("rook_moves", _moves("rook|tower"), "Straight, forwards, backwards or sideways, as far as the way is clear.", exact=True),
+    Entry("queen_moves", _moves("queen"), "Straight or diagonally, as far as the way is clear. A rook and a bishop in one.", exact=True),
+    Entry("king_moves", _moves("king"), "One square in any direction, never onto a square that is attacked. And once in a game it may castle.", exact=True),
+    Entry("pawn_moves", _moves("pawn"), "One square forwards, or two from where it starts. It takes diagonally, one square ahead, and it never goes back.", exact=True),
+    Entry("check", r"\bwhat(?:'s| is| does)? (?:a |it |being )?(?:in )?check(?: mean)?\W*$", "Check means that the king is attacked. You must deal with it at once: take the attacker, put something in between, or move the king.", exact=True),
+    Entry("mate", r"\bwhat(?:'s| is| does)? (?:a )?(?:check)?mate(?: mean)?\W*$|\bhow (?:do|can|does) (?:i|you|one|a game) (?:win|end)\b", "Checkmate: the king is attacked, and nothing gets him out of it. Then the game is over.", exact=True),
     Entry("castling", r"castl", "You castle by moving the king two squares towards a rook, and the rook lands on the other side of it. Neither may have moved before, nothing may stand between them, and the king may not be in check, pass through an attacked square, or land on one."),
     Entry("en_passant", r"en passant|passant", "If a pawn moves two squares and lands right next to your pawn, you may take it as if it had moved only one. You may do that only on the very next move."),
     Entry("promotion", r"promot", "A pawn that reaches the last rank becomes a queen, a rook, a bishop or a knight, whatever you choose. You can have several queens."),
     Entry("stalemate", r"stalemate", "Stalemate means the side to move has no legal move and is not in check. The game is a draw, however much material the other side has."),
     Entry("draws", r"\bdraws?\b|repetition|fifty", "A game is drawn by stalemate, by agreement, when the same position comes up three times, after fifty moves by each side without a capture or a pawn move, or when neither side has enough pieces left to mate."),
-    Entry("notation", r"notation|\be4\b.*mean|what does .* mean", "Files are the letters a to h from White's left to right, ranks are the numbers one to eight from White's side. K, Q, R, B and N stand for king, queen, rook, bishop and knight; a pawn move is just the square."),
+    Entry("notation", r"notation|\b[a-h][1-8]\b.*\bmean|\bwhat does [kqrbn]?[a-h]?x?[a-h][1-8]\b|\bhow (?:do i|to) read (?:the )?moves\b", "Files are the letters a to h from White's left to right, ranks are the numbers one to eight from White's side. K, Q, R, B and N stand for king, queen, rook, bishop and knight; a pawn move is just the square."),
     # thinking
     Entry("think", r"how (?:do|should|to) (?:i|you)? ?think|what should i (?:look|think)|thought process|calculate|calculat", "Start with the other side: what does their last move want? Then look at checks, captures and threats, yours and theirs. Pick two or three moves worth thinking about, follow each until nothing can be taken any more, and look once more at the whole board before you let go."),
     Entry("cct", r"checks,? captures", "Checks, captures, threats: look at these first, in that order, for both sides. They are the moves that force something, so they are the ones that hurt."),
@@ -49,6 +62,8 @@ ENTRIES = (
     Entry("improve", r"get better|improve|practi[cs]e|study|train", "Three things help most at this level: play slower games, look at your own mistakes afterwards, and solve easy puzzles often rather than hard ones rarely."),
     Entry("tilt", r"tilt|losing streak|keep losing", "After two losses in a row, stop. The third game is played by your anger, and it plays badly."),
     # openings
+    Entry("first_move", r"\b(?:best|good) (?:first|opening|starting) move\b|\bfirst move\b.*\b(?:best|good|play)\b|\bwhat should i (?:play|open with|start with) (?:first|as white|on move one)\b", "One of the two pawns in the middle, two squares forward. It takes a place in the centre and lets a bishop out in the same move.", exact=True),
+    Entry("fianchetto", r"fianch?et+o", "A fianchetto is a bishop next to the corner: the knight's pawn goes one square forward and the bishop takes its place. From there it looks along the longest diagonal.", exact=True),
     Entry("opening", r"\bopenings?\b|first moves|start the game", "In the opening put a pawn in the centre, bring out knights and bishops, castle, and connect the rooks. Move each piece once if you can, and leave the queen at home for a while."),
     Entry("center", r"cent(?:er|re)", "The centre is the four squares in the middle: d4, e4, d5 and e5. Pieces that stand there, or look at it, reach both sides of the board quickly."),
     Entry("development", r"develop", "Development means bringing your pieces from their first squares to places where they do something. A piece at home does not take part in the game."),

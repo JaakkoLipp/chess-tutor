@@ -88,6 +88,7 @@ class Moment(Scene):
         self.halves: set[str] = set()  # the parts of the answer they have found and been told are right
         self.begged = False  # they asked what the move was worth, and she asked them to go first
         self.words = ""  # how the student explained the move, in their own words
+        self.asking = ""  # the question of the latest hint
         self.reasons: dict[str, str] = {}  # and the reasons in it, the most important first
         self.simple = None
         self.then: Then | None = None
@@ -284,9 +285,10 @@ class Moment(Scene):
         if not self.probed and not self.diagnosis.clear and heard.mood not in ("frustrated", "tired") and heard.intent != "tell_me":
             self.probed = True
             known, secret = ladder(self.facts, 0)
-            options = tuple(q.format(foe=self.who.foe, piece=chess.piece_name(self.v.board.piece_type_at(self.v.move.from_square))) for q in diagnosis.question(self.diagnosis))
-            await self._tell("probe", "probe", f"You do not understand their thinking yet. Ask one short follow-up that settles this: {' / '.join(options[:2])} Do not say or hint that anything is wrong.",
-                             facts=known, secret=secret, heard=heard.text, ask=True, words=24, forbid=GIVES_IT_AWAY, fallback=options, cues=[[]], stage="probe")
+            taken = self.v.board.piece_type_at(self.v.move.to_square)
+            fill = {"foe": self.who.foe, "piece": chess.piece_name(self.v.board.piece_type_at(self.v.move.from_square)), "taken": chess.piece_name(taken) if taken else "piece"}
+            text = self.room.pick([q.format(**fill) for q in diagnosis.question(self.diagnosis)])
+            await self._tell("probe", "probe", "", by_hand=True, facts=known, secret=secret, fallback=(text,), cues=[[]], stage="probe")
             return
         if not self.missed and self.v.idea.id != "quiet" and (theirs := self._foe_move(heard)):  # "I thought he would go there": what if he did?
             return await self._other(theirs, heard, first=self._plainly())
@@ -296,6 +298,17 @@ class Moment(Scene):
 
     def held_back(self) -> tuple[tuple[Fact, ...], tuple[Fact, ...]]:
         return ladder(self.facts, 4 if self.stage in ("retry", "then", "why") else self.level)
+
+    def rephrase(self) -> str:
+        """The same question once more, in other words."""
+        if self.stage == "hint":  # the hint they already have, asked another way; never the next one
+            fact = next(f for f in self.facts if f.reveals == self.level)
+            question = self.room.pick([q for q in fact.data["ask"] if q != self.asking] or fact.data["ask"])
+            return f"{fact.text} {question}" if self.level >= 2 else question
+        if self.stage == "simple":
+            small = chess.Board(self.simple.fen)
+            return self._fresh_line("simple_again", who="you" if small.turn == self.who.you else self.who.foe)
+        return self._fresh_line({"ask": "ask_simply", "probe": "ask_simply"}.get(self.stage, f"{self.stage}_again"))
 
     def _truth(self) -> list[Fact]:
         """The answer in words, to compare the student's answer with."""
@@ -336,6 +349,7 @@ class Moment(Scene):
         fact = next(f for f in known if f.reveals == self.level)
         back = [place(self.scene_board, "game")] if self.stage == "retry" else []
         question, first = self.room.pick(fact.data["ask"]), first or (self._fresh_line("partly") if part else "")
+        self.asking = question
         if self.level >= 2:
             text = f"{fact.text} {question}"
         elif not self.missed and self.v.idea.id != "quiet" and self.room.rng.random() < 0.35:  # what kind of trouble it is, straight away: that says already that the move fails

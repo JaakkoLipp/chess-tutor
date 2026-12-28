@@ -70,3 +70,35 @@ def test_a_sentence_goes_into_the_notebook_once():
 def test_an_echo_has_to_be_their_word():
     assert memory.check("Ordinary, you said. What were you looking at?", [], told="It looked ok to me, like a normal capture.")
     assert memory.check("A normal capture, you said. What were you looking at?", [], told="It looked ok to me, like a normal capture.") == []
+
+
+# -- a copy, and starting again ------------------------------------------------------------------------------------------------
+
+
+def test_a_copy_holds_everything_but_the_key(tmp_path):
+    s = Store(tmp_path / "luft.db")
+    s.said("you", "hello")
+    s.put("llm", {"api": "https://example.org", "key": "secret-key", "model": "m"})
+    s.put("settings", {"name": "Kim"})
+    data = s.copy()
+    assert data.startswith(b"SQLite format 3") and b"secret-key" not in data
+    (tmp_path / "copy.db").write_bytes(data)
+    back = Store(tmp_path / "copy.db")
+    assert back.recent("you") == ["hello"] and back.get("settings") == {"name": "Kim"} and back.get("llm") is None
+    assert s.get("llm")["key"] == "secret-key"  # the original is untouched
+
+
+def test_erasing_forgets_the_student_and_keeps_the_settings(tmp_path):
+    s = Store(tmp_path / "luft.db")
+    game = s.add("games", started=s.stamp(), foe="tomasz", you="white", moves=["e2e4"])
+    m = s.add("mistakes", game=game, ply=0, at=s.stamp(), source="game", fen="x", played="e2e4")
+    s.add("cards", mistake=m, fen="x", idea="fork", answer="e2e4", due=s.stamp(), created=s.stamp())
+    s.said("you", "a sentence nobody else may read")
+    s.put("rating", 900)
+    s.put("settings", {"pace": 0.9})
+    s.erase()
+    for r in s.rows("select name from sqlite_master where type = 'table' and name not in ('kv', 'sqlite_sequence')"):
+        assert s.value(f"select count(*) from {r['name']}") == 0
+    assert s.get("rating") is None and s.get("settings") == {"pace": 0.9}
+    s.sql.execute("pragma wal_checkpoint(truncate)")
+    assert b"nobody else may read" not in (tmp_path / "luft.db").read_bytes()  # gone from the file as well
