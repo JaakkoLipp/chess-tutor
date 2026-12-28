@@ -36,7 +36,7 @@ def weighed(scene: Scene, h: Hearsay) -> tuple[str, list[dict]]:
         return (yes, []) if h.asked else (f"{yes} {line('and_then')}", [])
     known, secret = scene.held_back()
     if not h.fact or given_away(h.fact, names, h.board, None, known, secret):
-        return line("look_closer"), []
+        return line("look_at_his" if h.his else "look_closer"), []
     return f"{line('no_asked' if h.asked else 'not_so')} {h.fact}", _drawn(h)
 
 

@@ -40,6 +40,7 @@ class Hearsay:
     fact: str  # when it is not true: what is, as a sentence
     asked: bool  # a question that wants a yes or a no
     mine: bool  # it is about what their own pieces do
+    his: bool  # it is about what the other side can do
     board: chess.Board  # the position on which it was decided
 
 
@@ -69,7 +70,8 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
             if found:
                 (true, fact), board = next((x for x in found if x[0][0]), found[0])
                 mine = any(t.colour == names.you for c in claims for t in _readings(c, board, names)[0].a if t.sort in ("piece", "side", "who"))
-                return Hearsay(_sentence(said), true, fact, bool(asks), mine, board)
+                his = any(c.what in ("event", "attack") or c.what == "state" and "protected" not in c.more.get("state", "") for c in claims) and not mine
+                return Hearsay(_sentence(said), true, fact, bool(asks), mine, his, board)
     return None
 
 

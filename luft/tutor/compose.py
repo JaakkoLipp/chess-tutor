@@ -602,10 +602,12 @@ LINES: dict[str, tuple[str, ...]] = {
     "no_asked": ("No.", "No, look again.", "Not as it stands.", "No, and you can see why.", "I am afraid not."),
     "not_so": ("Look again.", "The board says something else.", "Check that once more.", "Not so.", "Have another look at that.", "Are you sure?", "That is not what I see."),
     "look_closer": (  # the same, when the reason would give the answer away
-        "Are you sure? Look at that one again.", "I would check that once more, piece by piece.", "Go round {his} pieces once and see whether that is still true.", "That is not what I see. Look again.",
-        "Check that one against every piece {he} has.", "Say that again when you have looked at each of {his} pieces.",
+        "Are you sure? Look at that one again.", "I would check that once more, piece by piece.", "That is not what I see. Look again.", "Is it? Put your finger on it and count.", "I see it differently. Have another look.",
     ),
-    "his_turn": ("But it is {foe}'s turn then.", "Only {foe} moves next.", "And then {foe} gets a move.", "It does not come to that, because {foe} moves first.", "Now sit on the other side for a moment."),
+    "look_at_his": (  # and when it is about what the other side can do
+        "Are you sure? Go round {his} pieces once and see whether that is still true.", "Check that against every piece {he} has.", "Say that again when you have looked at each of {his} pieces.", "I would ask each of {his} pieces about that first.",
+    ),
+    "his_turn": ("But it is {foe}'s turn then.", "It is {foe}'s move next, though.", "And then {foe} gets a move.", "But {foe} moves before you do.", "Now sit on the other side for a moment."),
     "and_then": ("What do you make of it?", "And what follows from that?", "What does that tell you?", "Go on from there.", "And now?", "Keep that. What else do you see?"),
     "unsure": (
         "Say that once more, in other words?",

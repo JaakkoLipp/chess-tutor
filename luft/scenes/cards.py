@@ -13,7 +13,7 @@ import chess
 from luft.board import words
 from luft.board.facts import line_facts, mistake_facts, point
 from luft.board.judge import judge
-from luft.board.model import VALUE, Fact, Line, Names, Verdict
+from luft.board.model import Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
 from luft.lessons import cards, homework, plan, positions, skills
 from luft.scenes import talk
@@ -61,10 +61,6 @@ def fresh(room, skill: str, n: int) -> list[Task]:
 def calm(room, n: int) -> list[Task]:
     """Positions without a trick."""
     return [Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"]) for p in positions.quiet(room.store, room.rating, n)]
-
-
-def _worth(pieces: dict[str, int]) -> int:
-    return sum(VALUE[chess.PIECE_NAMES.index(name)] * n for name, n in pieces.items())
 
 
 def _names(you: chess.Color, foe: str | None) -> Names:
@@ -188,7 +184,9 @@ class Cards(Scene):
             facts, text = (why,), why.text
         elif idea.id != "quiet" and idea.gain >= 1:
             steps = line_facts(before, mine, self.names)
-            facts = (steps[0], *(f for f in steps[1:] if f.kind == "count" and _worth(f.data["got"]) > _worth(f.data["lost"]) and ", mate" not in steps[0].text))
+            took = before.piece_type_at(v.move.to_square)
+            news = lambda f: f.kind == "count" and f.data["got"] and not f.data["lost"] and f.data["got"] != ({chess.piece_name(took): 1} if took else None)  # noqa: E731
+            facts = (steps[0], *(f for f in steps[1:] if ", mate" not in steps[0].text and news(f)))  # what it comes to, when the move itself does not say it
             text = " ".join(f.text for f in facts)
             if len(facts) == 1 and not before.is_capture(v.move) and not self.board.is_check():
                 text += f" {self._pick(compose.BEST if v.move == v.best[0].moves[0] else compose.LINES['as_good'])}"
@@ -258,7 +256,9 @@ class Cards(Scene):
         if self.done:
             return (), ()
         known, secret = ladder(self.facts, self.level)
-        return (*known, *((self.slipped[1],) if self.slipped else ())), secret  # what they have been shown is no secret
+        if self.slipped:  # they have seen what goes wrong, so only the better move is left to find
+            return (*known, self.slipped[1]), tuple(f for f in secret if f.kind == "better")
+        return known, secret
 
     def answer_to_it(self) -> Fact | None:
         return self.slipped[1] if self.slipped and not self.done else None
