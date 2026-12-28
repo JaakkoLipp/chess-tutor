@@ -180,12 +180,13 @@ def had_seen(heard: Heard) -> bool | None:
     return True if _SEEN.search(text) or {"line", "expected", "count"} & set(heard.reasons) else None
 
 
-_OWNED_UP = re.compile(r"\b(?:did|had|have|was)(?:n'?t| not| never)\b(?:\W+\w+){0,2}?\W+(?:see|seen|spot\w*|notice\w*|look(?:ed|ing)? at|register\w*|realis\w*|realiz\w*|aware)\b|\bnever (?:even )?(?:saw|looked at|noticed|spotted|registered)\b|\b(?:missed|overlooked|forgot)\b", re.I)
+_OWNED_UP = re.compile(r"\b(?:did|had|have|was)(?:n'?t| not| never)\b(?:\W+\w+){0,2}?\W+(?:see|seen|spot\w*|notice\w*|look(?:ed|ing)? at|register\w*|realis\w*|realiz\w*|aware)\b|\bnever (?:even )?(?:saw|looked at|noticed|spotted|registered)\b|\b(?:missed|overlooked|forgot)\b"
+                       r"|\bi (?:\w+ )?not (?:\w+ )?(?:see|look(?:ed)? at|notice|spot|check)\b", re.I)
 
 
-def owned_up(heard: Heard) -> bool:
-    """They say by themselves that they had not seen it. Then nobody has to ask."""
-    return bool(_OWNED_UP.search(heard.text.replace("’", "'")))
+def owned_up(text: str) -> bool:
+    """They say by themselves that they had not seen it, or had not looked. Then nobody has to ask."""
+    return bool(_OWNED_UP.search(text.replace("’", "'")))
 
 
 # "I look at what is attacked before I move" is a habit, and no wish.
@@ -196,7 +197,7 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
     """`context` is what the student is reacting to: the tutor's last words and, in a moment, the move in question."""
     form = await llm.json(SYSTEM, f"SITUATION: {context}\n\nTHE STUDENT SAYS: {text}", SCHEMA, temperature=0.0, max_tokens=350)
     if form is None:
-        return _by_keywords(text)
+        return second_look(_by_keywords(text))
     # Everything the diagnosis rests on is a quote, and code checks that the student really said it.
     reasons = {}
     for r in form["reasons"]:
@@ -220,6 +221,8 @@ def second_look(h: Heard) -> Heard:
         h.reasons = {"expected": h.reasons.get("expected", clause)} | {k: q for k, q in h.reasons.items() if k != "expected" and not (k in ("carried_on", "line", "first_look", "vague") and (said(q, clause) or said(clause, q)))}
     if "alone" in h.reasons and not _HELP.search(h.reasons["alone"]):  # "that's all I was thinking about" says nothing about who helps
         h.reasons = {("own_side" if k == "alone" else k): q for k, q in h.reasons.items() if k != "alone" or "own_side" not in h.reasons}
+    if "alone" not in h.reasons:  # "I wasn't thinking about what else I could bring in" does
+        h.reasons = {("alone" if k in ("own_side", "aimless", "vague", "unseen", "first_look") and _NO_HELP.search(q) else k): q for k, q in h.reasons.items()}
     if "line" in h.reasons:  # "I did not look past that" is where the line ended, and no reason of its own
         h.reasons = {k: q for k, q in h.reasons.items() if k in PLAIN or not _NO_FURTHER.search(q)}
     # What they own up to tells more than what they describe: "I had a line, and then I lost track of the board."
@@ -306,6 +309,9 @@ _NO_FURTHER = re.compile(r"\b(?:not|n't|never) (?:\w+ ){0,2}(?:look|think|go|see
 # "I figured that's what he would do", "I already had my reply ready": an answer they were sure of, whatever else it sounds like.
 _SURE = re.compile(r"\b(?:thought|figured|knew|sure|guess(?:ed)?|assumed)\b[^.?!]{0,16}\b(?:what|how) \w+ (?:would|will|was going to)\b|\b(?:had|have) (?:already )?(?:my|the|an) (?:reply|answer|next move) (?:all )?(?:ready|planned|prepared)\b|\balready (?:had|knew|have|know) (?:my (?:reply|answer|next move)|what to (?:do|play))\b", re.I)
 _HELP = re.compile(r"\b(?:help\w*|join\w*|alone|by (?:it|him|her)self|on (?:its|his|her) own|only|support\w*|back(?:ed)? up|pitch\w* in|others?|others|nobody|no one|no ?thing|rest|with (?:it|her|him)|just (?:the|that|my|one|a)|along)\b", re.I)
+_NO_HELP = re.compile(r"\b(?:what|who|which) else\b[^.?!]{0,30}\b(?:bring|brought|join|help|come|came|coming|support|back|use)\w*|\b(?:other|rest of (?:my|the)) pieces\b[^.?!]{0,30}\b(?:help|join|come|bring|support|back)\w*|"
+                      r"\b(?:have|had|bring|brought|with) (?:any(?:one|body|thing)|nobody|no one|nothing)(?: else)? (?:to (?:help|support|join)|with (?:it|her|him)|in mind|behind)\b|\b(?:just|only) (?:my |the )?(?:queen|knight|bishop|rook) (?:and (?:nothing|nobody|no one|vibes|hope)|alone|by (?:it|her|him)self)\b|"
+                      r"\b(?:without|no) (?:any )?(?:help|helpers|support|back-?up)\b", re.I)
 _ENDED = re.compile(r"\bstop(?:ped|ping)?\b|\b(?:didn'?t|did not|never|not) (?:\w+ ){0,2}(?:further|past that|beyond|to the end)\b", re.I)
 PLAIN = {"count", "guard", "near", "lost_track", "upset", "winning", "took_back", "in_between", "carried_on", "line"}
 

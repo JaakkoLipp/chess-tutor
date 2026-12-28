@@ -38,7 +38,8 @@ async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move,
         still = rng.choice((f"{their} can still {does}.", f"{their} can {does} as before.", f"Nothing stops {their} from {doing}."))
         there = board.copy(stack=False)
         there.push(blow)
-        back = next((m for m in line.moves[1:2] if m.to_square == blow.to_square and there.is_capture(m)), None)
+        answer = line.moves[1:2] or (() if there.is_game_over() else (await analyst.lines(there, 1))[0].moves[:1])  # a line can end with the blow
+        back = next((m for m in answer if m.to_square == blow.to_square and there.is_capture(m)), None)
         gone = [t for t in targets if t != blow.to_square and was.color_at(t) == who.you and board.piece_at(t) != was.piece_at(t)]
         if back:
             piece, once = f"your {chess.piece_name(there.piece_type_at(back.from_square))}", does.replace("take", "takes").replace("go", "goes")
@@ -46,7 +47,7 @@ async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move,
             text = rng.choice((f"If {their} {once} now, {piece} {takes}.", f"{their} can still {does}, and then {piece} {takes}.", f"{their} can {does}, but this time {piece} {takes}."))
         elif gone:
             piece, stood = chess.piece_name(was.piece_type_at(gone[0])), chess.square_name(gone[0])
-            text = rng.choice((f"{their} can still {does}, but your {piece} is not on {stood} any more.", f"If {their} wants to {does}, let it. Your {piece} has left {stood}.", f"{their} can {does}, and there is no {piece} on {stood} now to hit."))
+            text = rng.choice((f"{their} can still {does}, but your {piece} is not on {stood} any more.", f"If {their} wants to {does}, let it. Your {piece} has left {stood}.", f"{their} can {does}, but your {piece} has left {stood}."))
         else:
             text = rng.choice((f"{their} can still {does}, but it does not hurt you any more.", f"{their} can {does}, and you are fine after that.", f"If {their} wants to {does}, let it. It does not hurt you now."))
     return Fact("solved", "line", text, 4, board.fen(), data={"move": blow.uci(), "legal": bool(still), "still": still, "news": news})

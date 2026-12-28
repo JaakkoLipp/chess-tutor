@@ -7,7 +7,7 @@ settle counts: who attacks, protects or pins what, what is safe, what can be tak
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
 import chess
@@ -43,8 +43,8 @@ _NAMES_ONE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn)\b", re.I)
 _PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
 
 _TAKEN_BACK = re.compile(r"^\W*(?:(?:oh|um+|uh+|wait|hang on|hold on|sorry|actually|well)\W+)*(?:no|nope|scratch that|i mean|not that one|that's wrong|or rather)\b\W+\w", re.I)
-_BACK_TO_FRONT = re.compile(r"\b((?:my|your|his|her|their|the|\w+'s) )([a-h][1-8])[- ](king|queen|rook|bishop|knight|pawn)\b", re.I)  # "my f3 pawn"
-_WHERE = re.compile(r"(?:\b(my|your|his|her|their|the|\w+'s) )?\b(king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I)
+_BACK_TO_FRONT = re.compile(r"\b((?:my|your|his|her|their|the|that|this|\w+'s) )([a-h][1-8])[- ](king|queen|rook|bishop|knight|pawn)\b", re.I)  # "my f3 pawn"
+_WHERE = re.compile(r"(?:\b(my|your|his|her|their|the|that|this|\w+'s) )?\b(king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -62,10 +62,19 @@ class Hearsay:
 
 
 def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = "") -> Hearsay | None:
-    """The first thing they say that the board can settle. It is true if it holds in one of the positions; the first position
-    is the one they most likely mean. `before` is what Maren has just said, for "it"."""
-    if not boards:  # in the lobby, with no game open
-        return None
+    """What they say that the board can settle: the first thing that is not so, or that they ask about, and otherwise the first
+    thing that is. A yes to one half must not sound like a yes to the other. It is true if it holds in one of the positions; the
+    first position is the one they most likely mean. `before` is what Maren has just said, for "it"."""
+    so = None
+    for found in _weighed(text, boards, names, before) if boards else ():  # none in the lobby, with no game open
+        if found.asked or not found.true:
+            return found
+        so = so or found
+    return so
+
+
+def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str) -> Iterator[Hearsay]:
+    """One thing after the other."""
     spoken_of = {(x := m.group(0)).lower(): re.sub(r"^(?:Your|His|Her|Their|The)\b", lambda w: w.group(0).lower(), x) for m in _PIECE_ON.finditer(before)}
     raws = sentences(_BACK_TO_FRONT.sub(r"\1\3 on \2", text.replace("\u2019", "'")))
     for raw, following in zip(raws, [*raws[1:], ""], strict=True):
@@ -76,10 +85,12 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
             if (aim := _AIMS.match(said)) and _NAMES_ONE.search(aim[2]):
                 said = f"{aim[1]} attacks {aim[2]}"
             said = _NOBODY_LOOKS.sub(r"\1 attacks ", said)
-            if ghost := (None if _LATER.search(said) else _ghost(said, boards, names)) or _gone(said, boards, names):
-                return replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
+            if ghost := (None if _LATER.search(_COULD_TAKE.sub("can", said)) else _ghost(said, boards, names)) or _gone(said, boards, names) or _never_pinned(said, boards, names):
+                yield replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
+                continue
             if same := _same_side(said, boards, names):
-                return replace(same, asked=same.asked or raw.rstrip().endswith("?"))
+                yield replace(same, asked=same.asked or raw.rstrip().endswith("?"))
+                continue
             if len(said.split()) < 3 or _NOT_NOW.search(said):
                 continue
             for pattern, word in _TURN:
@@ -87,7 +98,8 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
             if len(spoken_of) == 1 and not _NAMES_ONE.search(text[: text.find(part)]):  # "nobody can take it": the piece she has just spoken of
                 said = _ON_IT.sub(rf"\1 {next(iter(spoken_of.values()))}", said, count=1)
             if safe := _safe(said, boards, names):
-                return safe
+                yield safe
+                continue
             if _POINTS.search(said):
                 continue  # nobody can tell for certain what that is
             asks = _ASKS.match(said)
@@ -104,8 +116,7 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
                     continue  # it may be a plan of his for later, and who knows
                 mine = any(t.colour == names.you for c in claims for t in _readings(c, board, names)[0].a if t.sort in ("piece", "side", "who"))
                 his = any(c.what in ("event", "attack") or c.what == "state" and "protected" not in c.more.get("state", "") for c in claims) and not mine
-                return Hearsay(_sentence(said), true, fact, bool(asks), mine, his, board)
-    return None
+                yield Hearsay(_sentence(said), true, fact, bool(asks), mine, his, board)
 
 
 def ahead(boards: Sequence[chess.Board], mentions: Sequence) -> list[chess.Board]:
@@ -123,7 +134,7 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
     """A piece they see that is not there. If one could get there with a single move, they may be a move ahead, and she is silent."""
     for m in _WHERE.finditer(said):
         whose, kind, square = (m.group(1) or "the").lower(), chess.PIECE_NAMES.index(m.group(2).lower()), chess.parse_square(m.group(3).lower())
-        colour = names.you if whose == "my" else None if whose in ("the", "your") else not names.you
+        colour = names.you if whose == "my" else None if whose in ("the", "that", "this", "your") else not names.you
         there = [b.piece_at(square) for b in boards]
         if any(p and p.piece_type == kind and colour in (None, p.color) for p in there) or any(_can_get(b, side, kind, square) for b in boards for side in chess.COLORS if colour in (None, side)):
             continue
@@ -143,6 +154,42 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
                 meant = said.replace(m.group(0), re.sub(rf"\b{m.group(2)}\b", chess.piece_name(p.piece_type), m.group(0)))
         return Hearsay(_sentence(said), False, fact, bool(_ASKS.match(said)), colour == names.you, colour != names.you, boards[0], meant, None if other else (kind, square), other)
     return None
+
+
+_COULD_TAKE = re.compile(r"\bcould(?= (?:\w+ )?(?:take|capture|grab|win|attack|hit)\b)", re.I)  # "the king could take that pawn on f7": that is about now
+_WAS_PINNED = re.compile(r"\b(my|his|her|their|the|that|\w+'s) (?:\w+ )?(queen|rook|bishop|knight|pawn)(?: on ([a-h][1-8]))? (?:was|were) (?:\w+ )?pinned\b(?: (?:to|against|on) (?:the|my|his|her|their|its|\w+'s) (king|queen|rook)\b)?", re.I)
+
+
+def _never_pinned(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
+    """"But the bishop was pinned to the king." Was it, here or a few moves earlier?"""
+    if not (m := _WAS_PINNED.search(said)) or re.search(r"\b(?:if|when|once|thought|think|as if|like)\b", said, re.I):
+        return None
+    whose, kind, on = m.group(1).lower(), chess.PIECE_NAMES.index(m.group(2).lower()), m.group(3)
+    sides = chess.COLORS if whose in ("the", "that") else (names.you,) if whose == "my" else (not names.you,)
+    seen = list(boards)
+    for b in boards:
+        b = b.copy()
+        for _ in range(min(6, len(b.move_stack))):
+            b.pop()
+            seen.append(b.copy(stack=False))
+    behind = (chess.PIECE_NAMES.index(m.group(4).lower()),) if m.group(4) else (chess.KING, chess.QUEEN, chess.ROOK)
+    for b in seen:
+        for side in sides:
+            for s in b.pieces(kind, side):
+                if on in (None, chess.square_name(s)) and any(_in_front(b, s, t) for k in behind if k != kind for t in b.pieces(k, side)):
+                    return None  # it was, or one could call it that
+    piece = m.group(2).lower()
+    to = f" to a {m.group(4).lower()}" if m.group(4) else ""
+    fact = f"Your {piece} was not pinned{to}." if sides == (names.you,) else f"{names.foe}'s {piece} was not pinned{to}." if len(sides) == 1 else f"No {piece} was pinned{to or ' there'}."
+    return Hearsay(_sentence(said), False, fact, False, False, False, boards[0])
+
+
+def _in_front(b: chess.Board, square: chess.Square, behind: chess.Square) -> bool:
+    """Does the piece on `square` stand between the one behind it and a bishop, rook or queen of the other side?"""
+    without = b.copy(stack=False)
+    piece = without.remove_piece_at(square)
+    now, then = b.attackers(not piece.color, behind), without.attackers(not piece.color, behind)
+    return bool(then & ~now)
 
 
 _ANY = re.compile(r"\b(my|his|her|their|the|\w+'s) (?:own |last |other |only )?(queen|rook|bishop|knight|pawn)s?\b", re.I)

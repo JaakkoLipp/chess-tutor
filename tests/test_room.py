@@ -143,7 +143,8 @@ async def test_a_forbidden_move_is_explained_once(analyst):
     assert d.acts == ["refused"] and "between your king and Tomasz's queen" in d.last
 
 
-async def test_after_the_game_she_asks_before_she_shows(analyst):
+async def test_after_the_game_she_asks_before_she_shows(analyst, monkeypatch):
+    monkeypatch.setattr("luft.scenes.review.SHORT", 0)
     d = Desk(analyst)
     await d.game([], "r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
     await d.move("c3d5")
@@ -190,8 +191,8 @@ async def test_a_question_about_a_move_is_an_answer_and_costs_nothing(analyst):
     assert desk.acts[-1] == "solved" and "f7" in desk.last
 
 
-async def _talk_about(d: Desk, fen: str, played: str, words: str) -> None:
-    """Straight into the conversation about one move, as in the talk after a game."""
+async def _talk_about(d: Desk, fen: str, played: str, words: str, once: bool = False) -> None:
+    """Straight into the conversation about one move, as in the talk after a game. They say the same until she stops asking, or only `once`."""
     import chess
 
     from luft.board.judge import judge
@@ -205,6 +206,8 @@ async def _talk_about(d: Desk, fen: str, played: str, words: str) -> None:
     await d.quiet()
     while d.room.top.stage in ("ask", "probe"):
         await d.say(words)
+        if once:
+            break
 
 
 async def test_a_quiet_mistake_gets_a_plain_reason(analyst):
@@ -539,3 +542,49 @@ async def test_a_guess_gets_a_word_before_the_next_hint(analyst):
     n = len(d.got)
     await d.say("Maybe the bishop?")
     assert not any("no bishop" in b["text"] for m in d.got[n:] if m["t"] == "tutor" for b in m["beats"])  # once is enough
+
+
+async def test_after_a_few_moves_there_is_no_turning_point_to_ask_for(analyst):
+    d = Desk(analyst)
+    await d.game([], "r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
+    await d.move("c3d5")
+    await d.press("play_on")
+    await d.press("resign")
+    await d.press("start_review")
+    assert d.room.top.name == "moment" and d.acts[-1] == "ask" and "d5" in d.last
+
+
+ALONE = ("rnb1kbnr/ppp2ppp/8/8/3q4/8/PPK2PPP/RNBQ1BNR b kq - 1 7", "d4c4")  # the queen gives check, and the bishop takes her
+
+
+async def test_what_they_own_up_to_is_taken_up(analyst):
+    """Her second question is about one thinking error. Who admits it is answered on that, and not with a yes to something else."""
+    d = Desk(analyst)
+    await _talk_about(d, *ALONE, "I wanted my queen near their king. I never think about what they could do.", once=True)
+    assert d.room.top.stage == "probe" and d.last.endswith("?")
+    await d.say("That's the part I skipped. I didn't think about which other pieces could come and help.")
+    assert any(line in d.last or line in " ".join(d.room.store.recent(n=2)) for line in compose.lines("so_attacked_alone", piece="queen", foe="Tomasz")), d.last
+    assert "Yes" not in d.last and d.room.top.diagnosis.error == "attacked_alone"
+
+
+async def test_who_says_it_at_once_is_not_asked(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, *ALONE, "I just wanted to get my queen near his king and check him. I wasn't really thinking about what else I could bring in.", once=True)
+    assert d.room.top.stage == "hint" and "probe" not in d.acts
+
+
+async def test_why_taking_back_does_not_help_is_said_and_shown(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "r1bqkb1r/pp3ppp/2n2n2/3Pp3/2B5/5N2/PP3PPP/RNBQK2R b KQkq - 0 8", "f6d5", "I counted the attackers and defenders on d5.")
+    await d.say("The bishop takes on d5. But the bishop was pinned to the king.")
+    said = [m for m in d.got if m["t"] == "tutor"][-1]
+    assert "No bishop was pinned to a king." in d.last and "queen takes your queen" in d.last
+    assert [c["uci"] for b in said["beats"] for c in b["cues"] if c["do"] == "play"] == ["c4d5", "d8d5", "d1d5"]
+
+
+async def test_the_right_square_with_a_pawn_on_it_that_is_not_there(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "4r1k1/p5pp/8/1pp1P3/4R1P1/8/P6P/2K5 b - - 0 23", "c5c4", "Nothing was going on, so I just moved something.")
+    await d.say("no idea")
+    await d.say("Oh, the king could take that f7 pawn, right?")
+    assert d.last.startswith("There's no pawn on f7.") and "king" in d.last.split(".", 1)[1] and d.room.top.stage == "retry"

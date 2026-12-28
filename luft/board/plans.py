@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import chess
 
@@ -59,6 +60,14 @@ def out_of_reach(board: chess.Board, square: chess.Square) -> bool:
     return not any(abs(chess.square_file(p) - file) == 1 and (chess.square_rank(p) < rank if foe else chess.square_rank(p) > rank) for p in board.pieces(chess.PAWN, foe))
 
 
+class Step(NamedTuple):
+    """One rung of the ladder: what she says, the questions that can go with it, and what it rests on."""
+
+    says: str
+    asks: tuple[str, ...]
+    proof: list
+
+
 def _army(board: chess.Board, side: chess.Color) -> int:
     """What a side has besides its king and pawns."""
     return sum(VALUE[k] * len(board.pieces(k, side)) for k in (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN))
@@ -92,6 +101,14 @@ class _Look:
     def mine(self, board: chess.Board, square: chess.Square) -> str:
         """'your knight on b1', but only 'your king'."""
         return f"{self.names.owner(self.you)} king" if board.piece_type_at(square) == chess.KING else words.piece_at(board, square, self.names)
+
+    @property
+    def aims(self) -> list[chess.Square]:
+        """What their own move attacks, and what would have to do something about it. A capture has its point in itself."""
+        to, b = self.v.move.to_square, self.after
+        if self.before.is_capture(self.v.move):
+            return []
+        return [s for s in b.attacks(to) & b.occupied_co[self.foe] if b.piece_type_at(s) != chess.KING and (VALUE[b.piece_type_at(s)] > VALUE[b.piece_type_at(to)] or not b.attackers(self.foe, s))]
 
     @property
     def doer(self) -> str:
@@ -332,11 +349,47 @@ def _busy(look: _Look) -> Iterator[Reason]:
     if hits and look.best[1].from_square in hits:
         s = look.best[1].from_square
         it, brings = words.piece_at(b, s, n), m.from_square in at_home(look.before, look.you)
-        yield Reason("their_piece", 1.15 if brings else 1.0, (f"You had a move that {n.foe} would have had to answer.", f"It is about {it}.", was),
-                     (*ask, (f"What could attack {it}?", f"Is {it} standing well, or only far in front?", f"Where could {it} go if you attacked it?", f"Which of your pieces is smaller than {it} and close by?"), look.ask_mine()),
+        hit = ["attacks", chess.square_name(m.to_square), chess.square_name(s)]
+        one = Step(f"You had a move that {n.foe} would have had to answer.", *ask, [["after", [m.uci()], *hit]])
+        two = Step(f"It is about {it}.", (f"What could attack {it}?", f"Is {it} standing well, or only far in front?", f"Where could {it} go if you attacked it?", f"Which of your pieces is smaller than {it} and close by?"), [_on(look.before, s)])
+        if look.aims:
+            one, two = _from_their_aim(look, s, two)
+        yield Reason("their_piece", 1.15 if brings else 1.0, (one.says, two.says, was), (one.asks, two.asks, look.ask_mine()),
                      better=f"It attacks {it}, and {n.foe} has to spend a move on that" + (", while you have brought out a piece." if brings else "."), rings=(s,), arrows=((m.to_square, s),),
-                     proof=([["after", [m.uci()], "attacks", chess.square_name(m.to_square), chess.square_name(s)]], [_on(look.before, s)], was_proof),
-                     better_proof=[["attacks", chess.square_name(m.to_square), chess.square_name(s)], *([["before", "at_home", chess.square_name(m.from_square)]] if brings else [])], here=False)
+                     proof=(one.proof, two.proof, was_proof), better_proof=[hit, *([["before", "at_home", chess.square_name(m.from_square)]] if brings else [])], here=False)
+
+
+def _from_their_aim(look: _Look, s: chess.Square, two: Step) -> tuple[Step, Step]:
+    """Their move was an attack as well, so "which move would he have had to answer?" is no question for them. The first two
+    steps start from what they went for. `s` is what the better move attacks, `two` the second step as it would be otherwise."""
+    m, n, b, to = look.best[0], look.names, look.after, look.v.move.to_square
+    t = m.to_square if m.to_square in look.aims else s if s in look.aims else max(look.aims, key=lambda x: VALUE[b.piece_type_at(x)])
+    whose, kind = n.owner(look.foe), chess.piece_name(b.piece_type_at(t))
+    that = "a pawn" if kind == "pawn" else f"{whose} {kind}"
+    proof = [["after", [look.v.move.uci()], "attacks", chess.square_name(to), chess.square_name(t)]]
+    if t == m.to_square:  # it could have been taken
+        return Step("You went for the right thing, and there was a quicker way.", ("Which captures did you have before you moved?", "Your move only gets ready for something. What could you have done at once?", "Which of your moves would have had an effect straight away?", "Your move threatens to take something. What could you have taken already?"), [*proof, ["legal", m.uci()]]), two
+    if t == s:
+        return (Step("You went for the right piece, and there was a better way to do it.", (f"Your move attacks {that}. What else of yours could have attacked it?", f"You went for {that}. Which of your other pieces could do that?",
+                                                                                             f"There is another way to attack {that}. Which one?", f"Who else of yours could go for {that}?"), proof), _way_there(look, s, words.piece_at(b, s, n)))
+    return Step("There was another attack, and it was the better one.", (f"Your move attacks {that}. What else could you have attacked?", f"You went for {that}. What else of {whose} could you have gone for?",
+                                                                          f"What else was there to attack, besides {that}?", f"Say {n.foe} deals with that attack. Which other one did you have?"), proof), two
+
+
+def _way_there(look: _Look, s: chess.Square, it: str) -> Step:
+    """How the better move gets at the piece they had gone for themselves: along which line, or with what kind of piece."""
+    m, b = look.best[0], look.better
+    to, kind = m.to_square, b.piece_type_at(m.to_square)
+    at = chess.square_name(to), chess.square_name(s)
+    proof = [["after", [m.uci()], "attacks", *at]]
+    if kind in (chess.KNIGHT, chess.PAWN, chess.KING):
+        name = chess.piece_name(kind)
+        return Step(f"A {name} can do it.", (f"Which {name} could get at {it}?", f"From which squares does a {name} attack {it}?", f"Where would a {name} have to stand to attack {it}?", f"Go through your moves with a {name}. Which of them touches {it}?"),
+                    [*proof, ["after", [m.uci()], "piece", at[0], b.piece_at(to).symbol()]])
+    if chess.square_file(to) != chess.square_file(s) and chess.square_rank(to) != chess.square_rank(s):
+        return Step(f"One can get at {it} along a diagonal.", ("Which of your pieces moves along diagonals, and where would it have to go?", f"Which diagonals lead to {it}?", f"Look along the diagonals, away from {it}. Which square there could you use?", f"From which corner of the board is {it} easy to reach?"), [*proof, ["same_diagonal", *at]])
+    along, same = (f"the {chess.FILE_NAMES[chess.square_file(s)]}-file", "same_file") if chess.square_file(to) == chess.square_file(s) else ("the row it stands on", "same_rank")
+    return Step(f"One can get at {it} along {along}.", (f"Which of your pieces could use {along}?", f"Who of yours could get to {along} in one move?", f"Look along {along}, away from {it}. Which square there could you use?", f"What stands between {it} and the ends of {along}?"), [*proof, [same, *at]])
 
 
 def _which_takes(look: _Look) -> Iterator[Reason]:

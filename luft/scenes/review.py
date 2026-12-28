@@ -22,6 +22,7 @@ from luft.tutor.speak import Brief
 
 MOST = 3
 LOST = 20  # a chance to win below which a game counts as decided
+SHORT, LONG = 4, 14  # own moves: too few to ask where the game turned, and enough to ask where it was hardest
 _FINE = re.compile(r"\bopening\b[^.?!]{0,30}\b(?:fine|good|ok|okay|well|alright|great|comfortable|level|equal|nice)\b|\b(?:fine|good|ok|okay|comfortable|at home|happy|liked)\b[^.?!]{0,30}\bopening\b", re.I)
 _SPOT = re.compile(r"\b(?:when|where|after|before|opening|end ?game|middle ?game|(?:first|last|\d+(?:th|st|nd|rd)?) moves?|move \w+|lost|took|takes?|attack\w*|check\w*|mat(?:e|ed|ing)|trad\w*|castl\w*|blunder\w*|mistake)\b", re.I)
 _THAT_ONE = re.compile(r"\b(?:again|once more|this one|that one|the same)\b", re.I)
@@ -101,7 +102,13 @@ class Review(Scene):
         if not n:
             return await self._tell("review", self._line("talked" if any(r["told"] for r in self.all) else "no_notes"))
         text = "" if self.straight else compose.moments(n, number(n), self.room.store.recent(n=compose.FAR), self.room.rng)
-        await self._tell("review", f"{text}\n{self._line('where_turned')}".strip(), (Fact("count", "moment", text, 0),) if text else ())
+        own = len(self.moves[int(self.board_at(0).turn != self.you) :: 2])
+        if own < SHORT:  # nobody has to look for a turning point in three moves
+            if text:
+                await self._tell("review", text, (Fact("count", "moment", text, 0),))
+            return await self._go_on()
+        asks = [*compose.lines("where_turned", foe=self.who.foe), *(compose.lines("where_turned_long", foe=self.who.foe) if own >= LONG else ())]
+        await self._tell("review", f"{text}\n{self.room.pick(asks)}".strip(), (Fact("count", "moment", text, 0),) if text else ())
 
     def _theirs(self, text: str, rows: list[dict] | None = None) -> dict | None:
         """The moment they have in mind, if it is one of hers: by its number, by the move they name, or by what happened there ("when he forked me")."""

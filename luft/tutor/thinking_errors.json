@@ -30,14 +30,14 @@
       "Play their next move in your head before you play yours."
      ],
      "about_you": [
-      "You were busy with your own idea and did not ask what the other side could do.",
+      "idea|You were busy with your own idea and did not ask what the other side could do.",
       "You were looking at your own move, and not at the answer to it.",
       "You saw what you could do. What could be done to you did not come up.",
       "Your eyes were on your own half of the story.",
       "You thought about your own move, and the other side did not come up.",
       "You asked what your {mover} could do, and not what {foe} could do then.",
-      "hit|Your own idea was on your mind, and {foe}'s {striker} was not.",
-      "victim|While you were looking at your own idea, {foe}'s {striker} was looking at your {victim}."
+      "hit idea|Your own idea was on your mind, and {foe}'s {striker} was not.",
+      "victim idea|While you were looking at your own idea, {foe}'s {striker} was looking at your {victim}."
      ]
     },
     {

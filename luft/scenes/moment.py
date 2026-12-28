@@ -102,6 +102,7 @@ class Moment(Scene):
         self.past: Memory | None = None  # an old mistake of the same kind, or with the same thinking error, that she has brought up in this talk
         self.at_the_end = False  # she keeps that for the end of the talk
         self.traced = False  # she has said how the blow became possible
+        self.about = ""  # the thinking error her second question was about
         self.log = [("stage", "ask")]
 
     # -- what the student sees ------------------------------------------------------------------------------------------
@@ -306,12 +307,15 @@ class Moment(Scene):
             known, secret = ladder(self.facts, 0)
             taken = self.v.board.piece_type_at(self.v.move.to_square)
             fill = {"foe": self.who.foe, "piece": chess.piece_name(self.v.board.piece_type_at(self.v.move.from_square)), "taken": chess.piece_name(taken) if taken else "piece"}
-            text = self.room.pick([q.format(**fill) for q in diagnosis.question(self.diagnosis, self.reasons)])
+            questions = diagnosis.question(self.diagnosis, self.reasons)
+            self.about = next((e for e, asks in diagnosis.ABOUT.items() if asks is questions), "")
+            text = self.room.pick([q.format(**fill) for q in questions])
             await self._tell("probe", "probe", "", by_hand=True, facts=known, secret=secret, fallback=(text,), cues=[[]], stage="probe")
             return
         if theirs:
             return await self._other(theirs, heard)
-        await self._hint(heard)
+        admits = self.probed and diagnosis.ADMITS.get(self.about, set()) & set(heard.reasons)
+        await self._hint(heard, first=self._fresh_line(f"so_{self.about}") if admits else "")
 
     async def _take_up(self, what: str, square: chess.Square) -> None:
         """"I forgot that she was guarding the knight." "I didn't even notice the bishop on c1." Half of the answer, and nobody had asked."""
@@ -355,15 +359,21 @@ class Moment(Scene):
         self.traced = self.traced or how is not None
         return self.room.pick(how.data["ways"]) if how else ""
 
-    def _plainly(self) -> str:
-        """That the move fails is said straight away and only once, with what was right about the idea. Why, and what instead, is theirs to find."""
+    def _credit(self) -> str:
+        """What was right about their idea, if the board bears it out. "Yes" only when it is what they have just said."""
+        right = credit(self.v, self.reasons, self.who, self.words)
+        return self.room.pick([t for t in self._lines(right[0], **right[1]) if not (self.probed and t.startswith("Yes"))]) if right else ""
+
+    def _plainly(self, answered: bool = False) -> str:
+        """That the move fails is said straight away and only once, with what was right about the idea. Why, and what instead, is
+        theirs to find. `answered`: what they said has had its answer already."""
         if self.plain:
             return ""
         self.plain = True
         quiet = self.v.idea.id == "quiet"
         text = self.room.pick(compose.UNUSED if quiet and self.missed else compose.UNEASY if quiet else compose.MISSED if self.missed else compose.FATAL if self.v.idea.gain >= MATE_GAIN else compose.COST)
-        if right := credit(self.v, self.reasons, self.who, self.words):  # they have been heard, and then comes the trouble
-            return f"{self._fresh_line(right[0], **right[1])} {text}"
+        if right := "" if answered else self._credit():  # they have been heard, and then comes the trouble
+            return f"{right} {text}"
         if self.share and self.share >= 30 and self.room.rng.random() < 0.5:
             share = _share(self.share)
             text += " " + self.room.pick([x.format(share=share, Share=_cap(share)) for x in compose.SHARE])
@@ -412,10 +422,9 @@ class Moment(Scene):
         if self.level >= 2:
             text = f"{fact.text} {question}"
         elif not self.missed and self.v.idea.id != "quiet" and self.room.rng.random() < 0.35:  # what kind of trouble it is, straight away: that says already that the move fails
-            right = credit(self.v, self.reasons, self.who, self.words)
-            text = f"{self._fresh_line(right[0], **right[1])} {fact.text} {question}" if right else f"{fact.text} {question}"
+            text = f"{'' if first else self._credit()} {fact.text} {question}".strip()
         else:
-            first, text = f"{first} {self._plainly()}".strip(), question  # nothing in front of it when she has said it already
+            first, text = f"{first} {self._plainly(bool(first))}".strip(), question  # nothing in front of it when she has said it already
         rings = draw((fact,)) if self.level >= 2 else []
         await self._tell(f"hint{self.level}", "hint", "", by_hand=True, facts=(fact,), known=known, secret=secret, now=self.scene_board, fallback=(f"{first}\n{text}" if first else text,),
                          cues=[[CLEAR, *back], rings] if first else [[CLEAR, *back, *rings]], stage="hint")
@@ -435,7 +444,7 @@ class Moment(Scene):
         if h and not h.true:  # they see something that is not there: that comes first
             meant, slip = self._put_right(h)
             right = replace(heard, text=re.sub(re.escape(h.said.rstrip(".")), lambda _: meant or h.said.rstrip("."), heard.text, flags=re.I), hearsay=None)
-            if answers.has_it(self.v, right, self.who, self.level >= 2):
+            if answers.has_it(self.v, right, self.who, self.level >= 2) or self._right_square(h, heard.text):
                 return await self._found(right, slip=slip)
             if h.not_theirs:
                 return await self._whose(*h.not_theirs)
@@ -490,6 +499,11 @@ class Moment(Scene):
             return h.meant.rstrip("."), h.fact
         right, wrong = chess.square_name(blow.from_square), chess.square_name(h.ghost[1])
         return h.said.replace(wrong, right).rstrip("."), f"{self.who.foe}'s {chess.piece_name(h.ghost[0])} is on {right}, not on {wrong}."
+
+    def _right_square(self, h, text: str) -> bool:
+        """"The king could take that pawn on f7." There is no pawn, but it is the king, and it is f7."""
+        best = self.v.best[0].moves[0]
+        return self.missed and h.ghost is not None and h.ghost[1] == best.to_square and chess.piece_name(self.v.board.piece_type_at(best.from_square)) in text.lower()
 
     def _miscalled(self, heard: Heard) -> str:
         """"Her knight takes my f3 pawn": the right move, and it is a knight that stands on f3."""
@@ -636,8 +650,11 @@ class Moment(Scene):
         move came about, she asks the best question there is. `slip`: what was not quite right in their words."""
         self.seen = True
         if self.missed:
-            return await self._tell("found", "found", "", by_hand=True, facts=tuple(self._truth()), now=self.v.board, fallback=tuple(f"{slip} {t}".strip() for t in self._lines("found_yours")), cues=[[CLEAR]], stage="retry")
-        if heard and owned_up(heard) and not self.diagnosis.clear:  # "I didn't even see that one": nobody has to ask any more
+            best = self.v.best[0].moves[0]
+            yes = self._lines("found_yours_half", piece=chess.piece_name(self.v.board.piece_type_at(best.from_square)), square=chess.square_name(best.to_square)) if slip else self._lines("found_yours")
+            return await self._tell("found", "found", "", by_hand=True, facts=tuple(self._truth()), now=self.v.board, fallback=tuple(f"{slip} {t}".strip() for t in yes), cues=[[CLEAR]], stage="retry")
+        owned = owned_up(f"{self.words} {heard.text if heard else ''}")  # "I didn't even see that one": nobody has to ask any more
+        if owned and not self.diagnosis.clear:
             diagnosis.split(self.diagnosis, False)
             self._save()
         blow = next(f for f in self.facts if f.reveals == 4 and "move" in f.data)
@@ -646,7 +663,7 @@ class Moment(Scene):
             back, plays = await self._if_i_take_back(claim[0])
             shown = plays if back else shown
         fails = (None, []) if back else await self._why_not_back()
-        unclear = not self.diagnosis.clear and not alone and self.words
+        unclear = not self.diagnosis.clear and not alone and self.words and not owned
         connected = "" if unclear else self._connects()
         by_the_way = self._fresh_line("barred_too", piece=chess.piece_name(self.after.piece_type_at(chess.parse_square(barred.data["from"]))), because=barred.data["because"]) if barred else ""
         asks = bool(heard) and self._asks_more(heard)
@@ -673,7 +690,7 @@ class Moment(Scene):
         came about, unless they have said that, too. And what there is to play out for it. `fails`: why they cannot simply take back."""
         board, reply = answers.scene(self.v)
         if slip:  # the move is right, and something they say with it is not
-            more, plays = self._what_follows(heard) if self.v.idea.ply == 2 else ("", [])
+            more, plays = (fails[0].text, fails[1][1:]) if fails[0] else self._what_follows(heard) if self.v.idea.ply == 2 else ("", [])
             return f"{self._fresh_line('found_half' if board.is_capture(reply) else 'found_half_move', piece=chess.piece_name(board.piece_type_at(reply.from_square)))} {slip} {more}".strip(), plays
         guessed = bool(heard) and self.stage == "hint" and "?" in heard.text and bool(answers.guesses(heard.text)) and not answers.by_move(self.v, heard)
         yes = self._fresh_line("found_guess", piece=chess.piece_name(board.piece_type_at(reply.from_square))) if guessed else self._fresh_line("found_alone") if alone else self._nod(heard)
@@ -885,7 +902,7 @@ class Moment(Scene):
         b, m, blow, how = self.v.board, self.v.move, self._fact("answer"), self._fact("cause")
         taken = b.piece_type_at(m.to_square)
         fill = {"mover": chess.piece_name(b.piece_type_at(m.from_square)), "start": chess.square_name(m.from_square), "foe": self.who.foe, "he": self.who.he, "him": self.who.him, "his": self.who.his}
-        flags = {fill["mover"], *({how.data["cause"]} if how else ())}
+        flags = {fill["mover"], *({how.data["cause"]} if how else ()), *({"idea"} if self.diagnosis.heard & diagnosis.IDEAS else ())}
         if taken:
             fill["taken"] = chess.piece_name(taken)
             flags.add("took")

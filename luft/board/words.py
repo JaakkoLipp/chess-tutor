@@ -264,6 +264,10 @@ def _wants_square(words: list[Word], i: int, used: int) -> bool:
     return led and (not after or not after[0].isalnum() or after in _GOES_ON)
 
 
+_IDIOM = re.compile(r"\W+(?:(?:good|better|more|some|any|no|a|an|the|my|your|his|her|their|quick|closer|second|another|long|good|little|whole) )*"
+                    r"(?:care|time|look|moment|minute|second|break|breath|while|step back|notes?|into account|it (?:easy|slow|slowly)|for granted|too long|so long|part in|place|turns)\b", re.I)
+
+
 def _read(text: str) -> list[Word]:
     words = [Word(m.group().lower().replace("’", "'"), m.start(), m.end()) for m in _WORDS.finditer(text)]
     chess_talk = any(w.text in _KINDS or w.text in _TAKES or w.text in _CHECKS or _SQUARE.fullmatch(w.text) for w in words)
@@ -280,6 +284,8 @@ def _read(text: str) -> list[Word]:
             w, used = "checkmate", gap + 1
         elif w in ("en", "on", "in", "un", "an", "and") and beyond in ("passant", "pasant", "passent", "peasant", "croissant"):
             w, used = "en passant", gap + 1
+        elif w in _TAKES and _IDIOM.match(text, words[i].end):  # "the pawn's taken care of", "I take my time with the queen"
+            w = "-"
         elif w in _TAKE_HEARD and pieces and pieces[-1].text in _KINDS and _square_at(words, i + 1):
             w = "takes"
         elif w in _HEARD and _is_piece(words, i, chess_talk):

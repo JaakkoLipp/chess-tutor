@@ -130,7 +130,8 @@ class Evening:
         if later := self.room.top.name != "moment":  # not worth an interruption: then they talk about it after the game
             await self._give_up()
             await self.press("start_review", game=self.game.id)
-            await self.press("next")
+            if self.room.top.name == "review":
+                await self.press("next")
         moment = self.room.top
         if moment.name != "moment":
             return {"student": self.s.name, "error": self.s.error, "trouble": "she never spoke about the mistake"}

@@ -37,6 +37,31 @@ def test_what_a_look_at_the_board_can_settle(text, true, fact):
     assert h and (h.true, h.fact) == (true, fact)
 
 
+VERA = chess.Board("4r1k1/p5pp/8/1pp1P3/4R1P1/8/P6P/2K5 b - - 0 23")
+MONA = chess.Board("r1bqkb1r/pp3ppp/2n2n2/3Pp3/2B5/5N2/PP3PPP/RNBQK2R b KQkq - 0 8")
+
+
+@pytest.mark.parametrize("text, board, fact", [
+    ("Oh, the king could take that f7 pawn, right?", VERA, "There is no pawn on f7."),
+    ("the king could go to f7", VERA, None),
+    ("The bishop takes d5. My count was fine, but the bishop was pinned to the king, so it was never protecting the square.", MONA, "No bishop was pinned to a king."),
+    ("my knight was pinned", MONA, "Your knight was not pinned."),
+    ("his knight was pinned", MONA, "Tomasz's knight was not pinned."),
+    ("i thought the bishop was pinned", MONA, None),
+    ("his pawn on f2 was pinned", chess.Board("rnb1kbnr/pppp1ppp/8/4p3/4P2q/8/PPPP1PPP/RNBQKBNR w KQkq - 1 3"), None),  # so it was
+])
+def test_what_they_say_about_a_move_ago(text, board, fact):
+    names = Names(chess.BLACK, "Tomasz", "he", "him", "his")
+    h = weigh(text, [board], names)
+    assert (h.fact if h and not h.true else None) == fact
+
+
+def test_a_yes_to_one_half_is_no_yes_to_the_other():
+    h = weigh("my knight attacks the queen, and his queen is pinned", [AFTER, BEFORE], NAMES)
+    assert h and (h.true, h.fact) == (False, "Tomasz's queen on e7 is not pinned.")
+    assert weigh("my knight attacks the queen. isn't his knight pinned? nice", [AFTER, BEFORE], NAMES).asked
+
+
 @pytest.mark.parametrize("text", [
     "my bishop is protected",  # one is, the other is not
     "i wanted to attack his queen",

@@ -223,6 +223,8 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
         witness = WITNESS[kind]
         if kind == "own_side" and "weakened_own_king" in d.signs and _MY_KING.search(quote):
             witness = {"weakened_own_king": 3.0}  # what they did not look at was their own king
+        elif kind in ("own_side", "unseen") and "expected" in h.reasons and _OTHERS.search(quote):
+            witness = {"assumed_reply": 2.0}  # they had looked at the other side, and only at the one answer they wanted
         for error, weight in witness.items():
             if quiet and error == "saw_only_own_attack":
                 weight = 0.8  # nothing was threatened, so there was no threat to miss: the idea itself was the trouble
@@ -248,6 +250,7 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
 # These reasons name one particular error by themselves, once the board shows that it could have happened.
 CONFIRMS = {"free": "grabbed_material", "took_back": "automatic_recapture", "trade": "traded_without_reason", "guard": "moved_the_guard", "winning": "relaxed_when_winning", "upset": "rushed_after_setback",
             "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange", "near": "missed_far_piece"}
+_OTHERS = re.compile(r"\b(?:other|another|different) (?:moves?|answers?|repl(?:y|ies)|options?|things?|ideas?|one)\b|\b(?:any|some)thing else\b", re.I)
 _MY_KING = re.compile(r"\b(?:my|our) (?:own )?king\b|\bopen(?:ed|s|ing)? (?:up )?my \w*side\b", re.I)
 _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |her )?back|\brecaptur|\b(?:something|anything) else first|\bin between", re.I)
 
@@ -335,6 +338,12 @@ def question(d: Diagnosis, told: Iterable[str] = ()) -> tuple[str, ...]:
         return ABOUT[near[0]]
     asks = BETWEEN[frozenset(name for name, _ in d.ranked[:2])]
     return tuple(q for q in asks if not _REPLY.search(q)) or asks if {"expected", "line"} & set(told) else asks
+
+
+# What they have to say for her to answer "So the threat was all of it." It is their own word for it, and she only repeats it.
+ADMITS = {"attacked_alone": {"alone"}, "one_move_threat": {"one_step"}, "traded_without_reason": {"aimless", "vague", "first_look"}, "moved_the_guard": {"guard", "own_side", "unseen"},
+          "ignored_last_move": {"carried_on", "unseen"}, "relaxed_when_winning": {"winning"}, "rushed_after_setback": {"upset"}, "grabbed_material": {"free", "first_look"}, "automatic_recapture": {"took_back", "first_look"}}
+IDEAS = {"attack", "king", "plan", "free", "trade", "line", "one_step"}  # they have told her of an idea of their own
 
 
 def told_before(error: str) -> re.Pattern:

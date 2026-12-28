@@ -41,11 +41,15 @@ ENTRIES = (
     Entry("how_to_count", r"\bhow (?:do|to|should|can|would) (?:i |you |we |one )?count\b", "Count the attackers and the defenders of that square. Then go through it in order: who takes first, who takes back, each side with its cheapest piece first. Compare what is gone when the taking stops.", ways=(
             "Say it out loud, capture by capture: who takes, what it takes, who takes back. Each side begins with its cheapest piece. When nobody wants to take any more, see who has lost more.",
             "Two counts. First how many pieces of each side look at the square, then what they are worth. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one.",
+            "Tell it like a story: this one takes, that one takes back, this one takes again. After each step ask who is ahead, because either side may stop there.",
+            "Put the pieces in line, the cheapest first, and let them take in turn. Keep a running score in pawns. If your side is behind at the point where you have to stop, do not start.",
           ), exact=True),
     Entry("counting", r"how (?:do|to|should) (?:i|you) count|attackers|defenders", "On a square where pieces will be traded, count the attackers and the defenders, and look at the values: who takes first, who takes back, who is left. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one."),
     Entry("trade_or_not", r"\b(?:should|shall|good|bad|better|when|is it|do i|do you|does it|must)\b.*\b(?:trad|swap|exchang)\w*\b.*\b(?:ahead|winning|better|behind|losing|worse|(?:up|down) (?:a|an|material|in))\b", "When you are ahead, yes: the fewer pieces there are, the more your extra one counts. When you are behind, keep the pieces on.", ways=(
             "If you have more than the other side, trade. If you have less, do not. And trade pieces before pawns, because you need a pawn at the end.",
             "Ahead, yes. Each trade makes your extra piece weigh more. Behind, no: you need something left to make trouble with.",
+            "Imagine the board with everything traded but your extra piece. That is why you trade when you are ahead, and why you do not when it is the other side's.",
+            "With more, trade. With less, keep things complicated. And when it is level, trade when it is your worse piece for a better one of theirs.",
           ), exact=True),
     Entry("trade", r"\btrad(?:e|es|ing)\b|swap", "When you are ahead, yes: the fewer pieces there are, the more your extra one counts. It also helps when you are being attacked. When you are behind, or when you are the one who attacks, keep the pieces on."),
     Entry("ahead", r"\b(?:i'?m|i am|when|if|being)\b.{0,14}\b(?:ahead|winning|up a)\b|\bconvert\b|\b(?:won|winning) position\b|\bwith an extra (?:piece|pawn|queen|rook|knight|bishop)\b", "When you are ahead, nothing has to happen quickly. Look first at what the other side can still do to you, trade pieces when you can, and then bring a pawn to the other end."),
@@ -77,6 +81,9 @@ ENTRIES = (
     Entry("no_plan", r"\b(?:what|how)\b.*\b(?:don'?t|do not|no|without|haven'?t|can'?t (?:find|think of|see|make))\b.{0,20}\b(?:plan|idea what to (?:do|play))\b|\bwhat\b.*\b(?:don'?t|do not) know what to (?:do|play)\b", "Then look for your worst piece, the one that does the least, and find it a better square. That is a plan, and a good one most of the time.", ways=(
             "Ask each of your pieces what it is doing. The one without an answer gets a better square. That is a plan.",
             "Then do small useful things: a knight nearer to the middle, a rook on an open file, an escape square for the king. A plan often turns up on the way.",
+            "Look at the board from the other side and ask what they would like to do next. Then make that harder for them. Nobody will call it brilliant, and it works.",
+            "Find a pawn of theirs that no other pawn protects, and point two pieces at it. Now you have something to do.",
+            "Three questions: is my king safe, is every piece in the game, is there an open file for a rook? The first no tells you what to do.",
           ), exact=True),
     Entry("plan", r"\bplans?\b|don'?t know what to do|no idea what to do", "When nothing is being attacked, look for your worst piece and find it a better square. That is a plan, and a good one most of the time."),
     Entry("time", r"time (?:trouble|control)|how long should i|clock|blitz|bullet|rapid", "At your level slower games teach more. Fifteen minutes with a few seconds per move is a good length: enough time to look at the reply before every move."),
@@ -95,6 +102,8 @@ ENTRIES = (
     Entry("play_white", r"\b(?:what|which) openings? (?:should|could|can|do|would|must) (?:i|you|we)\b|\b(?:good|best|easy|easiest|simple) openings?\b|\b(?:recommend|suggest)\w*\b.*\bopenings?\b|\bopenings? (?:to|should i) (?:learn|play)\b", "The Italian, for now: king's pawn two squares, knight to f3, bishop to c4, then castle. Every move does something, and there is little to learn by heart.", ways=(
             "King's pawn two squares, then knight to f3, bishop to c4, and castle. It is called the Italian, and it is enough for a long time.",
             "Try the Italian. King's pawn, king's knight, king's bishop to c4, castle: four moves, and your king is safe and two pieces are out.",
+            "One you do not have to learn by heart. Pawn to e4, knight to f3, bishop to c4, and castle: that is the Italian, and you will understand every move of it.",
+            "Take the Italian. The pawn goes to e4, the knight to f3 looks at the middle, the bishop on c4 looks at f7, and then the king goes to safety.",
           ), exact=True),
     Entry("opening", r"\bopenings?\b|first moves|start the game", "In the opening put a pawn in the centre, bring out knights and bishops, castle, and connect the rooks. Move each piece once if you can, and leave the queen at home for a while."),
     Entry("center", r"cent(?:er|re)", "The centre is the four squares in the middle: d4, e4, d5 and e5. Pieces that stand there, or look at it, reach both sides of the board quickly."),

@@ -125,6 +125,12 @@ def holds(fact: Fact, claim: list) -> bool:
         case "behind":
             by, front, back = sq
             return front in board.attacks(by) and back not in board.attacks(by) and back in without(board, front).attacks(by)
+        case "same_file":
+            return chess.square_file(sq[0]) == chess.square_file(sq[1])
+        case "same_rank":
+            return chess.square_rank(sq[0]) == chess.square_rank(sq[1])
+        case "same_diagonal":
+            return abs(chess.square_file(sq[0]) - chess.square_file(sq[1])) == abs(chess.square_rank(sq[0]) - chess.square_rank(sq[1])) > 0
         case "aligned":
             return bool(chess.ray(*sq))
         case "between":
@@ -396,16 +402,18 @@ def test_hints_do_not_give_the_move_away(ladders):
         answer = (v.reply if v.kind == "allowed" else v.best[0]).moves[0]
         piece = chess.piece_name(start.piece_type_at(answer.from_square))
         doer = names.owner(start.turn)
+        there = played(v.board, [v.move.uci()])
+        hit = {chess.piece_name(there.piece_type_at(s)) for s in there.attacks(v.move.to_square) if there.color_at(s) == there.turn}
         said = ""
         for f in facts:
             if not 1 <= f.reveals <= 3:
                 continue
             for text in (f.text, *f.data["ask"]):
                 context = (v.board.fen(), v.move.uci(), f.reveals, text)
-                if f.reveals == 1:
+                if f.reveals == 1:  # nothing is named, except what their own move went for
                     assert not re.search(r"\b[a-h][1-8]\b", text), context
-                    assert not re.search(r"\b(pawn|knight|bishop|rook)s?\b", text), context
-                    assert "queen" not in text or v.idea.id == "promotion", context
+                    named = set(re.findall(r"\b(pawn|knight|bishop|rook|queen)s?\b", text))
+                    assert named <= (hit if v.idea.id == "quiet" else {"queen"} if v.idea.id == "promotion" else set()), context
             said += f" {f.text}" + "".join(f" {q}" for q in f.data["ask"])
         names_piece = re.search(rf"{re.escape(doer)} {piece}\b", said, re.I)
         assert not (names_piece and chess.square_name(answer.to_square) in said), (v.board.fen(), v.move.uci(), said)
