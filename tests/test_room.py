@@ -408,3 +408,60 @@ async def test_a_vague_move_is_asked_about_and_not_played(analyst):
     await _talk_about(d, "rnbk1b1r/ppp1q1pp/8/4Q3/3P4/8/PPP2PPP/RNB2RK1 b - - 2 10", "b8c6", "i didnt know what to do so i developed the knight")
     await d.say("maybe push a pawn somewhere to get some space")
     assert d.room.top.name == "moment" and not d.room.top.solved and d.acts[-1] != "why", d.last
+
+
+async def test_the_right_square_and_the_wrong_piece(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "8/1pr4p/4k1p1/p3p1P1/B2b4/1K5R/N7/8 w - - 2 36", "h3h7", "it was just standing there")
+    top = d.room.top
+    while top.stage in ("ask", "probe"):
+        await d.say("it was just standing there")
+    await d.say("his bishop just takes my rook on h7")
+    assert "does not reach h7" in d.last and "found" not in d.acts and top.stage == "hint"
+    await d.say("oh, his rook takes my rook")
+    assert "found" in d.acts
+
+
+async def test_a_chance_of_their_own_is_done_by_their_own_piece(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "rnbqkbnr/pp3ppp/2p5/3p4/2PP1N2/5N2/PP3PPP/R1BQKB1R b KQkq - 0 9", "d5c4", "fewer pieces, easier to play")
+    top = d.room.top
+    while top.stage in ("ask", "probe"):
+        await d.say("fewer pieces, easier to play")
+    assert top.v.kind == "missed" and chess.square_name(top.v.best[0].moves[0].from_square) == "f8"
+    await d.say("i thought the bishop")
+    assert "Tomasz's bishop" not in d.last
+
+
+async def test_the_reply_they_expected_is_played_and_weighed(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "b6r/p2kbB1p/1p1p1npB/4p3/7N/3P4/PP3PPP/2R3K1 w - - 0 17", "h4g6", "i was sure he would play rook to c8")
+    assert d.room.top.stage == "hint" and d.acts[-1] == "not_that" and d.room.top.level == 0  # rook to c8 does no harm, and there is something else
+    assert "pawn" not in d.last and "g6" not in d.last
+
+
+async def test_both_ends_of_the_line_are_taken_up(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "1k3b1r/ppp1qppp/8/3r4/3p4/5P1P/PPPPQP2/R1B1K2R w KQ - 0 15", "c2c4", "i wanted to hit his rook with the pawn")
+    top = d.room.top
+    assert top.v.idea.id == "pin" and top.stage == "hint"
+    await d.say("the queen, my king is behind it")
+    assert d.acts[-1] == "half" and "queen on e2" in d.last and "king on e1" in d.last and "not alone" not in d.last
+
+
+async def test_what_becomes_of_the_threat_is_said_in_particular(analyst):
+    import random
+
+    import chess
+
+    from luft.board.model import Names
+    from luft.tutor.blow import answered
+
+    who, was, rook = Names(chess.WHITE, "Tomasz", "he", "him", "his"), chess.Board("1k3b1r/ppp1qppp/8/3r4/3p4/5P1P/PPPPQP2/R1B1K2R w KQ - 0 15"), chess.Move.from_uci("d5e5")
+    for new, must in (("e2e7", "your queen takes it"), ("e1d1", None)):
+        before, now = was.copy(), was.copy()
+        before.push_uci("c2c4")
+        now.push_uci(new)
+        for seed in range(6):
+            fact = await answered(analyst, random.Random(seed), who, before, rook, now, 0, (chess.E2, chess.E1))
+            assert "rook" in fact.text and (must or "king") in fact.text, fact.text

@@ -108,7 +108,7 @@
       inset: auto 0 0 0;
       width: auto;
       padding: 0 4px env(safe-area-inset-bottom);
-      background: color-mix(in oklab, var(--air) 94%, transparent);
+      background: color-mix(in oklab, var(--air) 98%, transparent);
       border-top: 1px solid var(--line);
     }
     .rail.desk,

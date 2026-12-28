@@ -1,6 +1,7 @@
 <!-- The end of a game, said once and plainly. Maren does the talking, the buttons below do the rest. -->
 <script lang="ts">
   import type { GameState } from '../lib/protocol';
+  import { within } from '../screens/parts/words';
   let { game }: { game: GameState } = $props();
 
   const won = $derived(game.result === 'won');
@@ -13,7 +14,7 @@
   <dl>
     <div hidden={!game.reason}><dt>How</dt><dd class="how">{game.reason}</dd></div>
     <div><dt>Moves</dt><dd class="tabular">{count}</dd></div>
-    {#if game.record}<div><dt>You and {game.foe.name}</dt><dd class="tabular">{game.record.won} : {game.record.lost}{game.record.drawn ? `, ${game.record.drawn} drawn` : ''}</dd></div>{/if}
+    {#if game.record}<div><dt>You and {within(game.foe.name)}</dt><dd class="tabular">{game.record.won} : {game.record.lost}{game.record.drawn ? `, ${game.record.drawn} drawn` : ''}</dd></div>{/if}
     {#if game.traps}<div><dt>Traps you saw</dt><dd class="tabular">{game.traps.seen} of {game.traps.set}</dd></div>{/if}
   </dl>
 </section>

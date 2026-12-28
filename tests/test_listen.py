@@ -43,3 +43,28 @@ def test_an_answer_they_were_sure_of_is_an_expectation(text):
     from luft.tutor.listen import Heard, second_look
 
     assert next(iter(second_look(Heard(text, "explains", {"carried_on": text})).reasons)) == "expected"
+
+
+@pytest.mark.parametrize(("text", "said", "first"), [
+    ("I was thinking you'd play rook to c8, and I already knew what to do after that.", {"expected": "I was thinking you'd play rook to c8", "line": "I already knew what to do after that"}, "expected"),
+    ("I had a line worked out, but honestly I lost track of where everything was.", {"line": "I had a line worked out", "lost_track": "I lost track of where everything was"}, "lost_track"),
+    ("I had this whole line going, then I couldn't actually remember where everything was.", {"line": "I had this whole line going"}, "lost_track"),
+    ("I saw them answering with the knight to f6, and it looked good for me so I just stopped there.", {"expected": "I saw them answering with the knight to f6", "line": "I just stopped there"}, "line"),
+])
+def test_what_they_own_up_to_comes_before_what_they_describe(text, said, first):
+    from luft.tutor.listen import Heard, second_look
+
+    assert next(iter(second_look(Heard(text, "explains", said)).reasons)) == first
+
+
+def test_eyes_on_one_part_of_the_board():
+    from luft.tutor.listen import Heard, second_look
+
+    assert "near" in second_look(Heard("I was just looking at the pieces near the action, I guess.", "explains", {})).reasons
+
+
+def test_a_habit_is_no_goal():
+    from luft.tutor.listen import _WISH
+
+    assert not _WISH.search("i look at what is attacked now before i move")
+    assert all(_WISH.search(t) for t in ("I want to stop hanging pieces", "1000 on lichess", "get better at endgames", "id like to beat my brother"))

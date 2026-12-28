@@ -58,3 +58,15 @@ def test_an_old_database_catches_up(tmp_path):
     old.commit()
     old.close()
     assert Store(tmp_path / "old.db").row("select curve from games") == {"curve": "[]"}
+
+
+def test_a_sentence_goes_into_the_notebook_once():
+    s = Store(":memory:", now=lambda: NOW)
+    for text, source in (("want to reach 1000", "said"), ("I want to reach 1000 this year", "first lesson"), ("beat my brother", "said")):
+        memory.keep(s, "goal", text, source)
+    assert [r["text"] for r in s.rows("select text from notes order by id")] == ["want to reach 1000", "beat my brother"]
+
+
+def test_an_echo_has_to_be_their_word():
+    assert memory.check("Ordinary, you said. What were you looking at?", [], told="It looked ok to me, like a normal capture.")
+    assert memory.check("A normal capture, you said. What were you looking at?", [], told="It looked ok to me, like a normal capture.") == []

@@ -154,7 +154,7 @@ async def today(request: Request) -> dict:
     task, waiting = _homework(s), cards.waiting(s)
     offers = []
     if open_ and len(json.loads(open_["moves"])) >= 4:
-        offers.append(_offer("game", f"Go on with {memory.foe_name(open_['foe'])}", f"Move {(_start(open_).ply() + len(json.loads(open_['moves']))) // 2 + 1}, and it is {'your' if _to_move(open_) else 'not your'} turn.", "Go on", "continue_game", game=open_["id"]))
+        offers.append(_offer("game", f"Go on with {memory.foe_name(open_['foe'], inside=True)}", f"Move {(_start(open_).ply() + len(json.loads(open_['moves']))) // 2 + 1}, and it is {'your' if _to_move(open_) else 'not your'} turn.", "Go on", "continue_game", game=open_["id"]))
     if not lesson:
         offers.append(_offer("lesson", "The first lesson", "About fifteen minutes. A few questions, a few positions, a short game. Then you get your level and a plan.", "Start the lesson", "start_lesson"))
     elif lesson["ended"] < s.stamp(hours=-12):
@@ -170,7 +170,7 @@ async def today(request: Request) -> dict:
     elif left:
         offers.append(_offer("positions", "Homework", f"{memory.number(left).capitalize()} position{'' if left == 1 else 's'} to go.", "Do it now", "start_cards"))
     foe = task["foe"] if task and task["foe"] and task["done"] < task["target"] else min(REGULARS, key=lambda p: abs(p.rating - room.rating)).id
-    offers.append(_offer("play", f"A game with {memory.foe_name(foe)}", next(p.line for p in REGULARS if p.id == foe), "Play", "start_game", opponent=foe, foe=foe))
+    offers.append(_offer("play", f"A game with {memory.foe_name(foe, inside=True)}", next(p.line for p in REGULARS if p.id == foe), "Play", "start_game", opponent=foe, foe=foe))
     took = s.row("select text, source from notes where kind='takeaway' order by id desc limit 1")
     return {"name": room.settings["name"], **_level(s), "lessons": lesson["number"] if lesson else 0, "waiting": waiting, "homework": task, "offers": offers, "last": last,
             "takeaway": {**took, "source": _source(s, took["source"])} if took else None, "goal": plan.GOALS[lesson["goal"]][0] if lesson and lesson["goal"] else None}
@@ -182,7 +182,7 @@ def _source(s, source: str | None) -> str:
     if kind != "mistake":
         return source or ""
     foe = s.value("select g.foe from mistakes m join games g on g.id = m.game where m.id = ?", id)
-    return f"your game with {memory.foe_name(foe)}" if foe else "one of your positions"
+    return f"your game with {memory.foe_name(foe, inside=True)}" if foe else "one of your positions"
 
 
 def _offer(kind: str, title: str, line: str, button: str, act: str, **args) -> dict:

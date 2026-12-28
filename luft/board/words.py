@@ -706,7 +706,7 @@ def read_moves(text: str, board: chess.Board, names: Names | None = None) -> lis
     words = _read(text)
     out: list[Mention] = []
     here, played, last_side = board, (), None  # the position the student is imagining
-    for want in _Reader(words, names.foe.lower() if names else "").wants():
+    for want in _Reader(words, names.foe.lower().removeprefix("the ") if names else "").wants():
         colour = _colour(want.whose, names.you) if names else _colour(want.whose, board.turn) if want.whose in ("white", "black") else None
         whose = want.whose if want.whose in ("me", "foe", "") else "" if not names else "me" if colour == names.you else "foe"
         spots = [(board, ())]

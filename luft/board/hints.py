@@ -20,18 +20,25 @@ IDEA: dict[str, tuple[str, ...]] = {
     "loose": (
         "now alone !pawn !mate|{One} can simply be taken, and nothing protects it.",
         "now alone !pawn !mate|{One} is attacked and stands there without a protector.",
+        "now alone !pawn !mate|{H_} can take {one}, and {V} cannot take back.",
         "now alone pawn !mate|Something small can be taken, and nothing protects it.",
         "now !alone cheaper !mate|{One} is protected, but {H} can take it with something worth less.",
+        "now !alone cheaper !mate|{One} has a protector, but that does not help much: {H} can take it with something cheaper.",
         "now !alone !cheaper outnumbered !mate|{One} is attacked more often than it is protected.",
+        "now !alone !cheaper outnumbered !mate|{One} has more attackers than protectors.",
         "now !alone !cheaper !outnumbered !mate|{One} does not have enough protection.",
+        "now !alone !cheaper !outnumbered !mate|{One} is not protected well enough.",
         "alone mate at_once|{One} has no protector, and the move that takes it is mate.",
         "alone mate !at_once|{One} has no protector, and once it is taken {Vs} king does not get away.",
         "!alone mate|{One} can be taken, and {Vs} king does not get away afterwards.",
         "!now !mate|{One} ends up without enough protection a little later.",
+        "!now !mate|{One} is all right for now, but not after the next few moves.",
     ),
     "fork": (
         "now check|{A_move} gives check and attacks something else at the same time.",
+        "now check|{H_} {has} a check that hits something else as well.",
         "now !check two|{A_move} can attack two things at once.",
+        "now !check two|{H_} can hit two things with one move.",
         "now !check !two|{A_move} can attack several things at once.",
         "!now|After one move to prepare it, {a_piece} attacks two things at once.",
     ),
@@ -49,6 +56,7 @@ IDEA: dict[str, tuple[str, ...]] = {
     ),
     "backrank": (
         "shut_in|{Vs_} king has no way forward, because its own pieces stand in front of it.",
+        "shut_in|{Vs_} king is shut in by its own pieces.",
         "!shut_in|{Vs_} king can end up at the edge of the board with no way forward.",
     ),
     "mate": (
@@ -75,13 +83,18 @@ IDEA: dict[str, tuple[str, ...]] = {
 IDEA_ASK: dict[str, tuple[str, ...]] = {
     "loose": (
         "alone !pawn|Go round {Vs} pieces one by one. Which of them has no protector?",
-        "What could {H} take right now?",
-        "alone !pawn|Go through {Vs} pieces: if this one is taken, who takes back? Where is the answer nobody?",
-        "Which captures are there for {H}, and which of them could {V} not answer?",
+        "now|What could {H} take right now?",
+        "!now|What could {H} take two or three moves from now?",
+        "alone !pawn|Take {Vs} pieces one by one: if this one goes, who takes back?",
+        "now|Which captures are there for {H}, and which of them could {V} not answer?",
+        "now lost|Be {foe} for a moment. What do you take?",
+        "now|Where do {Hs} pieces and {Vs} pieces meet?",
+        "now lost|What does {foe} like about your move?",
+        "!now|Which of {Vs} pieces will need a protector soon?",
         "!alone|Which of {Vs} pieces is protected, but perhaps not well enough?",
         "!alone|If {H} starts taking, who is ahead when the taking stops?",
         "several|Where on the board is something attacked by more than one piece?",
-        "lost|If you turned the board round, which capture would you look at first?",
+        "now lost|If you turned the board round, which capture would you look at first?",
         "!lost|Which capture did you look at before you chose, and which one not?",
     ),
     "fork": (
@@ -271,11 +284,13 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
 
 WHO: tuple[str, ...] = (
     "now|It is {doer} that does it.",
+    "now|The piece to watch is {doer}.",
     "!now|It starts with {doer}.",
 )
 # The square was already named, so naming the piece too would give the whole move away.
 WHO_HIDDEN: tuple[str, ...] = (
     "one_taker|Exactly one of {Hs} pieces can take on {sq}.",
+    "one_taker|Only one of {Hs} pieces can take on {sq}.",
     "!one_taker|{N_takers} of {Hs} pieces can take on {sq}.",
 )
 WHO_ASK: tuple[str, ...] = (
@@ -309,7 +324,7 @@ PLAYED_ASK: tuple[str, ...] = (
     "What was this move meant to do?",
     "What do you expect {foe} to answer?",
     "Which other move did you look at?",
-    "What did you see first when it was your turn?",
+    "What were you looking at when it was your turn?",
     "What does the piece do on its new square that it could not do before?",
     "If {foe} did nothing, what would you play next?",
 )

@@ -2,6 +2,7 @@
 
 import type { Desk } from '../../lib/desk.svelte';
 import { go } from '../../lib/router.svelte';
+import { within } from './words';
 
 export const busy = (desk: Desk) => !!desk.room && desk.room.scene !== 'lobby';
 
@@ -25,6 +26,6 @@ export function leaves(desk: Desk): string {
   const { scene, lesson, game } = desk.room ?? {};
   if (!scene || scene === 'lobby') return '';
   if (lesson) return 'The lesson you are in stops here and starts again next time.';
-  if (scene !== 'review' && game && !game.result && game.moves.length > 1) return `Your game with ${game.foe.name} is kept. You can go on with it later.`;
+  if (scene !== 'review' && game && !game.result && game.moves.length > 1) return `Your game with ${within(game.foe.name)} is kept. You can go on with it later.`;
   return '';
 }

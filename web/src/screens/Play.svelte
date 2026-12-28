@@ -14,7 +14,7 @@
   import { leaves, start } from './parts/start';
   import Trouble from './parts/Trouble.svelte';
   import Way from './parts/Way.svelte';
-  import { cap, count, number, outcome, score } from './parts/words';
+  import { cap, count, number, outcome, score, within } from './parts/words';
 
   let { desk }: { desk: Desk } = $props();
   usePieces();
@@ -128,7 +128,7 @@
               </label>
             {/each}
           </fieldset>
-          <Press onclick={play}>Play {person.name.replace(/^The /, 'the ')}</Press>
+          <Press onclick={play}>Play {within(person.name)}</Press>
           {#if leaves(desk)}<p class="small kept">{leaves(desk)}</p>{/if}
         </div>
       {/key}
@@ -169,7 +169,7 @@
                   <h3>{v.name}</h3>
                   <p>Knows all about {subject(v)!.what}.</p>
                   <p class="small">{why(v)}</p>
-                  <Way onclick={() => meet(v.id)}>Meet {v.name.replace(/^The /, 'the ')}</Way>
+                  <Way onclick={() => meet(v.id)}>Meet {within(v.name)}</Way>
                 </div>
               </li>
             {/each}
@@ -198,8 +198,8 @@
             <span class="how">{outcome(g)}</span>
             <span class="curve">{#if g.curve.length > 3}<Spark values={g.curve} from={0} to={100} even={50} />{/if}</span>
             <span class="open">{g.open ? `${cap(count(g.open, 'moment'))} to talk about` : g.moments ? 'All talked about' : ''}</span>
-            {#if g.result}<Way label="Talk through the game against {g.foe}, {g.when}" onclick={() => start(desk, 'start_review', { game: g.id })}>{g.open ? 'Talk it through' : 'Look at it again'}</Way>
-            {:else}<Way label="Go on with {g.foe}" onclick={() => start(desk, 'continue_game', { game: g.id })}>Go on</Way>{/if}
+            {#if g.result}<Way label="Talk through the game against {within(g.foe)}, {g.when}" onclick={() => start(desk, 'start_review', { game: g.id })}>{g.open ? 'Talk it through' : 'Look at it again'}</Way>
+            {:else}<Way label="Go on with {within(g.foe)}" onclick={() => start(desk, 'continue_game', { game: g.id })}>Go on</Way>{/if}
           </li>
         {/each}
       </ol>
@@ -273,7 +273,7 @@
   h1 {
     font: 400 clamp(2.9rem, 1.6rem + 3.6vw, 5.75rem) / 1 var(--serif);
     letter-spacing: -0.03em;
-    margin: 4px 0 10px -0.04em;
+    margin: 10px 0 10px -0.04em;
   }
   .job {
     font-size: var(--t-4);

@@ -110,3 +110,22 @@ def test_taking_back_is_about_their_own_pieces(text, kind):
 @pytest.mark.parametrize("text", ["can i take it back?", "his queen takes the bishop", "i want to go back"])
 def test_and_other_words_with_back_are_not(text):
     assert answers.takes_back(BISHOP, text) is None
+
+
+LOOSE_ROOK = verdict("8/1pr4p/4k1p1/p3p1P1/B2b4/1K5R/N7/8 w - - 2 36", "h3h7", "c7h7")
+LOOSE_QUEEN = verdict("r1bqk1nr/ppp4p/5p2/2bpp3/3n1P2/3Q2PB/PPPP3P/RNB1K1NR w KQkq - 4 9", "d3b5", "d4b5")
+
+
+@pytest.mark.parametrize(("v", "text", "expected", "why"), [
+    (LOOSE_ROOK, "Oh, her bishop on the diagonal can just take it, can't it.", "other", "Tomasz's bishop does not reach h7."),
+    (LOOSE_ROOK, "So I took the pawn on h7 with my rook, and her bishop just takes my rook right there.", "partly", "Tomasz's bishop does not reach h7."),
+    (LOOSE_ROOK, "his knight takes my rook", "partly", "Tomasz has no knight any more."),
+    (LOOSE_ROOK, "Oh. His bishop's looking at h7. So my rook is just gone, isn't it.", "partly", "Tomasz's bishop does not reach h7."),
+    (LOOSE_ROOK, "his rook takes my rook", "found", ""),
+    (LOOSE_ROOK, "he takes my rook with the rook", "found", ""),
+    (LOOSE_QUEEN, "if he just takes my queen on b5 with his pawn...", "partly", "None of Tomasz's pawns can take on b5."),
+    (LOOSE_QUEEN, "the knight or the pawn takes my queen", "found", ""),
+])
+def test_the_right_square_and_the_wrong_piece_is_not_the_answer(v, text, expected, why):
+    a = judge(v, text)
+    assert (a.verdict, a.wrong) == (expected, why)

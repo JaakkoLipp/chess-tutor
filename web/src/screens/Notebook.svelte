@@ -10,7 +10,7 @@
   import Tally from './parts/Tally.svelte';
   import Trouble from './parts/Trouble.svelte';
   import Way from './parts/Way.svelte';
-  import { cap, number } from './parts/words';
+  import { cap, number, within } from './parts/words';
 
   let { desk }: { desk: Desk } = $props();
 
@@ -148,9 +148,9 @@
           <ul class="told">
             {#each all ? told : told.slice(0, 6) as m (m.id)}
               <li in:fade={{ duration: 200 }}>
-                <p class="family">{cap(m.when)}{#if m.foe}, against {m.foe}{/if}, {m.what}.</p>
+                <p class="family">{cap(m.when)}{#if m.foe}, against {within(m.foe)}{/if}, {m.what}.</p>
                 <p class="yours">{m.words}</p>
-                {#if m.game}<Way label="Talk about the game against {m.foe}, {m.when}" onclick={() => start(desk, 'start_review', { game: m.game })}>Open the game</Way>{/if}
+                {#if m.game}<Way label="Talk about the game against {within(m.foe)}, {m.when}" onclick={() => start(desk, 'start_review', { game: m.game })}>Open the game</Way>{/if}
               </li>
             {/each}
           </ul>

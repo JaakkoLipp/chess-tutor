@@ -7,6 +7,8 @@ const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 
 /** Numbers up to ten are words, as in a book. */
 export const number = (n: number) => NUMBERS[n] ?? String(n);
 export const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
+/** "Your game with the Locksmith": inside a sentence a visitor's article is small. */
+export const within = (name: string) => name.replace(/^The /, 'the ');
 export const count = (n: number, one: string, many = `${one}s`) => `${n ? number(n) : 'no'} ${n === 1 ? one : many}`;
 
 export function outcome(g: Game): string {

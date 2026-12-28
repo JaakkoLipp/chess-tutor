@@ -18,6 +18,7 @@ import chess
 
 from luft.board import claims
 from luft.board.model import Fact, Names
+from luft.opponents.roster import VISITORS
 from luft.store import memory
 from luft.store.memory import Memory
 from luft.tutor import compose, persona, style
@@ -39,6 +40,10 @@ MOODS = {
 # sentence may only say what the facts say already.
 _LATER = re.compile(r"\b(?:after (?:that|this|which|it|the|your|his|her|their|[a-z]+ (?:takes|to|goes))|then|once|if|when|as soon as|next move|in the end|sooner or later|soon|will|would)\b|'(?:ll|d)\b", re.I)
 _ABOUT_CHESS = re.compile(r"\b(?:kings?|queens?|rooks?|bishops?|knights?|pawns?|pieces?|[a-h][1-8]|castl\w+|mate|check|(?:he|she|they|you) can|position|exchange)\b", re.I)
+
+
+# "It is The Locksmith's rook": inside a sentence the article is small.
+_VISITOR = re.compile(rf"(?<=[\w,;:'\u2019)] )The (?=(?:{'|'.join(p.name.removeprefix('The ') for p in VISITORS)})\b)")
 
 
 def beyond_the_board(text: str, facts: list[str]) -> str | None:
@@ -86,6 +91,7 @@ class Brief:
     names: Names = field(default_factory=lambda: Names(chess.WHITE))
     now: chess.Board | None = None  # the position the student is looking at
     before: chess.Board | None = None  # the position before their move, if this is about a move
+    played: chess.Move | None = None  # and that move
     after: tuple[chess.Board, ...] = ()  # positions along the line that is being shown
     then: chess.Board | None = None  # the position the last line is about, when that is another one
     by_hand: bool = False  # nothing here needs a model: take one of the fallback lines, at once
@@ -117,6 +123,8 @@ class Writer:
         said += await self._words(b, [*(s.text for s in said), *recent], told)
         if b.last:
             said.append(Said(b.last, (), (b.recall,) if b.recall else (), None, "by hand"))
+        for s in said:
+            s.text = _VISITOR.sub("the ", s.text)
         return said
 
     async def _words(self, b: Brief, recent: list[str], told: str) -> list[Said]:
@@ -190,7 +198,8 @@ class Writer:
             return None, [f"write {'exactly' if b.exactly else 'at most'} {b.lines} lines"]
         said, seen = [], list(recent)
         for i, x in enumerate(lines):
-            text = " ".join(x["say"].split()).strip('"').replace(" — ", ", ").replace("—", ", ")
+            text = " ".join(x["say"].split()).replace(" — ", ", ").replace("—", ", ")
+            text = text if text.count('"') == 2 and text[:1] != '"' else text.replace('"', "")  # a quote in the middle may stay
             text = text[:1].upper() + text[1:]
             uses = {u.strip("[] ") for u in x["uses"]}
             facts = (b.steps[i],) if b.steps else tuple(f for f in b.facts if f.id in uses)
@@ -223,7 +232,7 @@ class Writer:
     def _context(self, b: Brief, step: int = 0, last: bool = False) -> claims.Context:
         now = b.after[min(step, len(b.after) - 1)] if b.steps and b.after else b.then if b.then and last else b.now
         return claims.Context(names=b.names, now=now, before=b.before,
-                              line=b.after, cited=(*b.facts, *b.steps, *b.known), secret=b.secret)
+                              line=b.after, cited=(*b.facts, *b.steps, *b.known), secret=b.secret, played=b.played)
 
     def _claims(self, text: str, context: claims.Context) -> list[str]:
         """A sentence the checker cannot get through is not said."""

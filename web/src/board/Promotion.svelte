@@ -41,7 +41,9 @@
 <style>
   .veil {
     position: absolute;
-    inset: 0;
+    inset: 0 auto auto 0;
+    width: var(--fit, 100%);
+    height: var(--fit, 100%);
     z-index: 20;
     background: rgb(var(--shadow) / 0.34);
     border-radius: 3px;

@@ -33,7 +33,7 @@ async def test_what_came_off():
     assert swapped(b, moves[24:]) == "a knight for a bishop"  # and a pawn each
 
 
-def test_that_names_nothing():
+async def test_that_names_nothing():
     assert not points("was that ok?") and not points("did i mess up?") and points("was the queen move ok?")
 
 

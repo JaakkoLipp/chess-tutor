@@ -21,6 +21,7 @@ from luft.board.model import Names
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
 from luft.scenes.base import Scene, draw
+from luft.store import memory
 from luft.store.db import Store
 from luft.tutor import compose, person
 from luft.tutor.listen import Heard, listen
@@ -239,7 +240,7 @@ class Room:
         beats = []
         for i, s in enumerate(said):
             self.store.said("maren", s.text, brief.act, self.top.name, self.top.game_id)
-            beats.append({"text": s.text, "audio": self._clip(s.text), "cues": cues[i] if cues and i < len(cues) else draw(s.facts)})
+            beats.append({"text": s.text, "by": s.source, "audio": self._clip(s.text), "cues": cues[i] if cues and i < len(cues) else draw(s.facts)})
         self.busy = False
         await self.send({"t": "tutor", "id": uuid.uuid4().hex[:8], "act": brief.act, "beats": beats})
 
@@ -261,9 +262,9 @@ class Room:
             self.asides.add(key)
             self.aside = self.pick(compose.lines(f"aside_{key[0]}"))
         if heard.goal and heard.intent == "goal":
-            self.store.add("notes", at=self.store.stamp(), kind="goal", text=heard.goal, source="said")
+            memory.keep(self.store, "goal", heard.goal, "said")
         if heard.about_me:
-            self.store.add("notes", at=self.store.stamp(), kind="about", text=heard.about_me, source="said")
+            memory.keep(self.store, "about", heard.about_me, "said")
         return heard
 
     def _clip(self, text: str, who: str = "maren") -> str | None:

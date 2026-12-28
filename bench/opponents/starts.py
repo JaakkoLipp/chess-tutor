@@ -2,11 +2,12 @@
 
     python -m bench.opponents.starts --out part.json [--part 0/3] [--minutes 6] [--who gardener,fencer]
     python -m bench.opponents.starts --out part.json --puzzles --who locksmith
-    python -m bench.opponents.starts --merge part*.json     writes luft/opponents/starts.json
+    python -m bench.opponents.starts --merge part*.json [--who locksmith]     writes luft/opponents/starts.json
 
 Two Maia-3 players of the student's level play from the beginning. Positions on the way that are level for Stockfish and
 fit a visitor's trade are played on a few times, the visitor against such a player, and the ones where the trade really
-comes up most often are kept. In the file the visitor always has Black; for a student who wants Black the board is turned round.
+comes up most often are kept. Not if the game tends to be over after a few moves: a visitor comes for a game, not for a
+trick. In the file the visitor always has Black; for a student who wants Black the board is turned round.
 """
 
 from __future__ import annotations
@@ -93,6 +94,20 @@ async def comes_up(b: chess.Board, p, analyst: Analyst, people: People, rng: ran
     return total / games
 
 
+async def lasts(b: chess.Board, p, analyst: Analyst, people: People, rng: random.Random, games: int = 3, plies: int = 16) -> float:
+    """In how many of a few games is it still open who wins after eight moves each?"""
+    still = 0
+    for _ in range(games):
+        g = b.copy(stack=False)
+        for _ in range(plies):
+            if g.is_game_over():
+                break
+            odds = people.policy(g, LEVEL, LEVEL) if g.turn == chess.WHITE else (await weigh(p, LEVEL, g, people, analyst, LEVEL)).weights
+            g.push(rng.choices(list(odds), list(odds.values()))[0])
+        still += not g.is_game_over() and 8 < (await analyst.lines(g, 1, 40_000))[0].win < 92
+    return still / games
+
+
 async def search(part: int, of: int, minutes: float, out: str, who: str = "") -> None:
     rng, people = random.Random(part * 7 + 1 + len(who)), People(MODELS / "maia3_23m.onnx", threads=1)
     mine, end = [p for p in VISITORS if p.id in who.split(",")] if who else VISITORS[part::of], time.time() + 60 * minutes
@@ -145,15 +160,27 @@ async def from_puzzles(who: str, minutes: float, out: str) -> None:
     print({who: (len(found), sorted((x for x, _ in found), reverse=True)[:KEEP])})
 
 
-def merge(files: list[str]) -> None:
+async def merge(files: list[str], who: str = "") -> None:
     everything: dict[str, list] = {}
     for f in files:
         for k, v in json.loads(Path(f).read_text()).items():
             everything.setdefault(k, []).extend(v)
-    # A position in which it never came up is only worth keeping when there are too few others.
-    best = {k: [fen for n, (x, fen) in enumerate(sorted(v, reverse=True)[:KEEP]) if x > 0 or n < 8] for k, v in sorted(everything.items())}
-    FILE.write_text(json.dumps(best, indent=1) + "\n")
-    print({k: (len(everything[k]), [x for x, _ in sorted(everything[k], reverse=True)[:KEEP]]) for k in best})
+    people, best = People(MODELS / "maia3_23m.onnx", threads=1), json.loads(FILE.read_text()) if who else {}
+    async with Analyst(slots=4) as analyst:
+
+        async def choose(p) -> None:
+            kept, rng = [], random.Random(3)
+            for score, fen in sorted(everything.get(p.id, []), reverse=True):
+                # A position in which it never came up is only worth keeping when there are too few others.
+                if len(kept) >= KEEP or score == 0 and len(kept) >= 8:
+                    break
+                if (share := await lasts(chess.Board(fen), p, analyst, people, rng)) >= 0.6:
+                    kept.append((score, share, fen))
+            best[p.id] = [fen for *_, fen in kept]
+            print(p.id, len(everything.get(p.id, [])), [score for score, *_ in kept], flush=True)
+
+        await asyncio.gather(*(choose(p) for p in VISITORS if not who or p.id in who.split(",")))
+    FILE.write_text(json.dumps(dict(sorted(best.items())), indent=1) + "\n")
 
 
 if __name__ == "__main__":
@@ -166,7 +193,7 @@ if __name__ == "__main__":
     a.add_argument("--merge", nargs="*")
     args = a.parse_args()
     if args.merge:
-        merge(args.merge)
+        asyncio.run(merge(args.merge, args.who))
     elif args.puzzles:
         asyncio.run(from_puzzles(args.who, args.minutes, args.out))
     else:

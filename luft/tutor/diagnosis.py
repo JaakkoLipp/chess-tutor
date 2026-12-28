@@ -189,6 +189,7 @@ WITNESS: dict[str, dict[str, float]] = {  # what they say -> what it speaks for,
     "lost_track": {"lost_track_of_board": 3.0},
     "in_between": {"missed_in_between": 3.0, "assumed_reply": 1.0},
     "unseen": {"missed_far_piece": 2.8, "saw_only_own_attack": 2.0, "ignored_last_move": 1.0},
+    "near": {"missed_far_piece": 3.0, "saw_only_own_attack": 1.4},
     "carried_on": {"ignored_last_move": 3.0},
     "guard": {"moved_the_guard": 3.0},
     "fear": {"answered_wrong_threat": 3.0},
@@ -244,7 +245,7 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
 
 # These reasons name one particular error by themselves, once the board shows that it could have happened.
 CONFIRMS = {"free": "grabbed_material", "took_back": "automatic_recapture", "trade": "traded_without_reason", "guard": "moved_the_guard", "winning": "relaxed_when_winning", "upset": "rushed_after_setback",
-            "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange"}
+            "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange", "near": "missed_far_piece"}
 _MY_KING = re.compile(r"\b(?:my|our) (?:own )?king\b|\bopen(?:ed|s|ing)? (?:up )?my \w*side\b", re.I)
 _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |her )?back|\brecaptur|\b(?:something|anything) else first|\bin between", re.I)
 
@@ -310,7 +311,7 @@ ABOUT: dict[str, tuple[str, ...]] = {
     "relaxed_when_winning": ("How did the game feel to you just before that move?", "How did you think you were standing?"),
     "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?"),
     "grabbed_material": ("How do you think it came to stand there?", "What did you think when you saw it standing there?"),
-    "automatic_recapture": ("Was there anything else on your list at that point?", "Did you look at another move there, or was it clear from the start?"),
+    "automatic_recapture": ("What did you look at before you took back?", "{foe} had just taken something. What went through your head then?"),
 }
 
 

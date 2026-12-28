@@ -213,6 +213,8 @@
 
 <style>
   .board {
+    /* Chessground makes its squares whole pixels wide. Everything that lies on the board takes that size, or the marks slip off the squares. */
+    --fit: var(---cg-width, 100%);
     position: relative;
     width: 100%;
     aspect-ratio: 1;

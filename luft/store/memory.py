@@ -114,8 +114,10 @@ def _cap(s: str) -> str:
     return s[:1].upper() + s[1:]
 
 
-def foe_name(foe: str | None) -> str:
-    return EVERYONE[foe].name if foe in EVERYONE else (foe or "")
+def foe_name(foe: str | None, inside: bool = False) -> str:
+    """`inside` a sentence it is "the Locksmith"."""
+    name = EVERYONE[foe].name if foe in EVERYONE else (foe or "")
+    return re.sub(r"^The ", "the ", name) if inside else name
 
 
 def _mistake(store: Store, row: dict) -> Memory:
@@ -190,6 +192,16 @@ def last_lesson(store: Store) -> Memory | None:
     return Memory(f"l{r['id']}", "lesson", f"Your last lesson was {w.removeprefix('on ') if w.startswith('on ') else w}{about}.", w, refs=(r["id"],), data={"goal": r["goal"]})
 
 
+def keep(store: Store, kind: str, text: str, source: str) -> None:
+    """A sentence of theirs for the notebook, once: what stands there already is not written down again."""
+    new = " ".join(re.findall(r"\w+", text.lower()))
+    for r in store.rows("select text from notes where kind = ? order by id desc limit 60", kind):
+        old = " ".join(re.findall(r"\w+", r["text"].lower()))
+        if new in old or old in new:
+            return
+    store.add("notes", at=store.stamp(), kind=kind, text=text, source=source)
+
+
 def notes(store: Store, kind: str, limit: int = 3) -> list[Memory]:
     """Goals, takeaways and things the student said about themselves, in their own words."""
     lead = {"goal": "You said you want to: ", "takeaway": "Your takeaway was: ", "about": "You told me: "}[kind]
@@ -211,6 +223,7 @@ _TOLD = re.compile(
     r"(?<!\bdid )(?<!\bdo )(?<!\bif )(?<!\bif, )(?<!\bwould )(?<!\bcould )(?<!\bshould )(?<!\bcan )(?<!\bwhen )(?<!\bwhat )(?<!\bbefore )(?<!\bhad )(?<!\bhave )"
     r"\byou(?:'ve| have|'d| had)? (?:just |also |already |only )?(?:said|say|told me|tell me|mentioned|mention|wrote|write|called it|call it|described|admitted|admit|claimed|claim|promised)\b"
     r"(?! (?:nothing|it|so|that|that one|yes|no)\b\s*(?:[.,?!]|$))([^.?!]*)", re.I)
+_ECHO = re.compile(r"(?:^|(?<=[.?!] ))([^.?!]{2,70}), you (?:just )?(?:said|say|told me|called it)\b", re.I)  # "Ordinary, you said."
 _QUOTE = re.compile(r"[\"“']([^\"”']{3,})[\"”'](?=[\s.,?!:;]|$)")
 _COMMON = frozenset(("a an the and or but so to of in on at for with from by as is are was were be been it its this that these those there here i you he she they we me my your his her their our him them "
                      "do does did done have has had will would can could should not no yes just only also then when what which who how why if about like want wants wanted going go get got some any all one thing move moves moved "
@@ -233,6 +246,8 @@ def _told(text: str, words: str) -> list[str]:
             return [f'"{m.group(0).strip()}": they did not say that']
         if not quotes and not _stems(said) and said.strip():
             return [f'"{m.group(0).strip()}": do not tell them what they said']
+    if (m := _ECHO.search(text)) and _stems(m.group(1)) - _stems(words):
+        return [f'"{m.group(0)}": those are not their words']
     return []
 
 

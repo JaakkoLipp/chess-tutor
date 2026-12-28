@@ -55,6 +55,7 @@ REASONS = {
     "carried_on": "the opponent's last move: they noticed it and thought it did nothing, or did not ask what it changed, and went on with what they had already decided",
     "guard": "their own piece had a job, was protecting or holding something, and they forgot; or they only looked at where it was going",
     "fear": "something of the opponent they were afraid of and wanted to stop, protect against or run from",
+    "near": "they only looked at the pieces close by or in the fight, or at one side of the board, and not at the far end or the rest of it",
     "own_side": "they were only busy with their own ideas and did not look at the other side, or did not think about what the opponent would do",
     "aimless": "they did not know what to do, ran out of ideas, nothing was going on, any move would do",
     "plan": "a general aim without a concrete target: space, activity, development, king safety, opening or closing lines, improving a piece, attacking on one side",
@@ -107,6 +108,7 @@ Examples (student -> reasons; intent):
 "hm if she moves away then nothing i guess" -> one_step "if she moves away then nothing"; explains
 "didnt really picture what he would do" -> own_side "didnt really picture what he would do"; explains
 "i was completely in my own world there" -> own_side "completely in my own world"; explains
+"had my eyes on the kingside the whole time" -> near "had my eyes on the kingside the whole time"; explains
 "her move didnt look important, i kept to my plan" -> carried_on "her move didnt look important, i kept to my plan"; explains
 "wanted to get my pieces out" -> plan "wanted to get my pieces out"; explains
 "no clue, there was nothing to do" -> aimless "there was nothing to do"; explains
@@ -178,6 +180,10 @@ def had_seen(heard: Heard) -> bool | None:
     return True if _SEEN.search(text) or {"line", "expected", "count"} & set(heard.reasons) else None
 
 
+# "I look at what is attacked before I move" is a habit, and no wish.
+_WISH = re.compile(r"\b(?:want|wanna|like to|love to|goal|aim|hop(?:e|ing)|wish|dream|plan(?:ning)? to|reach|get (?:to|past|better|good|over)|improve|become|beat|stop \w+ing|be able to|so (?:that )?i can)\b|\b\d{3,4}\b", re.I)
+
+
 async def listen(llm: LLM, text: str, context: str) -> Heard:
     """`context` is what the student is reacting to: the tutor's last words and, in a moment, the move in question."""
     form = await llm.json(SYSTEM, f"SITUATION: {context}\n\nTHE STUDENT SAYS: {text}", SCHEMA, temperature=0.0, max_tokens=350)
@@ -189,7 +195,7 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
         if said(r["quote"], text):
             kind = "own_side" if r["kind"] == "expected" and _NO_THOUGHT.search(r["quote"]) else r["kind"]
             reasons.setdefault(kind, r["quote"])
-    goal = form["goal"] if len(_words(form["goal"])) >= 2 and set(_words(form["goal"])) <= set(_words(text)) else ""
+    goal = form["goal"] if len(_words(form["goal"])) >= 2 and set(_words(form["goal"])) <= set(_words(text)) and _WISH.search(text) else ""
     intent = "answers" if form["intent"] == "takeback" and RETAKES.search(text.replace("’", "'")) else form["intent"]
     return second_look(Heard(text, intent, reasons, form["problem"], form["mood"], goal, form["about_me"] if lasting(form["about_me"], text) else ""))
 
@@ -201,11 +207,16 @@ def second_look(h: Heard) -> Heard:
         if kind in PLAIN and kind not in h.reasons:
             same = next((k for k, q in h.reasons.items() if k not in PLAIN and (said(q, quote) or said(quote, q))), None)
             h.reasons = {kind if k == same else k: q for k, q in h.reasons.items()} if same else {**h.reasons, kind: quote}
-    if (m := _SURE.search(h.text)) and "expected" not in h.reasons:
+    if m := _SURE.search(h.text):
         clause = next((c.strip(" .,") for c in re.split(r"(?<=[.!?;])\s+", h.text) if m.group(0) in c), m.group(0))
-        h.reasons = {"expected": clause} | {k: q for k, q in h.reasons.items() if not (k in ("carried_on", "line", "first_look", "vague") and (said(q, clause) or said(clause, q)))}
+        h.reasons = {"expected": h.reasons.get("expected", clause)} | {k: q for k, q in h.reasons.items() if k != "expected" and not (k in ("carried_on", "line", "first_look", "vague") and (said(q, clause) or said(clause, q)))}
+    if "alone" in h.reasons and not _HELP.search(h.reasons["alone"]):  # "that's all I was thinking about" says nothing about who helps
+        h.reasons = {("own_side" if k == "alone" else k): q for k, q in h.reasons.items() if k != "alone" or "own_side" not in h.reasons}
     if "line" in h.reasons:  # "I did not look past that" is where the line ended, and no reason of its own
         h.reasons = {k: q for k, q in h.reasons.items() if k in PLAIN or not _NO_FURTHER.search(q)}
+    # What they own up to tells more than what they describe: "I had a line, and then I lost track of the board."
+    if owned := next((k for k in ("lost_track", "line") if k in h.reasons and (k == "lost_track" or _ENDED.search(h.reasons[k]))), None):
+        h.reasons = {owned: h.reasons[owned]} | h.reasons
     return h
 
 
@@ -244,7 +255,7 @@ _THEIR = r"(?:his|her|their|the)"
 _REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {
     "count": r"\bcount\w*|\b(?:attackers?|defenders?)\b|\btakes? takes?\b",
     "guard": r"\b(?:was|were|been|still|it's|is) (?:\w+ ){0,2}(?:guard|protect|defend|cover|hold)ing\b|\bforgot\b.*\b(?:guard|protect|defend|cover|hold)\w*|\bnot think about my \w+ on\b",
-    "lost_track": r"\blost track\b|\bstill (?:had|saw|thought)\b.*\bin my head\b|\bin my head\b.*\bstill\b|\bthought (?:my|the|his|her|their) \w+ was (?:still )?(?:on|there)\b",
+    "lost_track": r"\blost track\b|\bstill\b[^.?!]*\bin my head\b|\b(?:couldn'?t|could not|can'?t) (?:\w+ )?(?:remember|recall|picture|tell) (?:any ?more )?where\b|\bgot (?:lost|mixed up|muddled)\b|\bstill (?:had|saw|thought)\b.*\bin my head\b|\bin my head\b.*\bstill\b|\bthought (?:my|the|his|her|their) \w+ was (?:still )?(?:on|there)\b",
     "upset": r"\bstill (?:\w+ ){0,2}(?:annoyed|angry|mad|upset|fuming|stuck on|thinking about (?:losing|that|the last))\b|\bafter (?:i )?los(?:t|ing)\b|\btilt\w*",
     "winning": r"\b(?:was|am|i'm|were) (?:just |already |totally |way )?(?:winning|ahead|up)\b|\balready won\b|\bgame was (?:over|won)\b",
     "expected": rf"\b(?:thought|figured|assum\w+|expect\w*|sure|hop(?:ed|ing)|waiting for|thinking) (?:that )?(?:{_THEY}(?:'d| would| will| had to| have to| has to| must| play| takes?| go)|them to|\w+ will)\b",
@@ -260,6 +271,7 @@ _REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {
     "unseen": r"\b(?:didn'?t|did not|never) (?:even )?(?:see|saw|notice\w*|register|spot\w*)\b|\bmissed\b|\boverlooked\b|\bblanked\b|\bcross\w* my mind\b",
     "king": rf"\b(?:near|after|at|attack\w*|on) (?:{_THEIR}|your) king\b|\b(?:check)?mate\b|\bgive check\b",
     "attack": r"\b(?:attack|threat|hit|chas|pressur|trap)\w*|\b(?:go(?:ing)? after|get at)\b|\b(?:wanted|want|going) to (?:win|take|get) (?:his|her|their|the|on)\b|\bwhat (?:i|can i|could i)\b.*\bdo to it\b|^(?:\w+ )?was (?:just )?looking at (?:his|her|their) \w+ on\b",
+    "near": r"\b(?:near|around|close to|next to|in|right in) the (?:action|fight|middle of it|thick of it)\b|\b(?:only|just|mostly|mainly|kept) (?:\w+ ){0,2}(?:look\w*|star\w+|watch\w*|focus\w*)[^.?!;]{0,30}\b(?:kingside|queenside|centre|center|middle|corner|(?:one|this|that) side|pieces (?:close|near)\w*|nearby)\b|\bnever looked (?:that far|over there|at the (?:other side|far end))\b|\bfar (?:away )?(?:from everything|over there|corner)\b",
     "own_side": rf"\b(?:didn'?t|did not|never|wasn'?t|not sure i) (?:\w+ ){{0,3}}(?:look|think|check|consider|ask|take stock|picture)\w* (?:\w+ ){{0,4}}(?:{_THEIR}|her|them|that|{_THEY} (?:could|can|would|might|do)|back)\b|\b(?:only|just) (?:\w+ ){{0,2}}(?:my own|mine|my|looking at|staring at)\b|\bweren'?t (?:really )?part of it\b",
     "aimless": r"\bdidn'?t (?:really )?know what\b|\bno (?:real )?(?:idea|plan)\b|\bnothing (?:else |better )?to do\b|\bjust (?:make|made) a move\b",
     "first_look": r"\bfirst (?:thing|move|idea|one)\b|\b(?:right|straight) away\b|\bquick\w*|\b(?:didn'?t|wasn'?t) (?:really )?(?:think\w*$|thinking\b|look at anything|compare)|\bwent with it\b|\bjust (?:kind of |sort of )?(?:moved|played|threw)\b|\bautopilot\b|\breflex\b|\bno reason\b",
@@ -276,7 +288,9 @@ def _has(text: str, keys: tuple[str, ...]) -> bool:
 _NO_FURTHER = re.compile(r"\b(?:not|n't|never) (?:\w+ ){0,2}(?:look|think|go|see|follow|calculat|play)\w* (?:it |any )?(?:past|beyond|further|to the end)\b(?! than (?:my|the)\b)", re.I)
 # "I figured that's what he would do", "I already had my reply ready": an answer they were sure of, whatever else it sounds like.
 _SURE = re.compile(r"\b(?:thought|figured|knew|sure|guess(?:ed)?|assumed)\b[^.?!]{0,16}\b(?:what|how) \w+ (?:would|will|was going to)\b|\b(?:had|have) (?:already )?(?:my|the|an) (?:reply|answer|next move) (?:all )?(?:ready|planned|prepared)\b|\balready (?:had|knew|have|know) (?:my (?:reply|answer|next move)|what to (?:do|play))\b", re.I)
-PLAIN = {"count", "guard", "lost_track", "upset", "winning", "took_back", "in_between", "carried_on", "line"}
+_HELP = re.compile(r"\b(?:help\w*|join\w*|alone|by (?:it|him|her)self|on (?:its|his|her) own|only|support\w*|back(?:ed)? up|pitch\w* in|others?|others|nobody|no one|no ?thing|rest|with (?:it|her|him)|just (?:the|that|my|one|a)|along)\b", re.I)
+_ENDED = re.compile(r"\bstop(?:ped|ping)?\b|\b(?:didn'?t|did not|never|not) (?:\w+ ){0,2}(?:further|past that|beyond|to the end)\b", re.I)
+PLAIN = {"count", "guard", "near", "lost_track", "upset", "winning", "took_back", "in_between", "carried_on", "line"}
 
 
 _WAS_IT = re.compile(r"\bwas\b[^.!?]{0,40}\b(?:ok|okay|fine|good|bad|right|wrong|mistake|blunder)\b[^.!?]{0,12}\?|\bwas (?:that|it|this) (?:ok|okay|fine|good|bad|right|wrong|a mistake|a blunder)\b", re.I)

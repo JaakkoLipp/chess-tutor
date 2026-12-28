@@ -79,9 +79,9 @@
 <style>
   svg {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    inset: 0 auto auto 0;
+    width: var(--fit, 100%);
+    height: var(--fit, 100%);
     overflow: visible;
     pointer-events: none;
     transition: opacity var(--calm);

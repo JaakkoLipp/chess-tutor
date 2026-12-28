@@ -140,3 +140,17 @@ def test_castling_is_a_move_of_the_king():
         ctx = claims.Context(ROSA, now=after, before=NOW, cited=cited)
         assert not why("You moved the king from e1 to g1.", ctx) and not why("You castled kingside.", ctx)
         assert why("You moved the queen from e1 to g1.", ctx)
+
+
+@pytest.mark.parametrize(("text", "fine"), [
+    ("Before you moved it, where could that bishop on f8 go?", False),
+    ("What did the bishop on f8 do before you moved it?", False),
+    ("When you moved your knight, what changed?", False),
+    ("Before you moved the pawn, what did it protect?", True),
+    ("When you moved it, what did the pawn on d5 protect?", True),
+    ("Before you moved, where could that bishop on f8 go?", True),
+])
+def test_a_piece_they_never_moved(text, fine):
+    board = chess.Board("rnbqkbnr/pp3ppp/2p5/3p4/2PP1N2/5N2/PP3PPP/R1BQKB1R b KQkq - 0 9")
+    ctx = claims.Context(Names(chess.BLACK, "Rosa", "she", "her", "her"), now=board, before=board, played=chess.Move.from_uci("d5c4"))
+    assert (not claims.check(text, ctx)) == fine

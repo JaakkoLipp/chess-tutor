@@ -170,7 +170,7 @@ class Story:
         king, steps = start.king(foe), len(king_steps(start, foe))
         a, b = first.from_square, first.to_square
         return {
-            "H": "you" if self.hunter == n.you else n.foe, "V": "you" if foe == n.you else n.foe, "Hs": theirs, "Vs": his,
+            "H": "you" if self.hunter == n.you else n.foe, "has": "have" if self.hunter == n.you or n.foe == "they" else "has", "V": "you" if foe == n.you else n.foe, "Hs": theirs, "Vs": his,
             "a_move": "one enemy move" if self.lost else "one of your moves", "a_piece": "one enemy piece" if self.lost else "one of your pieces",
             "one": f"one of {his} pieces", "another": f"another of {his} pieces", "foe": n.foe, "he": n.he, "him": n.him, "his": n.his,
             "it": main, "them": words.join(said), "sq": _name(hit[-1] if self.idea.id == "defender" else hit[0]) if hit else _name(b),

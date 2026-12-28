@@ -1,6 +1,6 @@
 """The tutor test: thirty simulated students play and talk with the real app.
 
-    python -m bench.tutor.run --out DIR [--students second] [--part 1/3] [--only Aino,Ben] [--at-once 4]
+    python -m bench.tutor.run --out DIR [--students third] [--part 1/3] [--only Aino,Ben] [--at-once 4]
 
 Each student has a hidden thinking error, a manner and a past. They sit in a real room with a real game in which they make
 a mistake that fits their error, they answer Maren in their own words, take back, ask questions and play on. Everything
@@ -21,7 +21,7 @@ from pathlib import Path
 import chess
 
 from bench.tutor import past
-from bench.tutor.students import STUDENTS, Student, candidates, flat, mind, position, second_class, speak
+from bench.tutor.students import STUDENTS, Student, candidates, drawn, flat, mind, position, speak
 from luft.board import words
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
@@ -77,7 +77,7 @@ class Evening:
             top = self.room.top
             shown = [c["fen"] for b in m["beats"] for c in b["cues"] if "fen" in c]
             here = [top.view().board.fen(), *([top.v.board.fen(), top.after.fen()] if top.name == "moment" else [])]
-            self.talk += [{"who": "maren", "text": b["text"], "act": m["act"], "scene": top.name, "fens": [*here, *shown]} for b in m["beats"]]
+            self.talk += [{"who": "maren", "text": b["text"], "by": b["by"], "act": m["act"], "scene": top.name, "fens": [*here, *shown]} for b in m["beats"]]
         elif m["t"] == "error":
             self.talk.append({"who": "error", "text": m["text"], "act": "", "scene": self.room.top.name})
 
@@ -255,17 +255,18 @@ def markdown(r: dict) -> str:
 
 async def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("games", nargs="*", default=[str(Path(__file__).with_name("games.jsonl"))])
-    p.add_argument("--students", choices=("first", "second"), default="first")
+    p.add_argument("games", nargs="*")
+    p.add_argument("--students", choices=("first", "second", "third"), default="first")
     p.add_argument("--out", required=True)
     p.add_argument("--part", default="1/1")
     p.add_argument("--only", default="")
     p.add_argument("--at-once", type=int, default=4)
     a = p.parse_args()
-    games = [json.loads(line) for f in a.games for line in Path(f).read_text().splitlines()]
+    files = a.games or [Path(__file__).with_name("games_third.jsonl" if a.students == "third" else "games.jsonl")]
+    games = [json.loads(line) for f in files for line in Path(f).read_text().splitlines()]
     library, used = flat(games), set()
     i, n = map(int, a.part.split("/"))
-    room = STUDENTS if a.students == "first" else second_class()
+    room = STUDENTS if a.students == "first" else drawn(a.students)
     chosen = [(no, s) for no, s in enumerate(room) if (not a.only or s.name in a.only.split(",")) and no % n == i - 1]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -277,7 +278,7 @@ async def main() -> None:
 
         async def one(no: int, s: Student) -> None:
             async with gate:
-                r = await Evening(s, no + (100 if a.students == "second" else 0), games, library, used, llm, voice, analyst, people).spend()
+                r = await Evening(s, no + {"first": 0, "second": 100, "third": 200}[a.students], games, library, used, llm, voice, analyst, people).spend()
             no += 1
             (out / f"{no:02}-{s.name}.json").write_text(json.dumps(r, default=str))
             (out / f"{no:02}-{s.name}.md").write_text(markdown(r))

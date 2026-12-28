@@ -55,6 +55,7 @@ class Context:
     line: tuple[chess.Board, ...] = ()  # the positions along the line that is being shown
     cited: tuple[Fact, ...] = ()  # what the writer was told
     secret: tuple[Fact, ...] = ()  # what must not be given away yet
+    played: chess.Move | None = None  # the student's move the talk is about, played on `before`
 
 
 def check(text: str, ctx: Context) -> list[Problem]:
@@ -64,11 +65,29 @@ def check(text: str, ctx: Context) -> list[Problem]:
         judge = _Judge(ctx)
         for sentence in sentences(text):
             problems += [Problem(kind, sentence, why) for kind, why in judge.sentence(sentence)]
+        problems += _never_moved(text, ctx)
         problems += [Problem("leak", sentence, why) for sentence, why in given_away(text, ctx.names, ctx.now, ctx.before, ctx.cited, ctx.secret)]
     except Exception:  # what breaks the check has not been checked, so it may not be said
         log.exception("no verdict on %r", text)
         problems.append(Problem("unsupported", text, "this could not be checked; say it in plainer words"))
     return problems
+
+
+_YOU_MOVED = re.compile(r"\b(?:before|when|after|since|once|until|now that|by the time) you(?:'ve| have| had)? (?:just |first )?(?:moved|pushed|played|put|brought out|developed|let go of|touched|shifted|advanced) "
+                        r"(?:(?:the|your|that|this) (king|queen|rook|bishop|knight|pawn)\b|(it|that one|this one)\b)", re.I)
+_ANY_PIECE = re.compile(r"\b(king|queen|rook|bishop|knight|pawn)s?\b", re.I)
+
+
+def _never_moved(text: str, ctx: Context) -> list[Problem]:
+    """"Before you moved it, where could that bishop go?" It was the pawn that they moved."""
+    if ctx.before is None or not (move := ctx.played or (_step(ctx.before, ctx.now) if ctx.now else None)) or ctx.before.color_at(move.from_square) != ctx.names.you:
+        return []
+    piece = chess.piece_name(ctx.before.piece_type_at(move.from_square))
+    for m in _YOU_MOVED.finditer(text.replace("\u2019", "'")):
+        named = m.group(1) or next((x[-1] for x in (_ANY_PIECE.findall(text[: m.start()]), _ANY_PIECE.findall(text[m.end():])[:1]) if x), piece)
+        if named.lower() != piece:
+            return [Problem("false", text, f"they did not move the {named.lower()}, it was the {piece}")]
+    return []
 
 
 def judge_of(ctx: Context) -> _Judge:

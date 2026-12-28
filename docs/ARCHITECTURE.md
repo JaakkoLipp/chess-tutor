@@ -87,6 +87,15 @@ Rules for the code: small modules, plain functions, dataclasses, type hints, com
 
 Four families, fixed: `missed_threat`, `wrong_calculation`, `bad_plan`, `rushed_move`. Each has five finer errors, in `luft/tutor/thinking_errors.json`. The LLM reports observations ("they never mentioned the reply", "they expected a recapture"); `diagnosis.py` combines them with the board and the clock and decides.
 
+## Words
+
+A scene describes what has to be said in a `Brief`: the job, the facts, what must stay secret, and lines written by code to fall back on. `Writer` turns it into sentences.
+
+- `by_hand=True` takes one of those lines and asks no model. That is so for everything that needs no answer to the student's own words, and always for sentences about how the student thought.
+- Otherwise the model writes, the checks read, and a line that fails twice is replaced by a composed one. Whoever worded a line stands in the beat (`by`), and `bench/tutor` reads it.
+- `compose.pick` chooses among several lines: one she has not used lately. Lines that begin with `~` in `compose.py` are the dry ones. They come rarely, never close to another one, and not again for months; `style.worn` does the same for pictures (door, price, notebook).
+- `Room.pick` is the same for scenes that put a sentence together from parts.
+
 ## Scenes
 
 `Room` keeps a stack of scenes. A scene handles `on_enter`, `on_move(uci, ms)`, `on_say(text)`, `on_act(name, args)`, `on_leave`. A mistake pushes a `Moment` on top of the game; a "what if" pushes `Explore` on top of that; popping returns to exactly where the student was. The server owns all state; the browser can be reloaded at any time.
@@ -109,7 +118,7 @@ Server to browser:
 | t | fields | meaning |
 |---|---|---|
 | `state` | whole snapshot, see below | authoritative; the browser animates the difference |
-| `tutor` | `id, act, beats, chips` | the tutor speaks. Each beat: `text`, `audio` (URL or null), `cues` played when the beat starts |
+| `tutor` | `id, act, beats, chips` | the tutor speaks. Each beat: `text`, `by` (who worded it: `by hand`, `model`, `second try`, `composed`), `audio` (URL or null), `cues` played when the beat starts |
 | `foe` | `text` | the opponent says something |
 | `noted` | `count` | the tutor wrote something in the notebook, for after the game |
 | `log` | `entries` | the recent conversation, for a reload; `now` marks what belongs to the current activity |

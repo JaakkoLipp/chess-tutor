@@ -21,7 +21,7 @@
   import { busy, start } from './parts/start';
   import Trouble from './parts/Trouble.svelte';
   import Way from './parts/Way.svelte';
-  import { cap, outcome } from './parts/words';
+  import { cap, outcome, within } from './parts/words';
 
   let { desk }: { desk: Desk } = $props();
 
@@ -40,8 +40,8 @@
     if (!busy(desk)) return null;
     const { scene, game, lesson } = desk.room!;
     if (lesson) return { title: `${lesson.title} is not over yet.`, line: lesson.goal };
-    if (scene === 'review' && game) return { title: `You were talking about your game with ${game.foe.name}.`, line: 'It is still on the board.' };
-    if (game) return { title: `Your game with ${game.foe.name} is still on the board.`, line: game.result ? 'It is over; the board is as you left it.' : `Move ${nth(before(game.start) + game.moves.length)}.` };
+    if (scene === 'review' && game) return { title: `You were talking about your game with ${within(game.foe.name)}.`, line: 'It is still on the board.' };
+    if (game) return { title: `Your game with ${within(game.foe.name)} is still on the board.`, line: game.result ? 'It is over; the board is as you left it.' : !game.moves.length ? 'Nobody has moved yet.' : `Move ${nth(before(game.start) + game.moves.length)}.` };
     return { title: 'Your positions are still on the board.', line: 'You can go on where you stopped.' };
   });
 
@@ -170,7 +170,7 @@
   {#if last && !first}
     <div class="last" in:fade={{ duration: 400, delay: 160 }}>
       <div class="title">
-        <h2>{cap(last.when)}, against {last.foe}</h2>
+        <h2>{cap(last.when)}, against {within(last.foe)}</h2>
         <p class="small">{outcome(last)}</p>
         {#if main?.kind !== 'review' || open}<Way onclick={() => start(desk, 'start_review', { game: last.id })}>{last.open ? 'Talk it through' : 'Look at it again'}</Way>{/if}
       </div>

@@ -235,11 +235,11 @@ class Lesson(Scene):
             return await talk.reply(self, heard)
         self.asked += 1
         if self.first and self.asked == 1:
-            s.add("notes", at=s.stamp(), kind="goal", text=heard.goal or heard.text, source="first lesson")
+            memory.keep(s, "goal", heard.goal or heard.text, "first lesson")
             return await self._say("first_talk", "They have told you what they want. Take it up in half a sentence, in your own way. Then ask what it usually looks like when they lose a game.", heard=heard.text, ask=True,
                                    fallback=("I have written that down.\nAnd when you lose a game, what does it usually look like?",))
         if self.first:
-            s.add("notes", at=s.stamp(), kind="about", text=heard.text, source="first lesson")
+            memory.keep(s, "about", heard.text, "first lesson")
             await self._say("to_the_board", "They have told you how they usually lose. Take it seriously in a few words, without judging whether it is true, and say that you would like to see it on the board.", heard=heard.text, ask=False, lines=1,
                             fallback=("I have that. Now I would like to see it on the board.",), last="Eight positions. In some there is something to find, in some there is nothing. Play what you would play.")
         await self._next(heard.text)

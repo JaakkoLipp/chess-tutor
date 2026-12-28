@@ -96,7 +96,9 @@
 <style>
   .grid {
     position: absolute;
-    inset: 0;
+    inset: 0 auto auto 0;
+    width: var(--fit, 100%);
+    height: var(--fit, 100%);
     z-index: 10;
     display: grid;
     grid-template-rows: repeat(8, 1fr);

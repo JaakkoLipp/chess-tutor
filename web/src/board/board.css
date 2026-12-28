@@ -30,7 +30,9 @@ cg-board {
 .squares,
 .engraving {
   position: absolute;
-  inset: 0;
+  inset: 0 auto auto 0;
+  width: var(--fit);
+  height: var(--fit);
   border-radius: 3px;
   overflow: hidden;
 }
