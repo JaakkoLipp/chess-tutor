@@ -87,6 +87,17 @@ _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), 
     (r"\bin front of\b|\bahead of\b(?= (?:your|her|his|their|the|foe's|it)\b)", "in-front-of"), (r"\b(?:right |just )?(?:next to|beside|alongside)\b", "beside"), (r"\bin between\b", "between"),
     (r"\binstead of\b|\brather than\b", "instead-of"), (r"\bout of the way\b", "away"), (r"\b(?:in|on) the (?:centre|middle)(?: of the board)?\b", "in-the-centre"), (r"\bin the corner\b", "in-the-corner"),
     (r"\bon the (?:edge|rim|side)(?: of the board)?\b", "on-the-rim"), (r"\bon the board\b|\bon this board\b", ""),
+    # shut in, free of charge, over
+    (r"\b(?:has|have) (?:no|not any) (?:way forward|air|luft|breathing space)\b|\bis (?:boxed|hemmed|shut|locked|walled|fenced) in(?: (?:by|behind) (?:its|her|his|your|their) own (?:pawns|pieces|men))?\b|\bis (?:stuck |sitting |buried )?behind (?:its|her|his|your|their) own (?:pawns|pieces|men)\b", "is shut-in"),
+    (r"\b(?:its|her|his|your|their) own (?:pieces|pawns|men) (?:stand|are|sit) (?:right |all )?(?:in-front-of (?:it|him|her)|in the way)\b|\bevery square in-front-of it is (?:taken|occupied|blocked) by its own (?:pieces|pawns|men)\b", "it is shut-in"),
+    (r"\b(?:can not|may not) (?:step|go|move) forwards?\b", "is shut-in"),
+    (r"\bnothing (?:there |left |else |at all )?(?:to (?:take|win|grab|capture|pick up)|(?:that )?(?:can be taken|(?:she|he|they|you|foe) can (?:take|win|grab|capture)))(?: there)? (?:for free|for nothing)\b", "no-prey"),
+    (r"\b(?:and )?the game (?:is|was) (?:over|finished|done)\b|\b(?:that|this|it|which) (?:ends|ended|finishes|finished|is the end of) the game\b|\bthe game ends(?: there| here)?\b", "game-over"),
+    (r"\battacked more (?:often|times) than (?:it is |she is |he is )?(?:defended|protected|guarded)\b|\bmore attackers than defenders\b|\boutnumbered\b", "outnumbered"),
+    (r"\b(?:(?:does|do) not have|has not|is not getting) enough (?:protection|cover|defenders|support)\b|\bnot (?:protected|defended|guarded) (?:well |often )?enough\b", "underprotected"),
+    (r"\b(?:has|have) (?:too little protection|too few defenders)\b", "is underprotected"),
+    (r"\bstand(s?) in the way of\b|\b(is|are) (?:standing |right )?in the way of\b|\bget(s?) in the way of\b", "blocks"),
+    (r"\bon (?:one|the same|a single|the very same) line\b", "on the same line"), (r"\bright behind\b|\bdirectly behind\b", "behind"),
     # protection
     (r"\b(?:is|are|was|were) (?:left |standing |sitting |all |quite |completely )*(?:alone|on (?:its|her|his) own|by (?:itself|herself|himself)|home alone)\b", "is undefended"),
     (r"\b(?:with|and|has|have) (?:nothing|not a soul) (?:there |around |nearby |left )?(?:defending|protecting|guarding|covering|supporting|behind|to (?:defend|protect|guard|cover|support)|holding|looking after|watching over) (?:it|her|him|them)(?: up)?\b", "undefended"),
@@ -98,6 +109,7 @@ _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), 
     (r"\bunattacked\b", "not attacked"), (r"\b(?:protected|defended) by (?:one|a single) (?:piece|defender)\b", "defended once"), (r"\battacked by (?:one|a single) piece\b", "attacked once"),
     (r"\b(defended|protected|guarded|covered|supported) by (two|three|four|five) (?:of (?:your|her|his|their|foe's) )?(?:pieces|defenders|things)\b", r"defended \2 times"),
     (r"\battacked by (two|three|four|five) (?:of (?:your|her|his|their|foe's) )?(?:pieces|attackers|things)\b", r"attacked \1 times"), (r"\btwo times\b", "twice"), (r"\bone time\b", "once"),
+    (r"\b(attacked|defended|protected|guarded|covered) not at all\b", r"not \1"), (r"\bthe (?:square )?([a-h][1-8])(?: square)?\b(?! (?:pawn|knight|bishop|rook|queen|king))", r"\1"), (r"^[^,]{1,40}, you said\b", "you said"),
     # attack
     (r"\b(?:under|in) (?:direct |heavy )?(?:attack|fire|the line of fire|the firing line|pressure)\b|\bin (?:the|its|her|his) (?:sights|crosshairs)\b", "attacked"),
     (r"\b(?:has|have|keeps?|got) (?:its|her|his|their|your|an|one|both|a) (?:sharp |watchful |close |careful )?eyes? (?:firmly |squarely |already )?on\b", "eyes"), (r"\bwith (?:its|her|his|their|an|one) eyes? on\b", "eyeing"),
@@ -108,10 +120,11 @@ _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), 
     (r"\b(?:for free|for nothing|free of charge|at no cost|without giving anything back)\b", "for-free"), (r"\b(?:there |just |simply )?(?:for the taking|up for grabs|there to be taken|free to take|en prise|free for the taking)\b", "hanging"),
     # checks
     (r"\b(?:giv|deliver|play|announc)(e|es|ing|s|ed)? (?:a |another )?(check|mate)\b", r"\2-give\1"), (r"\bgave (?:a )?(check|mate)\b", r"\1-gived"), (r"\bsay(s|ing)? (check|mate)\b", r"\2-give\1"),
-    (r"\b(?:with|and it is|and that is|which is|that is|it is) (?:also |a |again a |once again )?(check|mate)\b", r"with-\1"), (r"\b(?:with (?:a )?|comes? with |and |, )(check|mate)(?= ?[.,;:!?\u2014]| again| and| on|$)", r" with-\1"),
+    (r"\b(?:with|and it is|and that is|which is|that is|it is) (?:also |a |again a |once again )?(check|mate)\b", r"with-\1"), (r"\b(?:comes? )?with (?:a )?(check|mate)\b", r"with-\1"),
+    (r"\b([a-h][1-8]|pawn|knight|bishop|rook|queen|king|kingside|queenside|it|back|there)(?: and|,|, and) (check|mate)(?= ?[.,;:!?\u2014]| again| and| on|$)", r"\1 with-\2"),
     (r"\bmate in (?:one|1)(?: move)?\b", "mate-in-1"), (r"\bmate in (?:two|2)(?: moves)?\b", "mate-in-2"), (r"\bmate in (?:three|3)(?: moves)?\b", "mate-in-3"), (r"\bmate in (?:four|4)(?: moves)?\b", "mate-in-4"),
     # squares for a king
-    (r"\b(?:to (?:go|run|step|move|escape|flee|walk|turn|hide)(?: to)?|to choose from|left(?: to (?:go|run)(?: to)?)?|available|of its own|it can (?:go|step|move|run) to|where it can go|for (?:it|the king))\b(?=[ .,;:!?\u2014]*(?:$|[.,;:!?\u2014]|and\b|so\b|but\b|now\b|which\b|that\b))", "free-squares"),
+    (r"\b(squares?|places?|fields?|somewhere|anywhere|room)((?: safe| left| free| good| still)*) (?:to (?:go|run|step|move|escape|flee|walk|turn|hide)(?: to)?|to choose from|left(?: to (?:go|run)(?: to)?)?|available|of its own|(?:that )?it (?:can|could) (?:go|step|move|run)(?: to)?|where it can go|for (?:it|the king))\b", r"\1\2 free-squares"),
     (r"\b(?:no|not a single|without a|not one) (?:safe |good |free |legal )*(?:square|squares|place|places|way out|move|moves|field)(?: free-squares)?\b", "no-squares"), (r"\b(?:nowhere|not anywhere)(?: (?:to (?:go|run|hide|turn)|safe|left|free-squares|at all))*\b", "no-squares"),
     # fillers that say nothing about the board
     (r"\b(?:from )?(?:one|1) to (?:ten|10)\b", "somehow"), (r"\b(?:last|past) half[- ](?:a )?minute\b", "last while"), (r"\bof course\b|\bin fact\b|\bas it happens\b|\bas you (?:say|said)\b|\bby the way\b|\bso to speak\b|\bif you like\b|\bmind you\b|\bto be (?:fair|honest|precise|exact)\b", ""),
@@ -147,12 +160,12 @@ _RELATIONS = {
           "land,travel,walk,advance,march,shift,arrive,enter,drop,play,push,slip,sneak,wander,climb,develop,stroll,settle",
     "put": "put puts put put putting,bring brings brought brought bringing,place,send sends sent sent sending,swap",
     "stand": "stand stands stood stood standing,sit sits sat sat sitting,live,stay,remain,rest,wait,hide hides hid hidden hiding,lie lies lay lain lying,perch,linger,sleep sleeps slept slept sleeping,belong",
-    "pin": "pin", "fork": "fork", "skewer": "skewer", "trap": "trap", "block": "block,obstruct",
+    "pin": "pin,tie ties tied tied tying", "fork": "fork", "skewer": "skewer", "trap": "trap", "block": "block,obstruct",
     "check": "check", "mate": "mate", "castle": "castle",
     "check-give": "check-give check-gives check-gived check-gived check-giving", "mate-give": "mate-give mate-gives mate-gived mate-gived mate-giving",
     "hang": "hang hangs hung hung hanging,fall falls fell fallen falling",
     "leave": "leave leaves left left leaving", "share": "share", "become": "become becomes became become becoming,queen,promote",
-    "stop": "stop,meet meets met met meeting,answer,parry",
+    "stop": "stop,meet meets met met meeting,answer,parry", "give": "give gives gave given giving", "cost": "cost costs cost cost costing",
 }
 _VERB: dict[str, list[tuple[str, str]]] = {}
 for _relation, _entries in _RELATIONS.items():
@@ -165,13 +178,13 @@ _AIM = re.compile(r"(?:look|star|glar|gaz|point|aim)(e|s|es|ed|ing)?@at")
 # People looking, thinking, wanting: what follows is seen (and so has to be there), or only meant.
 _FACTIVE = _set("""see sees saw seen seeing notice notices noticed noticing spot spots spotted find finds found finding miss misses missed forget forgets forgot forgotten overlook overlooked know knows knew
     remember remembers remembered realise realised realize realized mean means meant mention mentioned show shows showed mind mark mention show point note noted observe observed look@at looked@at looking@at looks@at watch watching
-    check checked checking count counted counting compare name tell say said consider considered picture ignore leave study studied read inspect take follow""")
+    check checked checking count counted counting compare name consider considered picture ignore leave study studied read inspect take follow""")
 _MEANT = _set("""think thinks thought thinking believe believed guess guessed suppose supposed hope hoped hoping want wants wanted wanting expect expected expecting plan planned planning wish wished like liked likes figure figured imagine
-    imagined wonder wondered wondering ask asked asking feel felt fear feared worry worried try tried trying need needs needed love loved trust trusted doubt decide decided aim intend intended mean prefer dream""")
+    imagined wonder wondered wondering ask asked asking feel felt fear feared worry worried try tried trying need needs needed love loved trust trusted doubt decide decided aim intend intended mean prefer dream say says said saying tell told claim claimed""")
 _KINDS = {name: k for k, name in enumerate(chess.PIECE_NAMES) if name}
 _ANY = frozenset(chess.PIECE_TYPES)
 _PIECE = {n: frozenset({k}) for n, k in _KINDS.items()} | {f"{n}s": frozenset({k}) for n, k in _KINDS.items()} | {
-    "piece": _ANY, "pieces": _ANY, "man": _ANY, "men": _ANY, "unit": _ANY, "units": _ANY, "attacker": _ANY, "attackers": _ANY, "defender": _ANY, "defenders": _ANY}
+    "piece": _ANY, "pieces": _ANY, "chessman": _ANY, "man": _ANY, "men": _ANY, "unit": _ANY, "units": _ANY, "attacker": _ANY, "attackers": _ANY, "defender": _ANY, "defenders": _ANY}
 _NUMBER = {w: n for n, w in enumerate("no one two three four five six seven eight nine ten".split())} | {str(n): n for n in range(11)} | {"zero": 0, "single": 1}  # noqa: SIM905
 _TIMES = {"once": 1, "twice": 2, "thrice": 3}
 _POSSESSIVE = _set("your my our his her their its foe's white's black's whose")
@@ -182,7 +195,22 @@ _STATES = {
     "open": "open", "closed": "closed", "empty": "empty", "vacant": "empty", "free": "free", "safe": "safe", "unsafe": "unsafe", "exposed": "exposed", "castled": "castled", "uncastled": "uncastled", "passed": "passed",
     "even": "even", "level": "even", "equal": "even", "balanced": "even", "half-open": "half-open", "forked": "forked", "skewered": "skewered", "checked": "in check", "mated": "mated", "stalemated": "stalemated",
     "winning": "winning", "losing": "losing", "lost": "lost", "won": "winning", "better": "better", "worse": "worse", "ahead": "ahead", "behind": "behind", "overloaded": "overloaded", "gone": "gone", "occupied": "occupied",
+    "shut-in": "shut in", "outnumbered": "outnumbered", "underprotected": "underprotected", "vulnerable": "in danger",
 }
+# Openings that point at a piece without saying what happens to it. Only a cited fact can prove these.
+_OPENINGS = {
+    "doer": ("it starts with", "it all starts with", "it begins with", "it all begins with", "the one that does it is", "the piece that does it is", "the danger comes from", "the trouble comes from", "the blow comes from",
+             "the one to watch is", "the piece to watch is"),
+    "danger": ("what is in danger is", "what gets hit is", "what falls in the end is", "what falls is", "the two things are", "the two are", "the target is", "the targets are", "the two targets are", "the weak spot is", "the piece in danger is",
+               "the loose piece is", "the one in danger is"),
+    "about": ("it is about", "this is about", "that is about", "it is all about", "this is all about", "keep an eye on", "watch out for", "watch", "mind"),
+}
+_DOES_IT = ("does it", "does the damage", "does the work", "does that", "starts it", "starts it all", "starts everything", "is the one that does it", "is the one", "is the one to watch", "is the piece to watch", "is the piece that does it")
+_OPENS = tuple(f"{a} {b} for" for a in ("opens", "opened", "opens up", "clears", "cleared", "frees") for b in ("the line", "a line", "the file", "the diagonal", "the way", "the rank")) + ("makes way for", "made way for", "unblocks", "unblocked", "uncovers", "uncovered")
+_IN_DANGER = ("in danger", "in trouble", "at risk", "the target", "a target", "the weak spot", "what gets hit", "what is in danger", "the one in danger")
+_THE_LINE = tuple(f"{a} {b}" for a in ("the", "its", "that", "this") for b in ("line", "file", "rank", "diagonal", "row"))
+# Requests to look at something. They claim nothing, but what they name has to be there.
+_LOOKING = _set("name follow start begin trace list compare imagine picture walk read describe point find count check look ignore forget leave stay keep try put go run ask think stop choose pick explain tell show give")
 _LINES = {"file": "file", "column": "file", "rank": "rank", "row": "rank", "diagonal": "diagonal", "line": "line", "files": "file", "ranks": "rank", "diagonals": "diagonal", "lines": "line"}
 # Words that colour a sentence without saying anything about the position.
 _PLAIN = _set("""quite rather really simply just merely right straight directly quietly calmly happily neatly nicely patiently plainly clearly obviously certainly surely actually indeed also too again already still now then here there
@@ -228,6 +256,7 @@ class Thing:
     other: bool = False
     near: tuple[tuple, ...] = ()  # what else picks it out: ("state", "loose"), ("does", "attack", things), ("is", "attack", things), ("place", "behind", things)
     words: str = ""
+    general: bool = False  # 'knights', 'a piece', 'every pawn': perhaps not about this position at all
 
 
 @dataclass(frozen=True, eq=False)
@@ -271,6 +300,8 @@ def _plain(sentence: str, names: Names) -> str:
     return t
 
 
+# Words that tie a sentence to the position on the board.
+_HERE = _set("your my our his her their its foe's white's black's yours hers theirs it this that these those here there now today foe he she him they them")
 _CONDITIONS = _set("if when once after suppose imagine before until unless whenever by without")
 _QUESTIONS = _set("what which who whose whom where why how when")
 _ASKERS = _set("is are was were do does did can could will would has have had should may might must shall am")
@@ -293,6 +324,7 @@ class _Reader:
         self.topic: tuple[Thing, ...] = ()  # what the clause before was about
         self.told = True  # False inside questions, wishes and beliefs: nothing is claimed there, things are only named
         self.last_be = "now"
+        self.asking = False  # inside a question that started with 'what', 'which', ...
 
     # -- the words
 
@@ -308,6 +340,19 @@ class _Reader:
             self.i += 1
             return w
         return ""
+
+    def phrase(self, *options: str) -> bool:
+        """One of these fixed phrases stands here: step over it."""
+        for option in options:
+            parts = option.split()
+            if self.t[self.i:self.i + len(parts)] == parts:
+                self.i += len(parts)
+                return True
+        return False
+
+    def closing(self) -> bool:
+        """Is the statement complete here?"""
+        return self.ended() or self.w in _LINKS
 
     def ended(self, k: int = 0) -> bool:
         return not self.at(k) or self.at(k) in _BREAKS
@@ -354,6 +399,12 @@ class _Reader:
 
     def say(self, what: str, a: Iterable[Thing] = (), b: Iterable[Thing] = (), **how) -> None:
         a, b = tuple(a), tuple(b)
+        if a and a[0].sort == "tutor" and a[0].words != "my":  # "I will wait", "so are we all"; "I would take it" is advice
+            if what != "event" or not (b and b[0].sort in ("piece", "one") or {"to", "with"} & how.get("more", {}).keys()):
+                if what in _RELATIONS:
+                    raise _Unread
+                return
+            a, how = (Thing("side", self.names.you),), how | {"when": "should"}
         if self.told or what == "unread":
             self.claims.append(Claim(what, a, b, **how))
         else:
@@ -379,32 +430,106 @@ class _Reader:
     # -- clauses
 
     def clause(self) -> None:
-        while self.w in _LEADS and not (self.w in ("there", "here") and self.at(1) in _BE) and not (self.w == "that" and not self.ended(1)) and not (self.w in ("see", "look", "remember", "sure") and not self.ended(1)):
+        while self.w in _LEADS and not (self.w == "no" and self.at(1) in _PIECE) and not (self.w in ("there", "here") and self.at(1) in _BE) and not (self.w == "that" and not self.ended(1)) and not (self.w in ("see", "look", "remember", "sure") and not self.ended(1)):
             self.i += 1
         w = self.w
         if not w or (w in _BREAKS):
             return
-        if self.attempt(self.turn):
+        if self.asking and not self.told_in_question():
+            return self.loosely()
+        if self.attempt(self.turn) or self.attempt(self.opening):
             return
+        if self.eat("game-over"):
+            return self.say("over")
         if w in _CONDITIONS and not (w == "when" and self.at(1) in _ASKERS):
             return self.condition()
+        if w in ("which", "who") and self.latest and self.i and self.t[self.i - 1] == ",":  # "..., which now attacks your queen"
+            i = self.i
+            self.i += 1
+            while self.w in _PLAIN:
+                self.i += 1
+            if self.predicative(self.i):
+                return self.predicate((self.latest,))
+            self.i = i
         if w in _QUESTIONS:
             return self.question()
         if w in _ASKERS and not self.ended(1):
             return self.yes_no()
         if w == "there" and (self.at(1) in _BE or self.at(1) in _AUXILIARY):
             return self.there()
+        if w in _PLACES and self.at(1) in _QUESTIONS and self.t[-1] == "?":  # "from which square ...?"
+            self.i += 1
+            return self.question()
         if w in _PLACES or w in ("in-the-corner", "in-the-centre", "on-the-rim", "with", "along", "down"):
             return self.place_first()
         if w in ("nothing", "not") and self.at(1) in ("much", "yet", "quite", "bad", "really", "so"):
             raise _Unread
-        if (w in _NUMBER or w == "a") and self.attempt(lambda: self.counted(self.topic or (Thing("it"),))):
+        if (w in _NUMBER or w in ("a", "only")) and self.attempt(lambda: self.counted(self.topic or (Thing("it"),))):
+            return
+        you = (Thing("side", self.names.you),)
+        if (w in _NUMBER or w in ("a", "an", "up", "down")) and (self.attempt(lambda: self.balance(you, "now", False) and self.closing()) or self.attempt(lambda: self.exchange(you))):
             return
         if self.attempt(self.subject):
             return
         if self.attempt(self.no_subject):
             return
         raise _Unread
+
+    def exchange(self, who: tuple[Thing, ...]) -> bool:
+        """'A knight for a pawn.'"""
+        one = self.amount()
+        if not one or not self.eat("for") or not (two := self.amount() or ({} if self.eat("nothing", "for-free") else None)) and two is None:
+            return False
+        self.trailing()
+        self.say("trade", who, more={"lost": one, "got": two, "either": True})
+        return self.closing()
+
+    def told_in_question(self) -> bool:
+        """After 'what could you do there: run, take, ...?' the rest is still the question, unless a new statement starts."""
+        return self.w in _LINKS | _QUESTIONS | _ASKERS | _CONDITIONS or not any(form == "base" for _, form in _VERB.get(self.w, ()))
+
+    def opening(self) -> bool:
+        """'It is about your rook.' 'It starts with her knight on c6.' 'Better was rook takes c4.'"""
+        if self.phrase("better was", "better is", "better would be", "better would have been", "the better move was", "the better move is", "the right move was", "the best move was", "the move was", "the best answer is", "the best reply is"):
+            return self.advice()
+        for what, openings in _OPENINGS.items():
+            i = self.i
+            if self.phrase(*openings):
+                named = self.things(objects=True)
+                if named and all(x.sort in ("piece", "one") for x in named) and self.closing():
+                    self.topic = named
+                    self.say(what, named)
+                    return True
+                self.i = i
+        return False
+
+    def advice(self, who: tuple[Thing, ...] = ()) -> bool:
+        """A move named by itself, as the one to play: 'rook takes c4', 'castling kingside', 'the rook on a1 to d1'."""
+        start = len(self.claims)
+        if self.phrase("castling", "to castle", "castles"):
+            wing = self.eat("kingside", "queenside", "short", "long")
+            self.say("castle", who or (Thing("side", self.names.you),), when="should", more={"wing": {"short": "kingside", "long": "queenside"}.get(wing, wing), "still": False})
+            return self.closing()
+        self.eat("to")
+        whom = self.things(objects=True)
+        if len(whom) == 1 and whom[0].sort in ("piece", "one"):
+            self.moving(whom, "should")
+        elif not whom and self.w in _COMMANDS:
+            self.one_predicate((Thing("side", self.names.you),), "should", False)
+        return len(self.claims) > start and self.closing()
+
+    def moving(self, whom: tuple[Thing, ...], when: str) -> bool:
+        """Move notation read aloud: 'knight takes e5', 'the queen to c4, check'."""
+        i = self.i
+        if self.eat("to") and _SQUARE.fullmatch(self.w):
+            self.go(whom, when, False, "goes")
+            return True
+        self.i = i
+        if self.eat("takes", "captures", "x"):
+            self.take(whom, when, False, "takes")
+            return True
+        self.i = i
+        return False
 
     def turn(self) -> bool:
         """'It is your move.' 'Black to move.' 'Your turn again.'"""
@@ -446,6 +571,12 @@ class _Reader:
         who = self.things()
         if not who:
             return False
+        if who[0].sort == "squares" and (wants := self.attempt(self.thing)):  # "the square her knight wants"
+            if self.w not in _MEANT and not self.phrase("is after", "is heading for", "was after", "would like", "would love"):
+                raise _Unread
+            self.i += self.w in _MEANT
+            self.named((wants,))
+            return self.closing() or self.phrase("to go to", "to go", "to land on", "to jump to")
         if self.w == "," and self.at(1) in ("which", "who") and self.predicative(self.i + 2):
             self.i += 2
             self.predicate(who[-1:])
@@ -460,17 +591,47 @@ class _Reader:
             self.named(who)
             self.topic = who
             return True
+        if all(t.general for t in who) and self.in_general():
+            return True
         start = len(self.claims)
+        if len(who) == 1 and who[0].sort in ("piece", "one") and self.w == "to" and self.attempt(lambda: self.moving(who, "now")):
+            self.topic = who
+            if self.predicative(self.i):  # "queen to e8 is check"
+                self.predicate((Thing("this", words="that"),))
+            return True
+        i = self.i
+        if self.phrase(*_DOES_IT) and self.closing():
+            self.say("doer", who)
+            return True
+        self.i = i
         self.predicate(who)
         self.topic = who
         if self.w in ("if", "when", "after", "once") and not self.ended(1):
             self.condition(before=start)
         return True
 
-    def named(self, things: Iterable[Thing]) -> None:
+    def in_general(self) -> bool:
+        """'Knights like the middle.' 'A piece that nobody protects is a target.' Nothing here is about this position."""
+        end = self.i
+        while end < len(self.t) and self.t[end] not in _BREAKS:
+            end += 1
+        rest = self.t[self.i:end]
+        k = 0
+        while k < len(rest) and (rest[k] in _BE or rest[k] in _PLAIN or rest[k] == "not"):
+            k += 1
+        now = k and k < len(rest) and (rest[k] in _STATES or any(form in ("ing", "part") for _, form in _VERB.get(rest[k], ())))
+        if not rest or now or any(w in _HERE or _SQUARE.fullmatch(w) or _FILE_WORD.fullmatch(w) for w in rest):
+            return False
+        if any("past" in {form for _, form in _VERB.get(w, ())} and w not in ("hit", "put") for w in rest):
+            return False
+        self.i = end
+        return True
+
+    def named(self, things: Iterable[Thing], asked: bool = False) -> None:
         for thing in things:
-            if thing.sort in ("piece", "one", "tutor"):
-                self.claims.append(Claim("exists", (thing,)))
+            if thing.sort in ("piece", "one") or thing.words == "my":
+                if not (thing.general and (asked or not self.told)):
+                    self.claims.append(Claim("exists", (thing,), more=({"seen": True} if self.recalled else {}) | ({"asked": True} if asked else {})))
             elif thing.sort == "idea":
                 self.say("idea", (thing,))
 
@@ -486,8 +647,14 @@ class _Reader:
             self.predicate(who)
             return True
         if w in _MEANT | _FACTIVE or _AIM.fullmatch(w):
-            self.i += 1
-            self.seen(w in _FACTIVE or bool(_AIM.fullmatch(w)))
+            def look() -> bool:
+                self.i += 1
+                self.seen(w in _FACTIVE or bool(_AIM.fullmatch(w)))
+                return self.closing()
+
+            if self.attempt(look):
+                return True
+        if w in _LOOKING and w not in _COMMANDS and self.attempt(lambda: self.loosely(strict=True) or True):
             return True
         if w in _COMMANDS or any(form == "base" for _, form in _VERB.get(w, ())):
             you = (Thing("side", self.names.you),)
@@ -496,9 +663,9 @@ class _Reader:
         if w in ("same", "different"):
             self.i += 1
             line = _LINES.get(self.w)
-            if line and w == "same" and self.topic:
+            if line and w == "same":
                 self.i += 1
-                self.say("aligned", self.topic, more={"line": line})
+                self.say("aligned", self.topic if len(self.topic) > 1 else (Thing("them", not self.names.you, words="they"),), more={"line": line})
                 return True
         return False
 
@@ -514,6 +681,7 @@ class _Reader:
             self.i += 1
         start = len(self.claims)
         real = word in ("if", "when", "once", "after", "suppose", "imagine", "by") and self.told
+        first = self.i
 
         def inside() -> bool:
             if any(form == "ing" for _, form in _VERB.get(self.w, ())):
@@ -529,20 +697,24 @@ class _Reader:
             return True
 
         def idle() -> bool:
-            first = self.i
             while not self.ended() and not (self.w in _LINKS):
                 self.i += 1
             if _about_board(" ".join(self.t[first:self.i])):
                 raise _Unread
             return True
 
-        found = self.attempt(inside) or self.attempt(idle)
-        if not found:
+        def asked() -> bool:
+            """'If the piece in front had to move, what would be behind it?'"""
+            self.loosely()
+            return "?" in self.t and not any(_SQUARE.fullmatch(w) for w in self.t[first:self.i])
+
+        if not (self.attempt(lambda: inside() and self.closing()) or self.attempt(idle) or self.attempt(asked)):
             raise _Unread
+        unreal = any(w in _set("were had stood moved took went stepped came left disappeared did could") for w in self.t[first:self.i])
         said = self.claims[start:]
         del self.claims[start:]
         for c in said:
-            if real and c.what in ("event", "castle"):
+            if real and c.what in ("event", "castle") and not unreal:
                 self.claims.append(replace(c, when="if"))
             elif c.what in ("exists", "unread"):
                 self.claims.append(c)
@@ -557,6 +729,7 @@ class _Reader:
         """'What does her bishop want?' claims nothing, but her bishop has to be there."""
         w = self.w
         self.i += 1
+        self.asking = self.t[-1] == "?"
         if w == "why" and self.w in _ASKERS:
             return self.turned_around()
         if w == "how" and self.w in ("about", "come"):
@@ -573,17 +746,31 @@ class _Reader:
             self.i = start
         self.loosely()
 
-    def loosely(self) -> None:
-        """The rest of a question: every piece it names has to be there."""
+    def loosely(self, strict: bool = False) -> None:
+        """The rest of a question or a request: every piece it names has to be there. What it says about them on the way
+        ('your knight that hangs on c3') is a statement like any other."""
         while not self.ended():
-            if self.w in ("if", "after") and not self.ended(1):
+            if self.w in ("if", "after", "when") and not self.ended(1):
                 return self.condition()
-            if self.w in _set("because so but") or (self.w == "and" and self.at(1) in _QUESTIONS | _ASKERS):
+            if self.phrase("so that", "now that you", "that way"):
+                continue
+            if (self.w in _set("because but now") and self.at(1) == "that") or self.w in ("because", "but") or (self.w == "and" and self.at(1) in _QUESTIONS | _ASKERS):
                 return
-            if things := self.attempt(self.thing):
-                self.named((things,))
-            else:
-                self.i += 1
+            thing = self.attempt(self.thing)
+            if not thing or thing.sort in ("one", "idea"):
+                self.i += not thing
+                continue
+            thing = replace(thing, near=tuple(x for x in thing.near if x[0] == "state"))  # "the king behind it": which one, is the question
+            role = thing.near and thing.near[0][0] == "does" and thing.near[0][2][0].sort == "it" and thing.colour is None
+            if not role:  # "the attacker", "a protector": who that is, is the question
+                self.named((thing,), asked=True)
+            if thing.sort == "piece" and not role and not thing.general:
+                i = self.i
+                relative = bool(self.eat("that", "which", "who"))
+                if (relative or strict) and self.predicative(self.i) and self.w not in ("would", "could", "might", "may", "should", "can", "do", "does", "did"):
+                    self.predicate((thing,))
+                else:
+                    self.i = i
 
     def yes_no(self) -> None:
         """'Is your knight protected?' claims nothing. 'Do you see that your rook hangs?' and 'Isn't it pinned?' do."""
@@ -614,9 +801,10 @@ class _Reader:
             self.t[self.i + (aux[0] not in ("do", "does")):self.i + (aux[0] not in ("do", "does"))] = ["not"]
         self.predicate(who)
 
-    def seen(self, sure: bool) -> None:
+    def seen(self, sure: bool, when: str = "now") -> None:
         """What follows 'you saw', 'notice', 'do you think': a statement, a thing, or a question."""
-        while self.eat("that", "how", "at", "for", "of", "about", "out", "just", "only", "then", ",", "again", "first", "on"):
+        self.eat("me", "us")
+        while not (self.w == "how" and self.at(1) in _set("many much often far well safe good long")) and self.eat("that", "how", "at", "for", "of", "about", "out", "just", "only", "then", ",", "again", "first", "on"):
             pass
         if self.ended():
             return
@@ -640,7 +828,9 @@ class _Reader:
         while self.w in _PLAIN:
             self.i += 1
         if self.ended() or self.w in _LINKS or not (self.predicative(self.i) or self.w == "to" or any(f in ("ing", "base") for _, f in _VERB.get(self.w, ()))):
+            self.recalled = when == "past"
             self.named(who)
+            self.recalled = False
             self.topic = who
             if self.w in ("before", "until", "when", "if", "while", "after"):
                 return self.condition()
@@ -663,6 +853,9 @@ class _Reader:
             self.i += 1
         if self.attempt(lambda: self.counted((Thing("it"),))):
             return
+        if self.eat("no-prey"):
+            self.eat("for") and self.eat("you", "foe", "her", "him", "them")
+            return self.say("prey", (Thing("somebody"),), no=not no, when=when)
         things = self.things()
         if not things:
             raise _Unread
@@ -712,8 +905,11 @@ class _Reader:
 
     # -- nouns
 
+    object = False
+
     def things(self, objects: bool = False) -> tuple[Thing, ...]:
         """One noun or a list of them. As objects, a noun that starts the next statement does not belong to the list."""
+        self.object = objects
         first = self.attempt(self.thing)
         if not first:
             return ()
@@ -733,7 +929,10 @@ class _Reader:
                 del self.claims[kept:]
                 break
             out.append(more)
+        self.latest = out[-1] if out[-1].sort in ("piece", "one", "it") else self.latest
         return tuple(out)
+
+    latest: Thing | None = None
 
     def owner(self, w: str) -> chess.Color | None:
         return {"your": self.names.you, "yours": self.names.you, "white's": True, "black's": False}.get(w, not self.names.you)
@@ -767,7 +966,7 @@ class _Reader:
             return Thing("tutor", words=w)
         if w in ("mine", "ours"):
             self.i += 1
-            return Thing("tutor", words=w)
+            return Thing("tutor", words="my")
         if w in ("he", "she", "him", "they", "them") or (w == "her" and (self.ended(1) or follows in _LINKS | _PLAIN | _PLACES or self.predicative(self.i + 1))):
             self.i += 1
             return Thing("them" if w in ("they", "them") else "who", not self.names.you, words=w)
@@ -787,12 +986,13 @@ class _Reader:
             return Thing("this", words=w)
 
         t = {"colour": None, "kinds": _ANY, "where": chess.BB_ALL, "number": None, "some": False, "every": False, "only": False, "other": False, "near": ()}
+        the = False  # 'the', 'that': one that both of us know
         while True:
             w, follows = self.w, self.at(1)
             if w in ("a", "an", "any", "some", "another", "either"):
                 t["some"], t["other"] = True, t["other"] or w == "another"
             elif w in ("the", "this", "that", "these", "those", "such", "same"):
-                pass
+                the = the or w != "such"
             elif w in ("each", "every", "all", "both"):
                 t["every"], t["number"] = True, 2 if w == "both" else t["number"]
                 if follows == "of":
@@ -846,7 +1046,15 @@ class _Reader:
             return Thing("piece", words=said, **t | {"near": (("does", role, of),)})
         if w in _PIECE:
             self.i += 1
-            return self.after(Thing("piece", words=said, **t | {"kinds": _PIECE[w], "number": t["number"], "some": t["some"] or (w.endswith("s") and w != "pieces" and t["number"] is None and first == self.i - 1)}))
+            bare = w.endswith(("s", "men")) and t["number"] is None and t["colour"] is None and not the and not t["every"]
+            general = t["colour"] is None and not the and t["number"] is None and (bare or t["some"] or t["every"])
+            return self.after(Thing("piece", words=said, general=general, **t | {"kinds": _PIECE[w], "some": t["some"] or bare}))
+        if w in ("thing", "things", "target", "targets") and (t["number"] or t["every"]) and self.object:
+            self.i += 1
+            return self.after(Thing("piece", words=said, **t | {"some": True}))
+        if w in ("them", "these", "those") and (t["number"] or t["every"]):
+            self.i += 1
+            return Thing("them", not self.names.you, number=t["number"], every=t["every"], some=t["some"], words=w)
         if w == "one" or w == "ones":
             self.i += 1
             return self.after(Thing("one", words=said, **t))
@@ -892,6 +1100,7 @@ class _Reader:
             k = 1 if w in ("over", "there", "down", "up", "out", "back", "right", "sitting", "standing", "still", "placed", "parked") and follows in ("on", "at", "undefended", "over") else 0
             if k and self.at(k) == "over":
                 k += 1
+            k = 1 if not k and w == "between" and follows == "on" else k  # 'the rook in between on f8'
             if self.at(k) in ("on", "at") and _SQUARE.fullmatch(self.at(k + 1)):
                 thing = replace(thing, where=thing.where & chess.BB_SQUARES[chess.parse_square(self.at(k + 1))])
                 self.i += k + 2
@@ -901,7 +1110,7 @@ class _Reader:
             elif w == "in-the-corner":
                 thing = replace(thing, where=thing.where & chess.BB_CORNERS)
                 self.i += 1
-            elif w == "of" and follows in ("yours", "hers", "theirs", "his", "foe's"):
+            elif w == "of" and follows in ("yours", "hers", "theirs", "his", "foe's", "white's", "black's"):
                 self._he(follows)
                 thing = replace(thing, colour=self.owner(follows))
                 self.i += 2
@@ -942,7 +1151,7 @@ class _Reader:
             return None if no and _STATES[self.t[self.i - 1]] not in ("guarded", "attacked") else ("state", ("not " if no else "") + _STATES[self.t[self.i - 1]])
         if no:
             return None
-        rels = {rel for rel, form in _VERB.get(self.w, ()) if form in ("s", "base")} & {"attack", "defend", "guard", "touch", "pin"}
+        rels = {rel for rel, form in _VERB.get(self.w, ()) if form in ("s", "base")} & {"attack", "defend", "guard", "touch", "pin", "take"}
         if rels or _AIM.fullmatch(self.w):
             self.i += 1
             targets = self.things(objects=True)
@@ -1016,7 +1225,7 @@ class _Reader:
                 if (self.at(k) == "to" and self.at(k + 1) not in ("",)) or (self.at(k) == "had" and self.at(k + 1) == "to"):
                     when = "must"
                 elif any(f == "part" for _, f in _VERB.get(self.at(k), ())) and self.at(k) not in _PIECE and not (self.at(k) == "castled") or self.at(k) in ("been", "become"):
-                    when = "past"
+                    when = "could have" if when in ("can", "will", "should") else "past"
                 elif self.at(k) == "castled":
                     self.i += k + 1
                     self.say("castled", who, no=no)
@@ -1065,6 +1274,10 @@ class _Reader:
             raise _Unread
         if self.ended() or w in _LINKS:
             return self.again(who, when, no)
+        i = self.i
+        if self.phrase(*_IN_DANGER) and self.closing():
+            return self.say("danger", who, no=no, when=when)
+        self.i = i
         side = who[0].sort in ("side", "who", "them")
         if side and self.attempt(lambda: self.balance(who, when, no)):
             return
@@ -1155,6 +1368,8 @@ class _Reader:
                 raise _Unread
         self.along()
         self.trailing()
+        if rel in ("take", "win") and "at" in more and who[0].sort in ("it", "this"):  # "if it gets taken on f8"
+            who = (Thing("piece", where=more["at"], words="the piece there"),)
         if rel in ("take", "win"):
             return self.say("event", by or (Thing("somebody"),), who, no=no, when=when, more={"verb": "take"} | self.adverbs())
         if rel == "lose":
@@ -1171,6 +1386,7 @@ class _Reader:
             self.line = line
 
     line: Thing | None = None
+    recalled = False  # after 'you saw': it was there at some point, not necessarily now
 
     def trailing(self) -> None:
         while (self.w in _PLAIN or self.w == "for") and self.w and not self.ended():
@@ -1215,6 +1431,8 @@ class _Reader:
     def identity(self, who: tuple[Thing, ...], named: tuple[Thing, ...], when: str, no: bool) -> None:
         """'the only defender is your king', 'it is her knight', 'that is a fork'."""
         a, b = who[0], named[0]
+        if a.sort in ("it", "this") and self.phrase("that does it", "that does the damage", "who does it", "that starts it", "that strikes", "that does the work", "that does that", "that makes it work"):
+            return self.say("doer", named, no=no)
         if a.sort == "piece" and (roles := [x for x in a.near if x[0] == "does"]):
             return self.say(roles[0][1], named, roles[0][2], no=no, when=when, only=a.only or a.number == 1)
         if b.sort == "piece" and (roles := [x for x in b.near if x[0] == "does"]):
@@ -1229,8 +1447,8 @@ class _Reader:
             return self.say("reach", (Thing("it"),), named, no=no, when=when)
         raise _Unread
 
-    def amount(self) -> dict[int, int] | None:
-        """'a rook and two pawns'."""
+    def amount(self, loose: bool = False) -> dict[int, int] | None:
+        """'a rook and two pawns'. Loosely also 'the rook', 'your queen'."""
         out: dict[int, int] = {}
         while True:
             i = self.i
@@ -1239,7 +1457,7 @@ class _Reader:
                     self.i += 1
                 if self.i == i:
                     break
-            n = 1 if self.w in ("a", "an") else _NUMBER.get(self.w)
+            n = 1 if self.w in ("a", "an") or loose and self.w in ("the", "your", "foe's", "her", "his", "their") and not self.at(1).endswith("s") else _NUMBER.get(self.w)
             if n is None or not n:
                 self.i = i
                 break
@@ -1284,12 +1502,17 @@ class _Reader:
         if self.eat("no-squares"):
             self.trailing()
             return self.say("squares", who, n=0, when=when)
+        if self.eat("no-prey"):
+            self.trailing()
+            return self.say("prey", who, no=not no, when=when)
         if self.w in ("castled",):
             self.i += 1
             self.say("castled", who, no=no)
             return self.wing()
         i = self.i
         side = who[0].sort in ("side", "who", "them", "one")
+        if side and self.attempt(lambda: self.lacking(who, when, no)):
+            return
         if side and (mine := self.amount()):
             if self.eat("for", "against") and (theirs := self.amount()):
                 self.trailing()
@@ -1318,6 +1541,18 @@ class _Reader:
                 raise _Unread
         self.topic = things
         self.trailing()
+
+    def lacking(self, who: tuple[Thing, ...], when: str, no: bool) -> bool:
+        """'has a knight less', 'have the same material', 'have a new queen'."""
+        if self.phrase("the same material", "the same pieces", "equal material", "the same number of pieces"):
+            self.say("state", (Thing("this", words="material"),), no=no, when=when, more={"state": "even"})
+            return self.closing()
+        pieces = self.amount()
+        if not pieces or not (word := self.eat("less", "fewer", "more", "extra")):
+            return False
+        self.trailing()
+        self.say("trade", who, no=no, when=when, more={"lost" if word in ("less", "fewer") else "got": pieces})
+        return self.closing()
 
     def counted(self, who: tuple[Thing, ...]) -> bool:
         """'has two attackers and one defender', 'has only one square to go to', 'one attacker, no defenders'."""
@@ -1403,14 +1638,18 @@ class _Reader:
         w = self.w
         readings = {rel: form for rel, form in _VERB.get(w, ())}
         person = who[0].sort in ("side", "tutor", "who", "them", "somebody") and who[0].colour != (not self.names.you) or who[0].sort == "tutor"
-        if any(form == "past" for form in readings.values()) and when == "now" and w not in ("hit", "put") and not any(f in ("base", "s", "ing") for f in readings.values()):
+        forms = {form for _, form in _VERB.get(w, ())}
+        if when == "now" and "past" in forms and not forms & {"base", "s", "ing"}:
             when = "past"
         thinking = w in _MEANT | _FACTIVE or _AIM.fullmatch(w)
         if thinking and (person or w in _MEANT or not (readings or _AIM.fullmatch(w)) or (who[0].sort in ("side", "who") and w in ("sees", "saw", "looked@at", "looks@at", "finds", "found"))) and not (readings.keys() & {"take"}):
             self.i += 1
-            if w.startswith("have") or w in ("said", "say", "tell", "show"):
-                pass
-            return self.seen(w in _FACTIVE or bool(_AIM.fullmatch(w)))
+            return self.seen(w in _FACTIVE or bool(_AIM.fullmatch(w)), "past" if w.endswith("ed") or w in ("saw", "seen", "found", "forgot", "knew", "meant") else when)
+        if self.phrase(*_OPENS):
+            whom = self.things(objects=True)
+            if not whom:
+                raise _Unread
+            return self.say("opens", who, whom, no=no, when=when)
         if _AIM.fullmatch(w):
             readings = {"touch": "s"}
         if not readings:
@@ -1449,6 +1688,11 @@ class _Reader:
             return self.say("state", who, no=no, when=when, more={"state": "hanging" if w in ("hang", "hangs", "hanging") else "lost"})
         if "leave" in readings:
             return self.leave(who, when, no)
+        if "give" in readings:
+            return self.give(who, when, no)
+        if "cost" in readings:
+            self.eat("you", "foe", "her", "him", "them")
+            return self.trade(who, when, no, "lost")
         if "share" in readings:
             self.eat("the", "a", "one")
             self.eat("same")
@@ -1459,6 +1703,8 @@ class _Reader:
                 return self.say("aligned", (*who, *others), no=no, when=when, more={"line": line})
         if readings.keys() & {"pin", "fork", "skewer", "block", "win", "lose"}:
             rel = next(iter(readings.keys() & {"pin", "fork", "skewer", "block", "win", "lose"}))
+            if rel in ("win", "lose") and who[0].sort in ("side", "who", "them", "it", "this", "somebody") and self.attempt(lambda: self.trade(who, when, no, "got" if rel == "win" else "lost") or True):
+                return
             whom = self.things(objects=True)
             if not whom:
                 raise _Unread
@@ -1468,6 +1714,40 @@ class _Reader:
             self.along()
             return self.say(rel, who, whom, no=no, when=when, more=more | self.adverbs())
         raise _Unread
+
+    def give(self, who: tuple[Thing, ...], when: str, no: bool) -> None:
+        """'gives your king a square on h7', 'you have given a rook and got a knight for it', 'gives up the rook'."""
+        i = self.i
+        to = self.attempt(self.thing) if self.w not in ("up", "away") else None
+        if to and to.kinds == frozenset({chess.KING}) and self.eat("a", "an", "another", "one", "the") and self.phrase("square", "way out", "escape square", "safe square"):
+            if not (self.eat("on", "at") and _SQUARE.fullmatch(self.w)):
+                raise _Unread
+            return self.say("reach", (to,), (self.thing(),), no=no, when=when)
+        self.i = i
+        self.eat("up", "away")
+        self.trade(who, when, no, "lost")
+
+    def trade(self, who: tuple[Thing, ...], when: str, no: bool, way: str) -> None:
+        """'a rook for two knights', 'a knight and got a pawn for it', 'a pawn less', 'your queen for the rook'."""
+        self.eat("up", "away")
+        first = self.amount(loose=True)
+        if not first:
+            raise _Unread
+        more = {way: first}
+        if self.eat("for") or (self.eat("and") and self.eat("got", "get", "gets", "won", "win", "wins", "take", "takes", "took", "lost", "lose", "loses", "gave", "give", "gives")):
+            self.eat("back", "only", "just")
+            if self.eat("for-free", "nothing", "it"):
+                pass
+            elif second := self.amount(loose=True):
+                more["got" if way == "lost" else "lost"] = second
+                self.phrase("for it", "in return", "back", "for them", "in exchange")
+            else:
+                raise _Unread
+        self.eat("for-free")
+        self.trailing()
+        if not self.closing():
+            raise _Unread
+        self.say("trade", who, no=no, when=when, more=more)
 
     def relation(self, rel: str, who: tuple[Thing, ...], when: str, no: bool, only: bool) -> None:
         """'attacks the rook', 'defends f7 and the pawn', 'covers nothing'."""
@@ -1573,6 +1853,8 @@ class _Reader:
             where = chess.BB_SQUARES[chess.parse_square(self.w)]
             self.i += 1
             return self.say("event", who, no=no, when=when, more={"verb": "go", "from": where} | self.adverbs())
+        if when in ("can", "will", "now") and self.phrase(*_THE_LINE, "its place", "its square", "its post", "that square"):  # what a pinned piece cannot do
+            return self.say("pin", (), who, no=not no, when="now")
         whom = self.things(objects=True)
         if not whom or whom[0].sort != "piece":
             raise _Unread
@@ -1581,8 +1863,27 @@ class _Reader:
         raise _Unread
 
 
+_DEFINITE = re.compile(r"""\b(?:[a-h][1-8]|[a-h]-(?:file|pawn|rook)|(?:your|foe's|her|his|their|the|that|this|white's|black's)\ (?:\w+\ ){0,2}(?:pawn|knight|bishop|rook|queen|king)|(?:you|foe|white|black|he|she|they)\ (?:are|is|have|has)\ .{0,20}(?:up|down|ahead|behind|mate-in-\d|winning|losing|lost|better|worse))\b""", re.X)
+
+
+def _in_general(c: Claim) -> bool:
+    """Without a board, 'losing pieces for nothing' or 'a loose knight' is about chess. 'Your queen hangs' is not."""
+    if c.what == "unread":
+        return not _DEFINITE.search(c.more["words"])
+    if c.what in ("balance", "number", "castled", "castle", "turn", "in check", "state") and c.a and c.a[0].sort in ("side", "who") or c.more.keys() & {"to", "at", "from"}:
+        return False
+    named = [t for t in (*c.a, *c.b) if t.sort in ("piece", "one", "square", "line")]
+    return all(t.sort == "piece" and t.where == chess.BB_ALL and (t.kinds == _ANY or t.colour is None and not t.words.startswith(("the ", "that ", "this "))) for t in named)
+
+
 def _about_board(chunk: str) -> bool:
     return bool(_STRONG.search(chunk) or _WEAK.search(chunk))
+
+
+@lru_cache(maxsize=4096)
+def _words(sentence: str, names: Names) -> tuple[str, ...]:
+    """The words of a sentence without its punctuation, to see whether it repeats a fact."""
+    return tuple(w for w in _TOKEN.findall(_plain(sentence, names)) if w not in _BREAKS)
 
 
 @lru_cache(maxsize=4096)
@@ -1598,6 +1899,7 @@ class _Stage:
 
     def __init__(self, board: chess.Board, parent: _Stage | None = None, move: chess.Move | None = None):
         self.board, self.parent, self.move = board, parent, move
+        self.key = (board.board_fen(), board.turn)
 
     def play(self, move: chess.Move) -> _Stage:
         board = _to_move(self.board, self.board.color_at(move.from_square)).copy(stack=False)
@@ -1617,9 +1919,17 @@ def _to_move(board: chess.Board, colour: chess.Color) -> chess.Board:
     return board
 
 
+def _earlier(board: chess.Board) -> chess.Board:
+    board = board.copy()
+    board.pop()
+    return board
+
+
 def _step(a: chess.Board, b: chess.Board) -> chess.Move | None:
     """The legal move that leads from a to b."""
     mover = a.turn
+    if b.turn == mover:
+        return None
     gone, new = a.occupied_co[mover] & ~b.occupied_co[mover], b.occupied_co[mover] & ~a.occupied_co[mover]
     if not gone or not new:
         return None
@@ -1662,66 +1972,84 @@ class _Judge:
 
     def __init__(self, ctx: Context):
         self.names, self.you, self.ctx = ctx.names, ctx.names.you, ctx
-        self.now = _Stage(ctx.now) if ctx.now else None
-        self.before = _Stage(ctx.before) if ctx.before else None
-        self.shown: list[_Stage] = []  # what is being played out
-        if self.now and self.now.board.move_stack and not self.before:
-            earlier = self.now.board.copy()
-            self.now.move = earlier.pop()
-            self.before = _Stage(earlier)
-        if self.now and self.before and (move := self.now.move or _step(self.before.board, self.now.board)):
-            self.now.parent, self.now.move = self.before, move
-        last = self.now or self.before
-        for board in ctx.line:
-            stage = self.now if self.now and board.board_fen() == self.now.board.board_fen() else _Stage(board)
-            if last and stage is not last and not stage.move:
-                for origin in (last, self.now, self.before):
-                    if origin and (move := _step(origin.board, board)):
-                        stage.parent, stage.move = origin, move
-                        break
-            self.shown.append(stage)
-            last = stage
-        self.facts = [(f, self._stage_of(f)) for f in ctx.cited]
-        self.known = {(s.parent.board.board_fen(), s.move) for s in [*self.shown, *([self.now] if self.now else [])] if s.parent and s.move}
-        for fact, stage in self.facts:
-            for move in _moves_in(fact.data):
-                if not stage or not stage.board.piece_at(move.from_square) or not _to_move(stage.board, stage.board.color_at(move.from_square)).is_legal(move):
-                    break
-                self.known.add((stage.board.board_fen(), move))
-                stage = stage.play(move)
+        self.places: dict[tuple[str, bool], _Stage] = {}  # every position we know of
+        self.before, self.now = self._stage(ctx.before), self._stage(ctx.now)
+        if self.now and ctx.now.move_stack and not self.before:
+            self.before = self._stage(_earlier(ctx.now))
+        self.shown = [self._stage(b) for b in ctx.line]  # what is being played out
+        self.facts: list[tuple[Fact, _Stage | None]] = []
+        self.sayings: set[tuple[str, ...]] = set()  # the sentences of the facts, and the questions that go with them
+        for fact in ctx.cited:
+            self.facts.append((fact, self._stage(chess.Board(fact.fen)) if fact.fen else self.now))
+            for text in (fact.text, *fact.data.get("ask", ())):
+                self.sayings |= {_words(s, self.names) for s in _sentences(text)}
+        starts = [self._start(fact) for fact, _ in self.facts]
+        self._link()
+        self.known = {(s.parent.key, s.move) for s in [*self.shown, self.now] if s and s.parent and s.move}
+        for (fact, stage), start in zip(self.facts, starts, strict=True):
+            self._learn(fact, start or stage)
         self.mentions: list[tuple[_Stage, chess.Square, str]] = []  # pieces the text has named, the latest last
+        self.open: tuple[_Stage, list[chess.Square]] | None = None  # 'one of your pieces': which one is still open
         self.imagined: _Stage | None = None  # where the moves named in the text lead
         self.fresh = False  # a move was named in this very sentence
         self.last: tuple[Claim, _Stage | None] | None = None
-        self.quiet = False  # while a cited fact is being compared
+        self.repeating = False
 
-    def _stage_of(self, fact: Fact) -> _Stage | None:
-        if not fact.fen:
-            return self.now
-        board = chess.Board(fact.fen)
-        for stage in (self.now, self.before, *self.shown):
-            if stage and stage.board.board_fen() == board.board_fen():
-                return stage
+    def _stage(self, board: chess.Board | None) -> _Stage | None:
+        if board is None:
+            return None
         stage = _Stage(board)
-        for origin in (self.now, self.before):
-            if origin and (move := _step(origin.board, board)):
-                stage.parent, stage.move = origin, move
-                break
-        return stage
+        return self.places.setdefault(stage.key, stage)
+
+    def _start(self, fact: Fact) -> _Stage | None:
+        """Facts about a move carry the position before it."""
+        for name in ("before", "from"):
+            if isinstance(fen := fact.data.get(name), str) and fen.count("/") == 7:
+                return self._stage(chess.Board(fen))
+        return None
+
+    def _link(self) -> None:
+        """Find out which position follows from which."""
+        for stage in self.places.values():
+            for origin in self.places.values():
+                if not stage.parent and stage not in origin.line() and chess.popcount(origin.board.occupied ^ stage.board.occupied) <= 4 and (move := _step(origin.board, stage.board)):
+                    stage.parent, stage.move = origin, move
+
+    def _learn(self, fact: Fact, stage: _Stage | None) -> None:
+        """The moves a cited fact speaks of. Its proof may hold more than it says, so that is left alone."""
+        for name, value in fact.data.items():
+            at = stage
+            for move in _moves_in(value) if name not in ("proof", "ask") else ():
+                if not at or not at.board.piece_at(move.from_square) or not _to_move(at.board, at.board.color_at(move.from_square)).is_legal(move):
+                    break
+                self.known.add((at.key, move))
+                at = self._stage(at.play(move).board)
 
     # -- one sentence
 
     def sentence(self, sentence: str) -> list[tuple[str, str]]:
         self.fresh = False
         out: list[tuple[str, str]] = []
+        said = _words(sentence, self.names)
+        # "Now it is not." is only the fact's own sentence when the one before it was, too.
+        repeated = self.repeating = said in self.sayings and (self.repeating or any(w in _PIECE or _SQUARE.fullmatch(w) for w in said) or not set(said) & _set("it this that they them these those"))
         for claim in _read(sentence, self.names):
             verdict, why = self.decide(claim)
-            if verdict is not True and not self.told(claim, verdict is False):
-                out.append(("false" if verdict is False else "unsupported", why))
+            if verdict is True or repeated or (not self.places and _in_general(claim)) or self.told(claim, verdict is False):
+                continue
+            out.append(("false" if verdict is False else "unsupported", why))
         return list(dict.fromkeys(out))[:2]
 
     def decide(self, c: Claim) -> Verdict:
         found = self.prove(c)
+        if found[0] is not True and self.open and any(t.sort in ("it", "this") for t in (*c.a, *c.b)):
+            # "One of your pieces is attacked, and nothing protects it.": one piece has to fit everything that is said
+            stage, squares = self.open
+            for square in squares:
+                self.mentions.append((stage, square, "b"))
+                if self.prove(c)[0] is True:
+                    self.open, found = (stage, [s for s in squares if s != square]), _YES
+                    break
         if c.what not in ("again", "unread", "pronoun", "exists", "turn"):
             self.last = (c, self.imagined if self.imagined and self.fresh else self._stages(c)[0] if self._stages(c) else None)
         return found
@@ -1734,17 +2062,25 @@ class _Judge:
     def told(self, c: Claim, denied: bool = False) -> bool:
         """Was exactly this said in a cited fact? Same statement, same pieces, same side of yes and no.
 
-        When the board denies it, only a fact about another position can still be meant.
+        When the board denies it, the fact only counts if the board seems to deny the fact as well: facts are true, so
+        then it is the test that is too simple.
         """
+        if c.what == "again":
+            return False
         if c.what == "unread":
-            return any(c.more["words"] in " ".join(_TOKEN.findall(_plain(f.text, self.names))) for f, _ in self.facts)
+            return any(c.more["words"] in " ".join(_words(f.text, self.names)) for f, _ in self.facts)
         for fact, stage in self.facts:
-            if denied and (stage is None or stage in (self.now, self.before, *self.shown)):
-                continue
             for f in (x for s in _sentences(fact.text) for x in _read(s, self.names)):
-                if f.what == c.what and f.no == c.no and f.n == c.n and self._alike(c, f, stage):
+                if f.what == c.what and f.no == c.no and f.n == c.n and self._alike(c, f, stage) and not (denied and self._aside(f)[0] is not False):
                     return True
         return False
+
+    def _aside(self, c: Claim) -> Verdict:
+        """Judge a claim without letting it change what the text is about."""
+        kept = self.mentions[:], self.open, self.imagined, self.fresh, self.last
+        found = self.prove(c)
+        self.mentions, self.open, self.imagined, self.fresh, self.last = kept
+        return found
 
     def _alike(self, c: Claim, f: Claim, stage: _Stage | None) -> bool:
         if c.what == "state" and _MEANING.get(c.more["state"], c.more["state"]) != _MEANING.get(f.more["state"], f.more["state"]):
@@ -1774,7 +2110,9 @@ class _Judge:
     # -- which position, which pieces
 
     def _stages(self, c: Claim) -> list[_Stage]:
-        if c.when == "past":
+        if c.more.get("seen"):
+            stages = [self.now, self.before, *self.places.values()]
+        elif c.when in ("past", "could have"):
             stages = [self.before, *([self.before.parent] if self.before else [])]
         elif self.imagined and self.fresh:
             stages = [self.imagined]
@@ -1802,12 +2140,11 @@ class _Judge:
         return square if start.board.piece_at(square) == end.board.piece_at(square) else None
 
     def mention(self, stage: _Stage, squares: Iterable[chess.Square], role: str) -> None:
-        if not self.quiet:
-            self.mentions += [(stage, s, role) for s in squares]
-            del self.mentions[:-12]
+        self.mentions += [(stage, s, role) for s in squares]
+        del self.mentions[:-12]
 
-    def recall(self, stage: _Stage, role: str = "", fits: Callable[[chess.Piece], bool] = lambda p: True) -> list[chess.Square]:
-        """What 'it' can be here, the likeliest first."""
+    def recall(self, stage: _Stage, role: str = "", fits: Callable[[chess.Piece], bool] = lambda p: True, named: bool = False) -> list[chess.Square]:
+        """What 'it' can be here, the likeliest first: what was named, otherwise the piece that has just moved."""
         out: list[chess.Square] = []
         latest = [m for m in reversed(self.mentions)]
         if role:  # of the last two pieces, the one that played the same part
@@ -1816,7 +2153,7 @@ class _Judge:
             here = self.carry(square, origin, stage)
             if here is not None and here not in out and (piece := stage.board.piece_at(here)) and fits(piece):
                 out.append(here)
-        if not out and stage.move and (piece := stage.board.piece_at(stage.move.to_square)) and fits(piece):
+        if not out and not named and stage.move and (piece := stage.board.piece_at(stage.move.to_square)) and fits(piece):
             out.append(stage.move.to_square)
         return out
 
@@ -1829,8 +2166,8 @@ class _Judge:
             return self.recall(stage, role, fits)[:1]
         if t.sort == "who" and t.words in ("her", "she") and (queen := [s for s in self.recall(stage) if b.piece_type_at(s) == chess.QUEEN]) and (self.names.he != "she" or role):
             return queen[:1]
-        if t.sort == "them" and len(self.mentions) > 1 and self.names.he != "they":
-            return self.recall(stage)[:2]
+        if t.sort == "them" and (t.every or t.number or t.words == "they" and not t.colour or len(self.mentions) > 1 and self.names.he != "they"):
+            return self.recall(stage)[:t.number or 2]
         if t.sort in ("side", "who", "them"):
             return list(chess.scan_forward(b.occupied_co[t.colour]))
         if t.sort in ("nobody", "somebody"):
@@ -1854,16 +2191,20 @@ class _Judge:
 
     def _closest(self, found: list[chess.Square], stage: _Stage) -> list[chess.Square]:
         """'The knight', when there are two: the one that was named, that a fact is about, or that has just moved."""
-        named = [s for s in self.recall(stage) if s in found]
+        named = [s for s in self.recall(stage, named=True) if s in found]
         if named:
             return named[:1]
         cited = {here for f, origin in self.facts if origin for s in f.squares if (here := self.carry(s, origin, stage)) is not None}
         cited |= {chess.parse_square(q) for f, origin in self.facts if origin is stage for q in _SQUARE.findall(f.text)}
+        if self.soft:
+            return found
         if some := [s for s in found if s in cited]:
             return some
         if stage.move and stage.move.to_square in found:
             return [stage.move.to_square]
         return found
+
+    soft = False  # 'the rook takes': when nobody has named a rook yet, it is the one that can
 
     def _near(self, t: Thing, s: chess.Square, stage: _Stage) -> bool:
         b = stage.board
@@ -2089,6 +2430,16 @@ class _Judge:
             return free, f"{what} is not a passed pawn"
         if name in ("castled", "uncastled"):
             return self._has_castled(b, piece.color, name == "castled")
+        cheaper = any(VALUE[b.piece_type_at(q)] < VALUE[piece.piece_type] for q in takers)
+        if name == "outnumbered":
+            return len(theirs) > len(mine), f"{what} has {words.number(len(theirs))} attackers and {words.number(len(mine))} defenders"
+        if name == "underprotected":
+            return bool(takers) and (len(theirs) > len(mine) or cheaper), f"{what} is protected well enough"
+        if name == "in danger":
+            return (True if takers and (not mine or cheaper) else None if theirs else False), f"nothing you were told says that {what} is in danger" if theirs else f"nothing attacks {what}"
+        if name == "shut in":
+            ahead = [q for q in b.attacks(s) if chess.square_rank(q) - chess.square_rank(s) == (1 if piece.color else -1)]
+            return (True if ahead and all(b.color_at(q) == piece.color for q in ahead) else False if any(m.to_square in ahead for m in moves) else None), f"{what} can still step forward"
         if name == "forked":
             return any(len([o for o in b.attacks(q) if (p := b.piece_at(o)) and p.color == piece.color and p.piece_type != chess.PAWN]) > 1 for q in theirs) or None, f"{what} is not forked"
         return None, f"nothing you were told says that {what} is {name}"
@@ -2412,7 +2763,9 @@ class _Judge:
                 return (True if spots else None), "nothing you were told says so"
             return (False if spots else None), self._why(c, spots[0][0], spots[0][1]) if spots else "nothing you were told says that this move was played"
         spots = []
-        for stage in [self.imagined, self.now, *([self.before] if c.when == "can" else [])]:
+        if c.a and c.a[0].sort == "nobody":  # "nobody can take back"
+            c = replace(c, a=(replace(c.a[0], sort="somebody"), *c.a[1:]), no=not c.no)
+        for stage in [self.before] if c.when == "could have" else [self.now, self.before, self.imagined] if c.when == "should" else [self.imagined, self.now]:
             if stage and stage not in spots:
                 spots.append(stage)
         if not spots:
@@ -2423,9 +2776,13 @@ class _Judge:
                 continue
             if c.no:
                 return False, f"that can be played: {words.say(stage.board, found[0], self.names)}"
-            told = [m for m in found if (stage.board.board_fen(), m) in self.known]
-            if c.when == "should" and not told:
+            told = [m for m in found if (stage.key, m) in self.known]
+            if c.when == "should" and not told and stage is not spots[-1]:
+                continue
+            if not told and (c.when == "should" or c.when == "could have" and stage.board.color_at(found[0].from_square) == self.you):
                 return None, "nothing you were told says that this is the move to play"
+            if (n := next((t.number for t in c.a if t.sort == "piece" and t.number), None)) and len({m.from_square for m in found}) != n:
+                return False, f"{words.number(len({m.from_square for m in found}))} pieces can do that"
             if c.when == "must":
                 side = stage.board.color_at(found[0].from_square)
                 every = list(_to_move(stage.board, side).legal_moves)
@@ -2439,7 +2796,7 @@ class _Judge:
             self.mention(after, [move.to_square], "a")
             return _YES
         # A move that is not possible any more may be the one that was just played or shown, told in the present tense.
-        for stage in [s for start in (self.now, *self.shown) if start for s in start.line() if s.parent and s.move]:
+        for stage in [s for start in (self.imagined, self.now, *self.shown) if start for s in start.line() if s.parent and s.move]:
             if c.when in ("now", "if") and self._matches(c, stage.parent, stage.move):
                 self.mention(stage, [stage.move.to_square], "a")
                 return (not c.no), "it did happen"
@@ -2451,9 +2808,11 @@ class _Judge:
         out = []
         for side in chess.COLORS:
             board = _to_move(stage.board, side)
-            if board is not stage.board and stage.board.is_check() and board.king(not side) is not None and c.more["verb"] != "take":
-                pass
             out += [m for m in board.legal_moves if self._matches(c, stage, m, board)]
+        if not out and not self.soft:
+            self.soft = True
+            out = self._moves(c, stage)
+            self.soft = False
         return out
 
     def _matches(self, c: Claim, stage: _Stage, move: chess.Move, board: chess.Board | None = None) -> bool:
@@ -2522,6 +2881,9 @@ class _Judge:
             rights = b.has_kingside_castling_rights(colour) if wing == "kingside" else b.has_queenside_castling_rights(colour) if wing else b.has_castling_rights(colour)
             if c.when == "past":
                 return self._castled(c)
+            if c.when in ("should", "could have"):
+                good = any(b.is_castling(m) and key[1] == colour and (not wing or b.is_kingside_castling(m) == (wing == "kingside")) for key, m in self.known if (b := next((s.board for s in self.places.values() if s.key == key), None)))
+                return (True if good and not c.no else None), "nothing you were told says that castling is the move to play"
             if c.no:
                 return not legal, "castling is possible"
             if legal and c.when == "if":
@@ -2530,7 +2892,7 @@ class _Judge:
         return None, "it is not clear who castles"
 
     def _castled(self, c: Claim) -> Verdict:
-        for stage in self._stages(c):
+        for stage in (s for s in (self.now, *self._stages(c)) if s):
             if (colour := self._side(c.a[0], stage)) is not None:
                 truth, why = self._has_castled(stage.board, colour, not c.no)
                 return truth, why
@@ -2601,6 +2963,87 @@ class _Judge:
                     return self._legal(stage.board, s, to) != c.no, f"{words.piece_at(stage.board, s, self.names) if stage.board.piece_at(s) else 'it'} cannot go to {chess.square_name(to)}"
         return None, "it is not clear which piece you mean"
 
+    # -- what the facts point at
+
+    def _pointed(self, things: Iterable[Thing], kinds: tuple[str, ...] = ()) -> bool:
+        """Is every one of these pieces what a cited fact is about?"""
+        for t in things:
+            hit = False
+            for fact, stage in self.facts:
+                if not stage or (kinds and fact.kind not in kinds):
+                    continue
+                marked = {*fact.squares, *(a for a, _ in fact.arrows)} if kinds else {*fact.squares, *(s for pair in fact.arrows for s in pair), *map(chess.parse_square, _SQUARE.findall(fact.text))}
+                hit = hit or any(s in marked for at in (stage, stage.parent) if at for s in self.find(t, at))
+            if not hit:
+                return False
+        return True
+
+    def _about(self, c: Claim) -> Verdict:
+        good = self._pointed(c.a)
+        if good and self.now:
+            self.mention(self.now, [s for t in c.a for s in self.find(t, self.now)][:2], "b")
+        return (True if good and not c.no else None), "nothing you were told points at that piece"
+
+    def _doer(self, c: Claim) -> Verdict:
+        return (True if self._pointed(c.a, ("piece", "answer", "better", "line")) and not c.no else None), "nothing you were told says which piece does it"
+
+    def _danger(self, c: Claim) -> Verdict:
+        """In danger is what a fact says is in danger, and what can be taken with profit right now."""
+        if not c.no and self._pointed(c.a, ("danger",)):
+            return self._about(c)
+        verdict: Verdict = (None, "nothing you were told says so")
+        for stage in self._stages(c):
+            verdict = self._all(c, stage, lambda s, stage=stage: self._is("in danger", s, stage))
+            if verdict[0] is True:
+                break
+        return verdict
+
+    def _over(self, c: Claim) -> Verdict:
+        stages = [s for s in (self.imagined, self.now, *self.shown) if s]
+        return (any(s.board.is_game_over() for s in stages) != c.no if stages else None), "the game is not over"
+
+    def _prey(self, c: Claim) -> Verdict:
+        """'She has nothing to take for free.'"""
+        for stage in self._stages(c):
+            for side in [c.a[0].colour] if c.a and c.a[0].colour is not None else chess.COLORS:
+                board = _to_move(stage.board, side)
+                for move in board.generate_legal_captures():
+                    after = board.copy(stack=False)
+                    after.push(move)
+                    cheap = VALUE[board.piece_type_at(move.from_square)] < VALUE.get(board.piece_type_at(move.to_square), 1)
+                    if cheap or not any(m.to_square == move.to_square for m in after.legal_moves):
+                        return (not c.no), f"{words.say(board, move, self.names)} costs nothing"
+            return c.no, "there is nothing to take for free"
+        return None, "you cannot see a board right now"
+
+    def _opens(self, c: Claim) -> Verdict:
+        """'That opens the line for her rook.'"""
+        for stage in [self.imagined, self.now, *self.shown]:
+            if stage and stage.parent and stage.move:
+                for s in (s for t in c.b for s in self.find(t, stage)):
+                    if stage.parent.board.piece_at(s) == stage.board.piece_at(s) and stage.move.from_square in stage.parent.board.attacks(s) and len(stage.board.attacks(s) - stage.parent.board.attacks(s)):
+                        self.mention(stage, [s], "a")
+                        return (not c.no), "it does open that line"
+        return None, "nothing proves that a line was opened"
+
+    def _trade(self, c: Claim) -> Verdict:
+        """What went and what came for it, counted on the board: over the last move, over the line that is shown, or over both."""
+        ends = [s for s in (self.before, self.now, *(s for s in self.shown[-1:])) if s]
+        spans = [(self._start(f), s) for f, s in self.facts if f.kind == "count" and s and self._start(f)] + [(a, b) for i, a in enumerate(ends) for b in ends[i + 1:] if a is not b]
+        side = c.a[0].colour if c.a and c.a[0].colour is not None else self.you
+        said = [{k: n for k, n in c.more.get(way, {}).items() if n} for way in ("lost", "got")]
+        why = "nothing you were told says what is won and lost"
+        for start, end in spans:
+            gone, won = ({k: n for k in chess.PIECE_TYPES[:-1] if (n := len(start.board.pieces(k, colour)) - len(end.board.pieces(k, colour))) > 0} for colour in (side, not side))
+            both = {k: min(gone.get(k, 0), won.get(k, 0)) for k in chess.PIECE_TYPES}
+            net = [{k: n - both[k] for k, n in part.items() if n > both[k]} for part in (gone, won)]
+            fits = [_like(said[0], real[0]) and _like(said[1], real[1]) for real in (net, [gone, won])] + [c.more.get("either", False) and _like(said[0], net[1]) and _like(said[1], net[0])]
+            if any(fits) and any(said):
+                return (not c.no), "that is what happens"
+            who = ("you lose", "and get") if side == self.you else (f"{self.names.foe} loses", "and gets")
+            why = f"the count is different: {who[0]} {_list(net[0])} {who[1]} {_list(net[1])}"
+        return (None if c.no or not spans else False), why
+
     # -- ideas and consequences: seen on the board where that is possible, otherwise only when a fact says so
 
     def _idea(self, c: Claim) -> Verdict:
@@ -2633,7 +3076,7 @@ class _Judge:
         for stage in self._stages(c):
             for t in c.b:
                 for s in self.find(t, stage, "b"):
-                    if self._is("hanging", s, stage)[0] and any(m.to_square == s and fen == stage.board.board_fen() for fen, m in self.known) and not c.no:
+                    if self._is("hanging", s, stage)[0] and any(m.to_square == s and key == stage.key for key, m in self.known) and not c.no:
                         self.mention(stage, [s], "b")
                         return _YES
         return None, "nothing you were told says that this wins anything"
@@ -2672,6 +3115,18 @@ _SIDE_ONLY = _set("winning losing better worse ahead behind")
 _SIDE_STATES = _SIDE_ONLY | {"lost", "even", "castled", "uncastled", "in check", "mated", "stalemated"}
 _MEANING = {"exposed": "attacked", "lost": "losing"}
 _SAYS = {"attack": "attack", "defend": "defend", "guard": "protect", "touch": "reach"}
+
+
+def _like(said: dict[int, int], real: dict[int, int]) -> bool:
+    """The same pieces; 'a piece' (0) is a knight or a bishop."""
+    if 0 in said:
+        minor = real.get(chess.KNIGHT, 0) + real.get(chess.BISHOP, 0)
+        real = {k: n for k, n in real.items() if k not in (chess.KNIGHT, chess.BISHOP)} | ({0: minor} if minor else {})
+    return said == real
+
+
+def _list(pieces: dict[int, int]) -> str:
+    return words.join([_some(k, n) for k, n in pieces.items()]) or "nothing"
 
 
 def _some(kind: int, n: int) -> str:

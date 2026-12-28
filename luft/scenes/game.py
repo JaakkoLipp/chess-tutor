@@ -33,8 +33,8 @@ ENDS = {
 class Game(Scene):
     name = "game"
 
-    def __init__(self, room, foe: str, you: chess.Color, *, fen: str | None = None, lesson: int | None = None, limit: int | None = None):
-        """`limit`: stop after that many moves by the student, for the short game in the first lesson."""
+    def __init__(self, room, foe: str, you: chess.Color, *, fen: str | None = None, lesson: int | None = None, limit: int | None = None, row: dict | None = None):
+        """`limit`: stop after that many moves by the student, for the short game in the first lesson. `row`: go on with this one."""
         super().__init__(room)
         self.foe, self.you, self.fen, self.lesson, self.limit = EVERYONE[foe], you, fen, lesson, limit
         self.rating = self.foe.rating or max(600, room.rating + 60)
@@ -51,7 +51,19 @@ class Game(Scene):
         self.verdict: Verdict | None = None  # on the student's latest move
         self.watched = 0  # how many of their moves she has looked at
         self.slower, self.paced = 1.0, False
-        self.id = room.store.add("games", started=room.store.stamp(), foe=foe, foe_rating=self.rating, you=chess.COLOR_NAMES[you], start_fen=fen, lesson=lesson)
+        if row:
+            self.id, self.rating = row["id"], row["foe_rating"]
+            for uci in json.loads(row["moves"]):
+                self.board.push_uci(uci)
+            self.notes = [r["id"] for r in room.store.rows("select id from mistakes where game=? and solved=0", self.id)]
+        else:
+            self.id = room.store.add("games", started=room.store.stamp(), foe=foe, foe_rating=self.rating, you=chess.COLOR_NAMES[you], start_fen=fen, lesson=lesson)
+
+    @classmethod
+    def again(cls, room, id: int) -> Game | None:
+        """A game that was left in the middle."""
+        r = room.store.row("select * from games where id=? and result is null and lesson is null", id)
+        return cls(room, r["foe"], r["you"] == "white", fen=r["start_fen"], row=r) if r else None
 
     # -- what the student sees ------------------------------------------------------------------------------------------
 
@@ -294,6 +306,7 @@ class Game(Scene):
         return True
 
     async def leave(self) -> None:
+        """An unfinished game stays in the database and can be taken up again."""
         self._stop()
-        if not self.result and self.board.move_stack:
-            self.room.store.put("unfinished", json.loads(json.dumps({"game": self.id})))
+        if not self.result and len(self.board.move_stack) < 2:
+            self.room.store.sql.execute("delete from games where id=?", (self.id,))

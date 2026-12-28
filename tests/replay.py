@@ -23,8 +23,8 @@ PUZZLES = 320
 KEEP = 14  # half moves of a line that are worth storing
 
 
-def key(board: chess.Board, n: int) -> str:
-    return f"{n} {board.fen()}"
+def key(board: chess.Board, n: int, only: tuple = ()) -> str:
+    return " ".join([str(n), board.fen(), *(m.uci() for m in only)])
 
 
 class Replay:
@@ -37,9 +37,10 @@ class Replay:
     async def lines(self, board: chess.Board, n: int = 3, nodes: int | None = None, only: tuple = ()) -> tuple[Line, ...]:
         if board.is_game_over():
             return ()
-        if key(board, n) not in self.answers:
-            raise LookupError(f"not recorded: {key(board, n)}. Run python tests/replay.py")
-        return tuple(Line(tuple(map(chess.Move.from_uci, moves.split())), cp, mate) for moves, cp, mate in self.answers[key(board, n)])
+        found = self.answers.get(key(board, n, only))
+        if found is None:
+            raise LookupError(f"not recorded: {key(board, n, only)}. Run python tests/replay.py")
+        return tuple(Line(tuple(map(chess.Move.from_uci, moves.split())), cp, mate) for moves, cp, mate in found)
 
     async def best(self, board: chess.Board, nodes: int | None = None) -> Line | None:
         lines = await self.lines(board, 1, nodes)
@@ -55,7 +56,7 @@ class Recorder:
     async def lines(self, board: chess.Board, n: int = 3, nodes: int | None = None, only: tuple = ()) -> tuple[Line, ...]:
         lines = tuple(Line(line.moves[:KEEP], line.cp, line.mate) for line in await self.analyst.lines(board, n, nodes, only))
         if lines:
-            self.answers[key(board, n)] = [[" ".join(m.uci() for m in line.moves), line.cp, line.mate] for line in lines]
+            self.answers[key(board, n, only)] = [[" ".join(m.uci() for m in line.moves), line.cp, line.mate] for line in lines]
         return lines
 
     best = Replay.best

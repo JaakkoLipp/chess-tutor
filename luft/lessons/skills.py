@@ -47,6 +47,10 @@ def get(store: Store, id: str) -> Skill:
     return Skill(id, NAMES[id], rating, s.get("n", 0), rating - history[-10] if len(history) >= 10 else rating - start if history else 0.0)
 
 
+def history(store: Store, id: str) -> list[int]:
+    return _all(store).get(id, {}).get("history", [])
+
+
 def everything(store: Store) -> list[Skill]:
     return [get(store, id) for id in NAMES]
 

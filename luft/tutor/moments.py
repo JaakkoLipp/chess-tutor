@@ -78,6 +78,7 @@ def choose(v: Verdict, c: Common | None, *, setting: str = "some", stops: list[i
         value *= 1.2
     if decided(v):
         return Choice(False, True, value, "the game was decided anyway")
+    setting = setting if setting in PER_GAME else "some"
     limit, apart = PER_GAME[setting], APART[setting]
     if mood in ("frustrated", "tired"):
         limit, apart = max(1, limit - 2), 2 * apart

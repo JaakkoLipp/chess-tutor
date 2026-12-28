@@ -14,9 +14,9 @@ import chess
 
 from luft.board import hints, words
 from luft.board.model import MATE_GAIN, VALUE, Fact, Idea, Line, Names, Verdict
-from luft.board.motifs import exchange, explanations, find_idea, payoff, pins
+from luft.board.motifs import exchange, explanations, find_idea, material, payoff, pins
 
-LONGEST_LINE = 5  # half moves shown at once; more than that nobody follows
+LONGEST_LINE = 5  # answers after the first move that are still told; more than that nobody follows
 _KINDS = (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN)
 
 
@@ -87,7 +87,8 @@ class Story:
         for move in line.moves:
             self.boards.append(_after(self.boards[-1], move))
         self.start = self.boards[0]
-        self.end = self._end(payoff(board, line, idea)) if idea.gain else 0  # index of the last move that matters
+        # Index of the last move that is told.
+        self.end = min(self._end(payoff(board, line, idea)), LONGEST_LINE) if idea.gain else 0
 
     def _end(self, last: int) -> int:
         """Go on while something is taken back, or the other side takes a piece too. Otherwise the count at the end would
@@ -102,9 +103,9 @@ class Story:
                 last += 1
         return last
 
-    def origin(self, square: chess.Square, ply: int) -> chess.Square:
-        """Where the piece that stands on `square` after `ply` moves stood at the start."""
-        for move in reversed(self.moves[:ply]):
+    def origin(self, square: chess.Square, ply: int, since: int = 0) -> chess.Square:
+        """Where the piece that stands on `square` after `ply` moves stood at the start, or after `since` moves."""
+        for move in reversed(self.moves[since:ply]):
             if move.to_square == square:
                 square = move.from_square
         return square
@@ -167,7 +168,7 @@ class Story:
             "one": f"one of {his} pieces", "another": f"another of {his} pieces", "foe": n.foe, "he": n.he, "him": n.him, "his": n.his,
             "it": main, "them": words.join(said), "sq": _name(hit[-1] if self.idea.id == "defender" else hit[0]) if hit else _name(b),
             "doer": words.piece_at(start, a, n), "king": _name(king), "n_squares": "one square" if steps == 1 else f"{words.number(steps)} squares",
-            "n_takers": words.number(len(self.takers())), "area": _area(b),
+            "n_takers": words.number(len(self.takers())), "area": "" if self.idea.id == "quiet" else _area(self.idea.by if self.idea.by is not None else b),
             "way": "diagonal" if chess.square_file(a) != chess.square_file(b) and chess.square_rank(a) != chess.square_rank(b) else
                    "file" if chess.square_file(a) == chess.square_file(b) else "row",
         }
@@ -176,6 +177,10 @@ class Story:
 def _area(square: chess.Square) -> str:
     file = chess.square_file(square)
     return "on the queenside" if file < 3 else "in the centre" if file < 5 else "on the kingside"
+
+
+def _in_area(square: chess.Square) -> list:
+    return ["area", _name(square), _area(square).split()[-1]]
 
 
 # ---------------------------------------------------------------- steps 1 to 3
@@ -260,6 +265,8 @@ def _danger_proof(s: Story, flags: set[str], rings: list[chess.Square]) -> list[
         out.append(["king_steps", chess.COLOR_NAMES[not s.hunter], len(king_steps(s.start, not s.hunter))])
     if i.id == "backrank" and "shut_in" in flags:
         out.append(["shut_in", chess.COLOR_NAMES[not s.hunter]])
+    if i.id == "promotion":
+        out.append(_in_area(i.by))
     return out
 
 
@@ -320,8 +327,8 @@ def _why(s: Story, ply: int) -> tuple[str, list[tuple[int, int]], list[int], lis
     return "", [], [], []
 
 
-def _reply(board: chess.Board, move: chess.Move, names: Names, last: chess.Move | None) -> str:
-    """The answer of the side that is being hit, told as part of the story."""
+def _reply(board: chess.Board, move: chess.Move, names: Names, taken_on: chess.Square | None) -> str:
+    """The answer of the side that is being hit, told as part of the story. `taken_on`: where something was just taken."""
     side = board.turn
     who, whose = ("you", "your") if side == names.you else (names.foe, names.his)
     kind = board.piece_type_at(move.from_square)
@@ -329,7 +336,7 @@ def _reply(board: chess.Board, move: chess.Move, names: Names, last: chess.Move 
     after = _after(board, move)
     end = ", mate" if after.is_checkmate() else ", check" if after.is_check() else ""
     if board.is_capture(move) and board.piece_type_at(move.to_square):
-        if last and last.to_square == move.to_square:
+        if move.to_square == taken_on:
             return f"{_cap(who)} {_verb(names, side, 'takes', 'take')} back with {whose} {piece}{end}."
         return f"{_cap(who)} {_verb(names, side, 'takes', 'take')} {words.piece_at(board, move.to_square, names)} with {whose} {piece}{end}."
     if kind == chess.KING and not board.is_castling(move):
@@ -345,7 +352,11 @@ def _steps(s: Story, kind: str = "answer") -> list[Fact]:
     for ply in range(s.end + 1):
         board, after, move = s.boards[ply], s.boards[ply + 1], s.moves[ply]
         hunting = ply % 2 == 0
-        text = f"{_cap(_says(board, move, s.names))}." if hunting else _reply(board, move, s.names, s.moves[ply - 1])
+        if hunting:
+            text = f"{_cap(_says(board, move, s.names))}."
+        else:
+            last = s.moves[ply - 1]
+            text = _reply(board, move, s.names, last.to_square if s.boards[ply - 1].is_capture(last) else None)
         if s.idea.id == "quiet" and ply == 0 and kind == "answer":
             text = f"{_cap(s.names.owner(s.hunter))} best answer is {words.say(board, move)}."
         why, arrows, rings, proof = _why(s, ply)
@@ -362,8 +373,10 @@ def _end_proof(after: chess.Board) -> list[list]:
     return [["mate"]] if after.is_checkmate() else [["check"]] if after.is_check() else []
 
 
-def _count(before: chess.Board, end: chess.Board, names: Names, reveals: int = 4) -> Fact:
-    """What the pieces on the board say after the line, compared with before it."""
+def _count(before: chess.Board, s: Story) -> Fact:
+    """What the pieces on the board say after the part of the line that is told, compared with `before`."""
+    end, names = s.boards[s.end + 1], s.names
+
     def balance(colour: chess.Color) -> tuple[Counter, Counter]:
         gone = Counter({k: chess.popcount(before.pieces_mask(k, colour)) - chess.popcount(end.pieces_mask(k, colour)) for k in _KINDS})
         new = Counter({k: -v for k, v in gone.items() if v < 0})
@@ -378,7 +391,7 @@ def _count(before: chess.Board, end: chess.Board, names: Names, reveals: int = 4
     lost, got = mine - both, theirs - both
     fresh = [f"{who} a new {chess.piece_name(max(new))}" for who, new in ((f"{names.foe} has", their_new), ("you have", my_new)) if new]
     if end.is_checkmate():
-        text = "That is mate, and the game is over."
+        text = "That ends the game."
     elif lost and got:
         text = f"You have given {said(lost)} and got {said(got)} for it."
     elif lost:
@@ -391,11 +404,16 @@ def _count(before: chess.Board, end: chess.Board, names: Names, reveals: int = 4
         text = "After that both sides have lost the same."
     else:
         text = "After that nobody has won or lost a piece."
+    lost_ids, got_ids = ({chess.piece_name(k): v for k, v in c.items()} for c in (lost, got))
+    proof = [["count", before.fen(), lost_ids, got_ids]]
     if not end.is_checkmate():
         text += "".join(f" {_cap(x)}." for x in fresh)
-    lost_ids, got_ids = ({chess.piece_name(k): v for k, v in c.items()} for c in (lost, got))
-    return Fact("count", "count", text, reveals, end.fen(), tone="idea", data={
-        "count": True, "you": chess.COLOR_NAMES[names.you], "from": before.fen(), "lost": lost_ids, "got": got_ids, "proof": [["count", before.fen(), lost_ids, got_ids]]})
+    if s.idea.id == "promotion" and s.idea.ply > s.end:
+        pawn = s.origin(s.idea.by, s.idea.ply + 1, s.end + 1)
+        text += f" A few moves later {_piece(end, pawn, names)} becomes a {chess.piece_name(s.moves[s.idea.ply].promotion)}."
+        proof.append(["after", [m.uci() for m in s.moves[s.end + 1 : s.idea.ply]], "legal", s.moves[s.idea.ply].uci()])
+    return Fact("count", "count", text, 4, end.fen(), tone="idea", data={
+        "count": True, "you": chess.COLOR_NAMES[names.you], "from": before.fen(), "lost": lost_ids, "got": got_ids, "proof": proof})
 
 
 # ---------------------------------------------------------------- the better move
@@ -463,7 +481,7 @@ def _calm(after: chess.Board, names: Names) -> tuple[str, list[tuple[int, int]],
     """Nothing more specific to say: is everything protected after the better move?"""
     if not nothing_free(after):
         return "", [], []
-    return f"After that {names.foe} has nothing to take for free.", [], [["nothing_free"]]
+    return hints.fill(hints.pick(list(hints.CALM), after.fen())[0], {"foe": names.foe}), [], [["nothing_free"]]
 
 
 def nothing_free(board: chess.Board) -> bool:
@@ -551,7 +569,7 @@ def mistake_facts(verdict: Verdict, names: Names, ms: int | None = None) -> list
             "idea": v.standing.id, "ask": _ask(hints.STANDING_ASK, set(), {"foe": names.foe}, after.fen()), "proof": [["standing", v.board.fen(), v.reply.moves[0].uci()]]}))
     out += _steps(story)
     if v.idea.id != "quiet":
-        out.append(_count(v.board, story.boards[story.end + 1], names))
+        out.append(_count(v.board, story))
     return [*out, *_better(v, names, story)]
 
 
@@ -565,12 +583,16 @@ def _quiet_hints(v: Verdict, names: Names, story: Story) -> list[Fact]:
     """No tactic to find. The question is where a piece would have stood better."""
     move, fen, before = v.best[0].moves[0], story.start.fen(), v.board.fen()
     w = story.words() | {"area": _area(move.to_square), "better_piece": words.piece_at(v.board, move.from_square, names)}
-    flags = story.flags()
+    flags, end = story.flags(), story.boards[-1]
+    if abs(material(end, names.you) - material(story.start, names.you)) <= 1:
+        flags.add("even")
+    text = hints.pick(hints.usable(hints.IDEA["quiet"], flags), fen)[0]
     return [
-        Fact("idea", "idea", hints.fill(hints.pick(list(hints.IDEA["quiet"]), fen)[0], w), 1, fen, data={
-            "idea": "quiet", "gain": 0, "ask": _ask(hints.IDEA_ASK["quiet"], flags, w, fen), "proof": []}),
+        Fact("idea", "idea", text, 1, fen, data={
+            "idea": "quiet", "gain": 0, "ask": _ask(hints.IDEA_ASK["quiet"], flags, w, fen),
+            "proof": [["worse", v.win_before, v.win_after], *([["after", [m.uci() for m in story.moves], "even", fen]] if "even" in flags else [])]}),
         Fact("danger", "danger", hints.fill(hints.DANGER["quiet"][0], w), 2, before, data={
-            "idea": "quiet", "ask": _ask(hints.DANGER_ASK["quiet"], flags, w, fen), "proof": [["legal", move.uci()]]}),
+            "idea": "quiet", "ask": _ask(hints.DANGER_ASK["quiet"], flags, w, fen), "proof": [["legal", move.uci()], _in_area(move.to_square)]}),
         Fact("who", "piece", hints.fill(hints.WHO_QUIET[0], w), 3, before, (move.from_square,), data={
             "idea": "quiet", "ask": _ask(hints.WHO_QUIET_ASK, flags, w, fen), "proof": [_on(v.board, move.from_square), ["legal", move.uci()]]}),
     ]
@@ -593,7 +615,7 @@ def line_facts(board: chess.Board, line: Line, names: Names) -> list[Fact]:
     if not found:
         story.end = story._end(min(2, len(line.moves) - 1))
     facts = _steps(story, "line")
-    return [*facts, _count(board, story.boards[story.end + 1], names)]
+    return [*facts, _count(board, story)]
 
 
 def position_facts(board: chess.Board, names: Names) -> list[Fact]:

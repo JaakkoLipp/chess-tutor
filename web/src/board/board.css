@@ -1,0 +1,189 @@
+/* Replaces chessground's own base stylesheet. Colours come from styles/tokens.css. */
+
+.cg-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+cg-container {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+}
+
+cg-board {
+  position: absolute;
+  inset: 0;
+  line-height: 0;
+}
+
+.cg-wrap.manipulable cg-board {
+  cursor: pointer;
+}
+
+/* The squares sit in their own element so that they can have round corners while a dragged piece leaves the board. */
+.squares,
+.engraving {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.squares {
+  background: conic-gradient(var(--square-dark) 25%, var(--square-light) 0 50%, var(--square-dark) 0 75%, var(--square-light) 0) 0 0 / 25% 25%;
+  transition: background-color var(--scene);
+}
+
+.engraving {
+  background: var(--engraving);
+  mask: url('./engraving.svg') 0 0 / 100% 100%;
+  opacity: 0.2;
+}
+
+cg-board square {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 12.5%;
+  height: 12.5%;
+  pointer-events: none;
+}
+
+cg-board square.move-dest {
+  pointer-events: auto;
+}
+
+cg-board square.last-move {
+  --under: color-mix(in srgb, var(--last) 45%, transparent);
+  background: var(--under);
+}
+
+cg-board square.check {
+  background: radial-gradient(circle, var(--danger) 0% 18%, color-mix(in srgb, var(--danger) 70%, transparent) 30%, transparent 63%);
+}
+
+/* Where the picked-up piece came from: a quiet blue, because it is yours. */
+cg-board square.selected {
+  background: color-mix(in srgb, var(--mark-you) 38%, transparent);
+}
+
+/* A dot where a piece can go, four corner wedges where it can take: they hide less of the piece than a ring. */
+cg-board square.move-dest {
+  --under: transparent;
+  --hint-ink: color-mix(in srgb, var(--hint) 33%, transparent);
+  background: radial-gradient(circle, var(--hint-ink) 0 20.2%, transparent 21.4%), var(--under);
+}
+
+cg-board square.oc.move-dest {
+  background: radial-gradient(circle, transparent 0 78%, var(--hint-ink) 79.2%), var(--under);
+}
+
+cg-board square.last-move.move-dest {
+  --under: color-mix(in srgb, var(--last) 45%, transparent);
+}
+
+@media (hover: hover) {
+  cg-board square.move-dest:hover {
+    background: color-mix(in srgb, var(--mark-you) 38%, transparent);
+  }
+}
+/* A dragging finger has no hover; chessground sets this class instead. */
+cg-board square.move-dest.hover {
+  background: color-mix(in srgb, var(--mark-you) 38%, transparent);
+}
+
+.cg-wrap piece {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 12.5%;
+  height: 12.5%;
+  background: center / 100% 100% no-repeat;
+  z-index: 2;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* A picked-up piece is lifted a little. `translate`, because `transform` belongs to the slides and `scale` would also
+   scale the distance from the corner of the board. */
+.cg-wrap piece.lifted {
+  translate: 0 -4%;
+  filter: drop-shadow(0 calc(var(--square) * 0.05) calc(var(--square) * 0.03) rgb(10 25 32 / 0.36));
+  z-index: 3;
+}
+
+.cg-wrap piece.gliding {
+  z-index: 8;
+}
+
+.cg-wrap piece.dragging {
+  z-index: 11;
+  cursor: grabbing;
+  filter: drop-shadow(0 calc(var(--square) * 0.08) calc(var(--square) * 0.06) rgb(10 25 32 / 0.34));
+}
+
+/* Under a finger a piece would disappear: show it twice as big and one square above the fingertip. */
+@media (pointer: coarse) {
+  .cg-wrap piece.dragging {
+    width: 25%;
+    height: 25%;
+    margin: -18.75% 0 0 -6.25%;
+  }
+}
+
+.cg-wrap piece.ghost {
+  opacity: 0.28;
+}
+
+.ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cg-wrap coords {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+  font: 650 clamp(9px, calc(var(--square) * 0.152), 15px) / 1 var(--sans);
+}
+
+.cg-wrap coord {
+  flex: 1;
+}
+
+/* Numbers in the top right corners along the right edge, letters in the bottom left corners along the near one. */
+.cg-wrap coords.ranks {
+  flex-direction: column-reverse;
+  align-items: flex-end;
+}
+
+.cg-wrap coords.ranks.black {
+  flex-direction: column;
+}
+
+.cg-wrap coords.ranks coord {
+  padding: calc(var(--square) * 0.05) calc(var(--square) * 0.055) 0 0;
+}
+
+.cg-wrap coords.files.black {
+  flex-direction: row-reverse;
+}
+
+.cg-wrap coords.files coord {
+  align-self: flex-end;
+  padding: 0 0 calc(var(--square) * 0.05) calc(var(--square) * 0.055);
+}
+
+.cg-wrap coord.coord-light {
+  color: var(--coord-on-light);
+}
+
+.cg-wrap coord.coord-dark {
+  color: var(--coord-on-dark);
+}

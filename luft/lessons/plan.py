@@ -82,7 +82,9 @@ def reason(store: Store, skill: str) -> Fact:
     tried = store.rows("select right from attempts where skill = ? order by id desc limit 10", skill)
     if (wrong := sum(not r["right"] for r in tried)) >= 1:
         return Fact("why", "memory", f"Of the last {number(len(tried))} positions of this kind you got {number(wrong)} wrong at the first try." if len(tried) > 1 else "The last position of this kind went wrong at the first try.", 0, data={"tried": len(tried), "wrong": wrong})
-    return Fact("why", "general", "It is the thing that decides most games at your level.", 0)
+    if not tried and not played:
+        return Fact("why", "general", "We have not looked at that together yet.", 0)
+    return Fact("why", "general", "It is the next thing on your map that needs work.", 0)
 
 
 def materials(skill: str) -> tuple[str, ...]:

@@ -9,8 +9,8 @@ import asyncio
 
 import chess
 
-from luft.board.model import Idea, Line, Verdict
-from luft.board.motifs import LONGEST_MATE, exchange, explanations, find_idea
+from luft.board.model import MATE_GAIN, VALUE, Idea, Line, Verdict
+from luft.board.motifs import HORIZON, LONGEST_MATE, exchange, explanations, find_idea
 
 # Win chance given away, in points of 0-100. The same lines Lichess draws.
 LABELS = ((15.0, "blunder"), (10.0, "mistake"), (5.0, "inaccuracy"))
@@ -18,6 +18,7 @@ AS_GOOD = 2.0  # this close to the engine's first choice there is nothing to tea
 DECIDED = 90.0  # won or lost either way: giving away a bit of that is never a mistake
 ENOUGH = 6  # half moves a line needs before we try to explain it
 A_PIECE = 3
+SHORT_MATE = 2  # moves; overlooking this is a bigger story than losing a piece
 CLOSE = 5.0  # a plain capture may be this much weaker than the engine's own plan and still tell the story better
 
 
@@ -56,7 +57,7 @@ async def plain(analyst, board: chess.Board, line: Line, nodes: int | None = Non
     to it, look for the first moment where a capture is about as good, and go on from there.
     """
     found = explanations(board, line)
-    if line.mate is not None or (found and (found[0].payoff <= 2 or found[0].idea.gain >= A_PIECE)):
+    if line.mate is not None or (found and found[0].payoff <= 2):
         return line
     b = board.copy(stack=False)
     for ply in range(0, min(len(line.moves), 5), 2):
@@ -116,12 +117,15 @@ async def judge(analyst, board: chess.Board, move: chess.Move, nodes: int | None
         reply = await plain(analyst, after, await follow(analyst, after, reply, nodes), nodes)
         best[0] = await follow(analyst, board, best[0], nodes)
         idea = find_idea(after, reply)
-        if idea.gain < A_PIECE:
-            # Nobody punishes this with much. Perhaps the point is what the student could have had.
+        mate = best[0].mate
+        overlooked_mate = mate is not None and 0 < mate <= SHORT_MATE and idea.gain < MATE_GAIN
+        if reply.moves and (idea.gain < A_PIECE or overlooked_mate):
+            # Nobody punishes this with much, or there was a mate to give. Then the point may be what the student could have had.
             here = board.copy(stack=False)
             own = await plain(analyst, here, best[0], nodes)
             chance = find_idea(here, own)
-            if chance.gain > idea.gain:
+            # What the move did take is not something they walked past.
+            if chance.ply < HORIZON and chance.gain - VALUE.get(board.piece_type_at(move.to_square), 0) > idea.gain:
                 idea, kind, best[0] = chance, "missed", own
         if kind == "allowed" and idea.gain >= 1:
             threat = await standing_threat(analyst, board, nodes)

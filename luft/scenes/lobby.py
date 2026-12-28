@@ -5,7 +5,7 @@ from __future__ import annotations
 import chess
 
 from luft.board.model import Fact
-from luft.lessons import cards
+from luft.lessons import cards, plan
 from luft.opponents.roster import EVERYONE
 from luft.scenes import talk
 from luft.scenes.base import Scene, View
@@ -65,8 +65,11 @@ class Lobby(Scene):
                     return True
                 colour = {"white": chess.WHITE, "black": chess.BLACK}.get(args.get("color"), self.room.rng.random() < 0.5)
                 await self.room.go(Game(self.room, foe, colour))
+            case "continue_game":
+                if game := Game.again(self.room, int(args.get("game") or 0)):
+                    await self.room.go(game)
             case "start_cards":
-                await self.room.go(Cards.due(self.room))
+                await self.room.go(Cards.theme(self.room, args["skill"]) if args.get("skill") in plan.GOALS else Cards.due(self.room))
             case "start_lesson":
                 await self.room.go(Lesson(self.room))
             case "start_review":

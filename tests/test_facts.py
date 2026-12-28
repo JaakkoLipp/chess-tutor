@@ -43,6 +43,11 @@ def counts(board: chess.Board, colour: chess.Color) -> dict[str, int]:
     return {chess.piece_name(k): len(board.pieces(k, colour)) for k in range(1, 6)}
 
 
+def balance(board: chess.Board, colour: chess.Color) -> int:
+    worth = {"pawn": 1, "knight": 3, "bishop": 3, "rook": 5, "queen": 9}
+    return sum(worth[k] * n for k, n in counts(board, colour).items()) - sum(worth[k] * n for k, n in counts(board, not colour).items())
+
+
 def without(board: chess.Board, square: int) -> chess.Board:
     board = board.copy(stack=False)
     board.remove_piece_at(square)
@@ -141,6 +146,13 @@ def holds(fact: Fact, claim: list) -> bool:
         case "count":
             old, you = chess.Board(args[0]), chess.Board(args[0]).turn
             return args[1:] == material_change(old, board, you if fact.data.get("you") is None else COLOURS[fact.data["you"]])
+        case "area":
+            return args[1] == ("queenside" if args[0][0] in "abc" else "centre" if args[0][0] in "de" else "kingside")
+        case "worse":
+            return args[0] - args[1] >= 5
+        case "even":
+            old = chess.Board(args[0])
+            return abs(balance(board, chess.WHITE) - balance(old, chess.WHITE)) <= 1
         case "played":
             return played(chess.Board(args[0]), [args[1]]).fen() == board.fen()
         case "standing":
@@ -160,9 +172,7 @@ def holds(fact: Fact, claim: list) -> bool:
             turned = with_turn(board, board.color_at(sq[0]))
             return any(turned.gives_check(m) for m in turned.legal_moves if m.from_square == sq[0])
         case "ahead":
-            mine, theirs = counts(board, COLOURS[args[0]]), counts(board, not COLOURS[args[0]])
-            worth = {"pawn": 1, "knight": 3, "bishop": 3, "rook": 5, "queen": 9}
-            return args[1] == sum(worth[k] * (mine[k] - theirs[k]) for k in worth)
+            return args[1] == balance(board, COLOURS[args[0]])
     raise AssertionError(f"no second opinion on {name}")
 
 

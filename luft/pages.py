@@ -8,7 +8,7 @@ import os
 import chess
 from fastapi import APIRouter, HTTPException, Request
 
-from luft.lessons import cards, skills
+from luft.lessons import cards, homework, level, plan, skills
 from luft.opponents.roster import REGULARS, VISITORS
 from luft.store import memory
 
@@ -32,12 +32,19 @@ async def people(request: Request) -> dict:
     return {"regulars": [one(p) for p in REGULARS], "visitors": [one(p) for p in VISITORS], "level": level}
 
 
+GAMES = "select g.*, (select count(*) from mistakes m where m.game = g.id) as moments, (select count(*) from mistakes m where m.game = g.id and m.solved = 0) as open from games g"
+
+
+def _game(s, r: dict) -> dict:
+    """One line in a list of games. `moves` counts full moves, `open` the moments nobody has talked about yet."""
+    return {"id": r["id"], "at": r["started"], "when": memory.when(r["started"], s.now()), "foe": memory.foe_name(r["foe"]), "foe_id": r["foe"], "rating": r["foe_rating"], "you": r["you"],
+            "result": r["result"], "reason": r["reason"], "moves": (len(json.loads(r["moves"])) + 1) // 2, "moments": r["moments"], "open": r["open"], "curve": json.loads(r["curve"]), "lesson": r["lesson"] is not None}
+
+
 @router.get("/games")
 async def games(request: Request) -> list[dict]:
     s = _room(request).store
-    rows = s.rows("select g.*, (select count(*) from mistakes m where m.game = g.id) as moments from games g where moves != '[]' order by id desc limit 200")
-    return [{"id": r["id"], "at": r["started"], "when": memory.when(r["started"], s.now()), "foe": memory.foe_name(r["foe"]), "foe_id": r["foe"], "rating": r["foe_rating"], "you": r["you"],
-             "result": r["result"], "reason": r["reason"], "moves": len(json.loads(r["moves"])), "moments": r["moments"]} for r in rows]
+    return [_game(s, r) for r in s.rows(f"{GAMES} where moves != '[]' order by id desc limit 200")]
 
 
 @router.get("/games/{id}")
@@ -58,8 +65,23 @@ async def game(id: int, request: Request) -> dict:
 
 @router.get("/map")
 async def map_(request: Request) -> dict:
+    """The skills as numbers, with what they rest on. `sure` runs from 0 (never seen) to 1 (well known): that is the fog."""
     s = _room(request).store
-    return {"level": _room(request).rating, "skills": [{"id": k.id, "name": k.name, "rating": round(k.rating), "n": k.n, "sure": round(k.sure, 2), "trend": round(k.trend)} for k in skills.everything(s)]}
+    tried = {r["skill"]: r for r in s.rows("select skill, count(*) as tried, sum(right) as right from attempts group by skill")}
+    goal = s.value("select goal from lessons where goal is not null order by id desc limit 1")
+    out = []
+    for k in skills.everything(s):
+        t = tried.get(k.id, {"tried": 0, "right": 0})
+        games = {m["game"] for m in s.rows("select game, idea, family from mistakes where kind = 'allowed' and game is not null") if k.id in (skills.BELONGS.get(m["idea"], m["idea"]), skills.BELONGS.get(m["family"] or "", ""))}
+        out.append({"id": k.id, "name": k.name, "rating": round(k.rating), "n": k.n, "sure": round(k.sure, 2), "trend": round(k.trend), "history": skills.history(s, k.id), "what": plan.GOALS[k.id][0], "habit": plan.GOALS[k.id][1],
+                    "tried": t["tried"], "right": t["right"], "games": len(games), "now": k.id == goal, "practice": bool(plan.materials(k.id))})
+    return {**_level(s), "skills": out}
+
+
+def _level(s) -> dict:
+    """Where the student stands: an estimate, how far off it may be, and how it has moved."""
+    lv = level.read(s)
+    return {"level": round(lv.rating), "give": round(lv.give), "known": lv.moves >= 10, "levels": s.get("levels", [])}
 
 
 @router.get("/notebook")
@@ -80,15 +102,76 @@ async def forget(id: int, request: Request) -> dict:
     return {"ok": True}
 
 
+@router.get("/lessons")
+async def lessons(request: Request) -> dict:
+    """The next lesson and the ones that were."""
+    s = _room(request).store
+    past = [{"number": r["number"], "when": memory.when(r["started"], s.now()), "goal": plan.GOALS[r["goal"]][0] if r["goal"] else None, "why": r["why"], "takeaway": r["takeaway"], "own_words": bool(r["own_words"]),
+             "homework": s.row("select text, target, done, checked is not null as checked from homework where lesson = ?", r["id"]), "steps": json.loads(r["steps"])}
+            for r in s.rows("select * from lessons where ended is not null order by id desc")]
+    if not past:
+        return {"number": 1, "goal": None, "past": []}
+    g = plan.next_goal(s)
+    return {"number": len(past) + 1, "goal": {"skill": g.skill, "what": g.what, "habit": g.habit, "why": g.why.text, "again": g.again}, "homework": _homework(s), "past": past}
+
+
+def _homework(s) -> dict | None:
+    if not (task := homework.open_task(s)):
+        return None
+    return {"kind": task["kind"], "text": task["text"], "target": task["target"], "done": homework.progress(s, task), "foe": json.loads(task["data"]).get("foe")}
+
+
+@router.get("/positions")
+async def positions(request: Request) -> dict:
+    """Moments from the student's own games: due now, coming back later, and learned. What is in them stays a secret."""
+    s = _room(request).store
+    rows = s.rows("select c.id, c.fen, c.stage, c.due, m.at, g.foe, g.you from cards c left join mistakes m on m.id = c.mistake left join games g on g.id = m.game order by c.due limit 200")
+    out = [{"id": r["id"], "fen": r["fen"], "you": "white" if r["fen"].split()[1] == "w" else "black", "foe": memory.foe_name(r["foe"]), "when": memory.when(r["at"], s.now()) if r["at"] else None, "stage": r["stage"],
+            "state": "learned" if r["stage"] >= len(cards.STAGES) else "waiting" if r["due"] <= s.stamp() else "coming", "due": memory.ahead(r["due"], s.now())} for r in rows]
+    themes = [{"id": id, "name": skills.NAMES[id], "what": plan.GOALS[id][0]} for id in THEMES]
+    return {"cards": out, "waiting": cards.waiting(s), "homework": _homework(s), "themes": themes}
+
+
+THEMES = ("loose", "fork", "pin", "skewer", "backrank", "mate", "discovered", "threats", "calculation", "endgame", "planning")
+
+
 @router.get("/today")
 async def today(request: Request) -> dict:
-    """What the home screen offers: one main thing to do, and what is waiting."""
+    """What the home screen offers: one thing to do now, chosen by code, and what else is waiting."""
     room = _room(request)
     s = room.store
-    return {"name": room.settings["name"], "waiting": cards.waiting(s), "lessons": s.value("select count(*) from lessons where ended is not null"),
-            "homework": s.row("select id, text, target, done from homework where checked is null order by id desc limit 1"),
-            "takeaway": s.value("select text from notes where kind='takeaway' order by id desc limit 1"),
-            "last": s.row("select foe, result, you from games where result is not null order by id desc limit 1"), "level": room.rating}
+    row = s.row(f"{GAMES} where result in ('won', 'lost', 'drawn') order by id desc limit 1")
+    last = _game(s, row) if row else None
+    open_ = s.row(f"{GAMES} where result is null and moves != '[]' order by id desc limit 1")
+    lesson = s.row("select number, ended, goal from lessons where ended is not null order by id desc limit 1")
+    task, waiting = _homework(s), cards.waiting(s)
+    offers = []
+    if open_ and len(json.loads(open_["moves"])) >= 4:
+        offers.append(_offer("game", f"Go on with {memory.foe_name(open_['foe'])}", f"Move {len(json.loads(open_['moves'])) // 2 + 1}, and it is {'your' if _to_move(open_) else 'not your'} turn.", "Go on", "continue_game", game=open_["id"]))
+    if not lesson:
+        offers.append(_offer("lesson", "The first lesson", "About fifteen minutes. A few questions, a few positions, a short game. Then you get your level and a plan.", "Start the lesson", "start_lesson"))
+    elif lesson["ended"] < s.stamp(hours=-12):
+        g = plan.next_goal(s)
+        offers.append(_offer("lesson", f"Lesson {lesson['number'] + 1}", f"Ten minutes on {g.what}.", "Start the lesson", "start_lesson"))
+    if last and last["open"] and s.row("select id from games where id=? and ended > ?", last["id"], s.stamp(days=-2)):
+        n = last["open"]
+        offers.append(_offer("review", f"Your game with {last['foe']}", f"{'One moment' if n == 1 else f'{memory.number(min(n, 3)).capitalize()} moments'} to talk about.", "Talk it through", "start_review", game=last["id"]))
+    if waiting or (task and task["kind"] == "positions" and task["done"] < task["target"]):
+        n = max(waiting, (task["target"] - task["done"]) if task and task["kind"] == "positions" else 0)
+        offers.append(_offer("positions", "Your positions", f"{memory.number(n).capitalize()} {'is' if n == 1 else 'are'} waiting.", "Look at them", "start_cards"))
+    foe = task["foe"] if task and task["foe"] and task["done"] < task["target"] else min(REGULARS, key=lambda p: abs(p.rating - room.rating)).id
+    offers.append(_offer("play", f"A game with {memory.foe_name(foe)}", next(p.line for p in REGULARS if p.id == foe), "Play", "start_game", opponent=foe, foe=foe))
+    return {"name": room.settings["name"], **_level(s), "lessons": lesson["number"] if lesson else 0, "waiting": waiting, "homework": task, "offers": offers, "last": last,
+            "takeaway": s.row("select text, source from notes where kind='takeaway' order by id desc limit 1"), "goal": plan.GOALS[lesson["goal"]][0] if lesson and lesson["goal"] else None}
+
+
+def _offer(kind: str, title: str, line: str, button: str, act: str, **args) -> dict:
+    return {"kind": kind, "title": title, "line": line, "button": button, "act": act, "args": args}
+
+
+def _to_move(g: dict) -> bool:
+    start = chess.Board(g["start_fen"]) if g["start_fen"] else chess.Board()
+    return (start.turn == chess.WHITE) == ((len(json.loads(g["moves"])) % 2 == 0) == (g["you"] == "white"))
 
 
 @router.get("/status")

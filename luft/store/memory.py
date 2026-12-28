@@ -64,6 +64,18 @@ def when(at: str | datetime, now: datetime) -> str:
     return f"in {MONTHS[then.month - 1]}"
 
 
+def ahead(at: str, now: datetime) -> str:
+    """How a person would name a day that is still to come."""
+    zone = now.astimezone().tzinfo
+    then = datetime.fromisoformat(at).astimezone(zone)
+    days = (then.date() - now.astimezone(zone).date()).days
+    if days <= 0:
+        return "today"
+    if days == 1:
+        return "tomorrow"
+    return f"on {DAYS[then.weekday()]}" if days < 7 else f"in {number(days)} days" if days < 21 else f"in {number(round(days / 7))} weeks"
+
+
 def number(n: int) -> str:
     return NUMBERS[n] if 0 <= n <= 10 else str(n)
 

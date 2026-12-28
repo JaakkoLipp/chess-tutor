@@ -333,6 +333,16 @@ def _promotion(w: Walk) -> Iterator[Found]:
             yield _found(w, 1.0, ply, "promotion", ply, w.moves[ply].to_square, (w.moves[ply].to_square,))
 
 
+def _queening(w: Walk) -> Iterator[Found]:
+    """A pawn that gets through in the end, however long it takes. For lines that seem to win nothing."""
+    for ply in range(0, len(w.moves), 2):
+        gain = w.kept(ply)
+        if w.moves[ply].promotion and gain >= 3:
+            square = w.moves[ply].to_square
+            yield Found(Idea("promotion", ply, square, (square,), gain), ply, gain, 1.0)
+            return
+
+
 def _falling(w: Walk) -> Iterator[Found]:
     """Nothing special: in the course of the line a piece turns out to have too little protection."""
     for ply in w.profit:
@@ -387,8 +397,7 @@ def explanations(board: chess.Board, line: Line) -> list[Found]:
         return sorted(_mates(w), key=lambda f: -f.weight)
     finders = (_loose, _skewers, _pins, _forks, _discovered, _trapped, _defender, _promotion, _falling)
     # A pawn that falls three moves later explains nothing.
-    found = [f for find in finders for f in find(w) if f.idea.gain >= 2 or f.payoff <= 2]
-
+    found = [f for find in finders for f in find(w) if f.idea.gain >= 2 or f.payoff <= 2] or list(_queening(w))
     return sorted(found, key=lambda f: -f.weight * min(f.credit, VALUE[chess.QUEEN]) * 0.75 ** (f.idea.ply // 2))
 
 

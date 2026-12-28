@@ -56,5 +56,7 @@ def settle(store: Store) -> Level:
     """After a game the estimate becomes the working level, in small steps so that one odd game does not shake it."""
     level, now = read(store), store.get("rating", 800)
     if level.moves >= 12:
-        store.put("rating", round(now + max(-80, min(80, level.rating - now))))
+        new = round(now + max(-80, min(80, level.rating - now)))
+        store.put("rating", new)
+        store.put("levels", [*store.get("levels", []), {"at": store.stamp(), "level": new}][-200:])
     return level

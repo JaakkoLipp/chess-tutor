@@ -36,23 +36,23 @@ def boards(r: dict) -> list[chess.Board]:
     return out
 
 
-def _owner(word: str, r: dict) -> chess.Color | None:
-    you = chess.Board(r["fen"]).turn
+def _owner(word: str, you: chess.Color, foe: str) -> chess.Color | None:
     word = word.lower()
     if word == "your":
         return you
-    if word in ("her", "his", "their", "the opponent's", "your opponent's", f"{NAMES[r['foe']].lower()}'s"):
+    if word in ("her", "his", "their", "the opponent's", "your opponent's", f"{foe.lower()}'s"):
         return not you
     return {"white's": chess.WHITE, "black's": chess.BLACK, "white": chess.WHITE, "black": chess.BLACK}.get(word)
 
 
-def false_statements(text: str, r: dict) -> list[str]:
-    bs, out = boards(r), []
+def false_statements(text: str, bs: list[chess.Board], you: chess.Color, foe: str) -> list[str]:
+    """`bs` are all positions the talk can be about; a statement is fine when it is true in one of them."""
+    out = []
     t = text.replace("’", "'")
-    whose = rf"(your opponent's|the opponent's|your|her|his|their|white's|black's|white|black|{NAMES[r['foe']]}'s)?"
+    whose = rf"(your opponent's|the opponent's|your|her|his|their|white's|black's|white|black|{foe}'s)?"
     # a piece on a square
     for m in re.finditer(rf"\b{whose}\s*(?:own |last |other |only )?{P} (?:on|from|at) {SQ}\b", t, re.I):
-        colour, kind, sq = _owner(m.group(1) or "", r), PIECE[m.group(2).lower()], chess.parse_square(m.group(3))
+        colour, kind, sq = _owner(m.group(1) or "", you, foe), PIECE[m.group(2).lower()], chess.parse_square(m.group(3))
         if not any((p := b.piece_at(sq)) and p.piece_type == kind and (colour is None or p.color == colour) for b in bs):
             out.append(f"no {m.group(0)}")
     # somebody takes something on a square
@@ -71,8 +71,7 @@ def false_statements(text: str, r: dict) -> list[str]:
     for m in re.finditer(r"\b(?:down|lost|lose|loses|up|win|wins|won) (?:a|the|your|her|his) (?:whole )?(queen|rook|bishop|knight|pawn|piece)\b", t, re.I):
         word = m.group(1).lower()
         kinds = {2, 3} if word == "piece" else {PIECE[word]}
-        line = bs[1 : 2 + len(r["reply"])]
-        gone = {k for k in range(1, 6) for a, b in zip(line, line[1:], strict=False) if any(len(b.pieces(k, c)) < len(a.pieces(k, c)) for c in (True, False))} | {bs[0].piece_type_at(chess.parse_square(r["first"][2:4])) or 0}
+        gone = {k for k in range(1, 6) for a in bs for b in bs if a.ply() == b.ply() - 1 and any(len(b.pieces(k, c)) < len(a.pieces(k, c)) for c in (True, False))}
         if not kinds & gone:
             out.append(f"nothing like that is taken: {m.group(0)}")
     return out
@@ -121,4 +120,4 @@ def leaks(text: str, r: dict) -> list[str]:
 
 def look(r: dict) -> dict:
     first = next((s for s in r["said"] if s["act"] == "hint1"), None)
-    return {"leaks": [(first["text"], why) for why in leaks(first["text"], r)] if first else [], "false": [(s["act"], s["text"], why) for s in (*r["said"], *r["alarm_said"]) for why in false_statements(s["text"], r)]}
+    return {"leaks": [(first["text"], why) for why in leaks(first["text"], r)] if first else [], "false": [(s["act"], s["text"], why) for s in (*r["said"], *r["alarm_said"]) for why in false_statements(s["text"], boards(r), chess.Board(r["fen"]).turn, NAMES[r["foe"]])]}

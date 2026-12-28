@@ -193,6 +193,7 @@ def score(models: Path, out: Path, engines: list[str]) -> None:
         pairs, moses, spreads, pauses, rates = [], [], [], [], []
         for i, text in enumerate(TUTOR):
             wav, sr = sf.read(out / engine / f"{i:02d}.wav", dtype="float32")
+            wav = np.pad(wav, (0, max(0, sr // 5 - len(wav))))  # an engine that said nothing scores as silence
             w16 = to16k(wav, sr)
             pairs.append((text, asr.recognize(w16)))
             moses.append(float(mos_model.run(None, {"wave": w16[None]})[0][0]))

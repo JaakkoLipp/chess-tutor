@@ -66,8 +66,9 @@ IDEA: dict[str, tuple[str, ...]] = {
         "!lost|There can soon be a new queen on the board, and it would be yours.",
     ),
     "quiet": (
-        "Nothing falls at once. The move makes your position worse, and it takes a while until you feel it.",
-        "There is no quick trick in this one. Your position simply gets harder to play.",
+        "even|The count of the pieces hardly changes here. What gets worse is your position.",
+        "even|Your position is worse after this move, although it does not show in the number of pieces.",
+        "This one is not about counting pieces. Your position gets worse, and you may only feel it later.",
     ),
 }
 
@@ -164,7 +165,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
 # ---------------------------------------------------------------- step 2: what is in danger
 
 DANGER: dict[str, tuple[str, ...]] = {
-    "loose": ("It is about {it}.", "What is in danger is {it}."),
+    "loose": ("It is about {it}.", "lost|What is in danger is {it}.", "!lost|The piece to look at is {it}."),
     "fork": ("two|The two things are {them}.", "!two|What gets hit is {them}."),
     "pin": (
         "standing|{It} may not leave its line, because {Vs} king stands behind it.",
@@ -184,7 +185,7 @@ DANGER: dict[str, tuple[str, ...]] = {
     "trapped": ("It is about {it}.",),
     "defender": ("What falls in the end is {it}.",),
     "promotion": ("It happens {area}.",),
-    "quiet": ("The better move was played {area}.",),
+    "quiet": ("There was a better move {area}.",),
 }
 
 DANGER_ASK: dict[str, tuple[str, ...]] = {
@@ -292,7 +293,7 @@ WHO_HIDDEN_ASK: tuple[str, ...] = (
     "What happens on {sq}, move by move?",
     "check|Which capture on {sq} is check as well?",
 )
-WHO_QUIET: tuple[str, ...] = ("The better move was made by {better_piece}.",)
+WHO_QUIET: tuple[str, ...] = ("It was a move with {better_piece}.",)
 WHO_QUIET_ASK: tuple[str, ...] = (
     "What is {better_piece} doing at the moment, and what could it do?",
     "Which squares can {better_piece} go to?",
@@ -315,6 +316,12 @@ STANDING_ASK: tuple[str, ...] = (
     "Before you moved: what would {foe} have played if you had passed?",
     "Did you see it when it was your turn, or only now?",
     "What did {foe} want, one move ago?",
+)
+# About a better move that does nothing special, but after which no capture of {foe} wins anything.
+CALM: tuple[str, ...] = (
+    "After that {foe} has nothing to take for free.",
+    "Then {foe} cannot win anything by taking.",
+    "Nothing of yours can be won with a simple capture then.",
 )
 AFTER_ASK: tuple[str, ...] = (
     "Which of your moves would have dealt with that?",

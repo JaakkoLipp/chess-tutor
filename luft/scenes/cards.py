@@ -5,6 +5,7 @@ Nothing on the screen says which kind it is. A real game gives no warning either
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 import chess
@@ -14,7 +15,7 @@ from luft.board.facts import line_facts, mistake_facts
 from luft.board.judge import judge
 from luft.board.model import Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
-from luft.lessons import cards, positions, skills
+from luft.lessons import cards, homework, plan, positions, skills
 from luft.scenes import talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, ladder, place, play
 from luft.store import memory
@@ -43,6 +44,22 @@ def own(store, card: dict) -> Task:
     return Task(card["fen"], "own", card["idea"], caption, card, f"m{card['mistake']}", names=_names(board.turn, card["foe"]))
 
 
+def fresh(room, skill: str, n: int) -> list[Task]:
+    """New positions from the library that train this skill, around the student's level and a little harder each time."""
+    kinds = [k for k in plan.materials(skill) if k != "quiet"]
+    out: list[Task] = [] if kinds else calm(room, n)
+    for i in range(n if kinds else 0):
+        kind = kinds[i % len(kinds)]
+        taken = {t.ref for t in out}
+        out += [Task(p["fen"], "theme", kind, ref=p["id"], rating=p["rating"]) for p in positions.themed(room.store, kind, room.rating - 60 + 50 * i, 3) if p["id"] not in taken][:1]
+    return out
+
+
+def calm(room, n: int) -> list[Task]:
+    """Positions without a trick."""
+    return [Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"]) for p in positions.quiet(room.store, room.rating, n)]
+
+
 def _names(you: chess.Color, foe: str | None) -> Names:
     from luft.opponents.roster import EVERYONE
 
@@ -59,17 +76,24 @@ class Cards(Scene):
         self.tasks, self.title, self.inside, self.quick = tasks, title, inside, quick
         self.at, self.wrong, self.hints, self.level = 0, 0, 0, 0
         self.done, self.right = False, 0
+        self.slip = ""  # the idea behind their first wrong move in this position
         self.log: list[dict] = []
         self.facts: list[Fact] = []
         self.board = chess.Board(tasks[0].fen) if tasks else chess.Board()
 
     @classmethod
     def due(cls, room) -> Cards:
-        mine = [own(room.store, c) for c in cards.due(room.store)]
-        quiet = [Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"]) for p in positions.quiet(room.store, room.rating, 3)]
-        for q, m in zip(quiet, mine, strict=False):  # they look like the others
-            q.caption = m.caption if m.caption.startswith("From one") else ""
-        return cls(room, cards.mix(mine, quiet, room.rng))
+        """What is waiting: their own moments, and for the homework some new ones when there are not enough of those."""
+        s = room.store
+        mine = [own(s, c) for c in cards.due(s)]
+        if (task := homework.open_task(s)) and task["kind"] == "positions" and (short := task["target"] - homework.progress(s, task) - len(mine)) > 0:
+            mine += fresh(room, json.loads(task["data"])["skill"], short)
+        return cls(room, cards.mix(mine, calm(room, 3), room.rng))
+
+    @classmethod
+    def theme(cls, room, skill: str) -> Cards:
+        """Practice on one subject, a little harder each time. Calm positions stay in: knowing the subject is hint enough."""
+        return cls(room, [*fresh(room, skill, 1), *cards.mix(fresh(room, skill, 5)[1:], calm(room, 2), room.rng)], plan.GOALS[skill][0].capitalize())
 
     # -- what the student sees ------------------------------------------------------------------------------------------
 
@@ -156,7 +180,7 @@ class Cards(Scene):
 
     async def _not_yet(self, v: Verdict) -> None:
         """Show what happens after it, and let them look again."""
-        self.wrong += 1
+        self.wrong, self.slip = self.wrong + 1, v.idea.id
         after = self.board.copy()
         after.push(v.move)
         self.facts = mistake_facts(v, self.names, None)
@@ -236,8 +260,10 @@ class Cards(Scene):
 
     def _record(self, clean: bool, ms: int | None) -> None:
         t, s = self.task, self.room.store
-        s.add("attempts", at=s.stamp(), source=t.source, ref=t.ref, skill=t.skill, rating=t.rating, right=int(clean), ms=ms, hints=self.hints, lesson=self.inside)
-        skills.learn(s, t.skill, clean and not self.hints, t.rating or self.room.rating)
+        # A calm position tests whether they see what the other side is up to, unless they simply had no plan.
+        skill = t.skill if t.source != "quiet" else "planning" if self.wrong and self.slip == "quiet" else "threats"
+        s.add("attempts", at=s.stamp(), source=t.source, ref=t.ref, skill=skill, rating=t.rating, right=int(clean), ms=ms, hints=self.hints, lesson=self.inside)
+        skills.learn(s, skill, clean and not self.hints, t.rating or self.room.rating)
         if t.card:
             cards.answered(s, t.card, clean, self.hints)
         self.log.append({"source": t.source, "right": clean and not self.hints})

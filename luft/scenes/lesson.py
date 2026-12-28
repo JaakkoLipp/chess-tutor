@@ -152,17 +152,12 @@ class Lesson(Scene):
     async def _practice(self) -> None:
         from luft.scenes import cards as scene
 
-        self.stage, s, rating = "practice", self.room.store, self.room.rating
-        own = [scene.own(s, c) for c in self._own()]
-        fresh = []
-        kinds = [k for k in plan.materials(self.goal.skill) if k != "quiet"]
-        for i in range(4 if not own else 3):
-            if kinds:
-                fresh += [scene.Task(p["fen"], "theme", kinds[i % len(kinds)], ref=p["id"], rating=p["rating"]) for p in positions.themed(s, kinds[i % len(kinds)], rating - 60 + 60 * i, 1) if p["id"] not in {t.ref for t in fresh}]
-        calm = [scene.Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"]) for p in positions.quiet(s, rating, 1 if kinds else 4)]
-        tasks = own + fresh if self.own_first else fresh + own
-        for c in calm:  # a calm one somewhere in the middle, unannounced
-            tasks.insert(self.room.rng.randrange(1, len(tasks) + 1) if tasks else 0, c)
+        self.stage = "practice"
+        own = [scene.own(self.room.store, c) for c in self._own()]
+        new = scene.fresh(self.room, self.goal.skill, 3 if own else 4)
+        tasks = own + new if self.own_first else new + own
+        if self.goal.skill != "planning":  # one without a trick somewhere in the middle, unannounced
+            tasks[1 if len(tasks) < 2 else self.room.rng.randrange(1, len(tasks)):0] = scene.calm(self.room, 1)
         await self.room.push(scene.Cards(self.room, tasks, "Practice", inside=self.id))
 
     async def resume(self, result: dict) -> None:
