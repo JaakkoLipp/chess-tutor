@@ -8,7 +8,7 @@ from luft.board.model import Names
 from luft.scenes.asked import named, points, swapped
 from luft.scenes.lobby import Lobby
 from luft.scenes.review import Review
-from luft.tutor import glossary
+from luft.tutor import compose, glossary
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 GAME = ("e2e4 e7e5 d1h5 d8e7 h5e2 b8c6 b1c3 c6d4 e2d1 d7d6 g1f3 c8g4 h2h3 g4f3 g2f3 e8c8 c3b5 c8b8 b5d4 e5d4 f1c4 g8f6 d1e2 d6d5 c4d5 f6d5 e4d5 d8d5 c2c4 d5e5 e1g1 e5e2 "
@@ -114,3 +114,20 @@ async def test_where_it_turned_is_looked_up(analyst):  # noqa: F811
     text = " ".join(b["text"] for b in said)
     assert "one move" in text.lower() and ("opening" in text or "move" in text)
     assert d.room.top.name == "moment" and d.room.top.v.move.uci() == "c2c4"
+
+
+async def test_when_they_leave_the_choice_to_her(analyst):  # noqa: F811
+    """"I don't know, you pick" names no moment, so hers is not "another one"."""
+    d = Desk(analyst)
+    s = d.room.store
+    id = s.add("games", started=s.stamp(), ended=s.stamp(), foe="tomasz", foe_rating=830, you="white", moves=GAME, result="lost", reason="checkmate", curve=[50] * 29 + [8] * 12)
+    before = chess.Board()
+    for u in GAME[:28]:
+        before.push_uci(u)
+    s.add("mistakes", game=id, ply=28, at=s.stamp(), source="game", fen=before.fen(), played="c2c4", reply="d5e5", better="e2e7", idea="pin", kind="allowed", win_before=50, win_after=8, ms=1500, hints=0, solved=0, told=0, pieces="[]")
+    await d.room.push(Lobby(d.room))
+    await d.room.go(Review(d.room, id))
+    await d.quiet()
+    await d.say("i dont know, you pick")
+    said = next(m for m in d.got if m["t"] == "tutor" and m["act"] == "review_answer")["beats"][0]["text"]
+    assert said in compose.LINES["mine_then"] and d.room.top.name == "moment"

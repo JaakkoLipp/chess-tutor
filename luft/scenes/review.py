@@ -22,6 +22,7 @@ from luft.tutor.speak import Brief
 MOST = 3
 LOST = 20  # a chance to win below which a game counts as decided
 _FINE = re.compile(r"\bopening\b[^.?!]{0,30}\b(?:fine|good|ok|okay|well|alright|great|comfortable|level|equal|nice)\b|\b(?:fine|good|ok|okay|comfortable|at home|happy|liked)\b[^.?!]{0,30}\bopening\b", re.I)
+_SPOT = re.compile(r"\b(?:when|where|after|before|opening|end ?game|middle ?game|(?:first|last|\d+(?:th|st|nd|rd)?) moves?|move \w+|lost|took|takes?|attack\w*|check\w*|mat(?:e|ed|ing)|trad\w*|castl\w*|blunder\w*|mistake)\b", re.I)
 _NOT_FINE = re.compile(r"\b(?:not|n't|never|bad|badly|lost|wrong|worse)\b[^.?!]{0,20}\bopening\b|\bopening\b[^.?!]{0,20}\b(?:not|n't|bad|badly|lost|wrong|worse)\b", re.I)
 
 
@@ -226,7 +227,8 @@ class Review(Scene):
                 self.moments.remove(theirs)
                 self.moments.insert(0, theirs)
             if heard.intent != "play_on":
-                await self._tell("review_answer", self._line("mine_too" if theirs else "others"))
+                named = heard.intent not in ("no_idea", "tell_me", "hint") and (heard.mentions or heard.reasons or _SPOT.search(text))
+                await self._tell("review_answer", self._line("mine_too" if theirs else "others" if named else "mine_then"))
             return await self._go_on()
         if heard.intent == "play_on" or (heard.intent in ("answers", "chat") and len(text.split()) <= 3 and not self.over):
             return await self._go_on()

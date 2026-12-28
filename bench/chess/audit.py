@@ -50,6 +50,14 @@ def false_statements(text: str, bs: list[chess.Board], you: chess.Color, foe: st
     out = []
     t = text.replace("’", "'")
     whose = rf"(your opponent's|the opponent's|your|her|his|their|white's|black's|white|black|{foe}'s)?"
+    # that there is no such piece on a square is a statement as well
+    denied = rf"\bno {P}(?: of (yours|hers|his|theirs|{foe}'s))? on {SQ}\b"
+    for m in re.finditer(denied, t, re.I):
+        kind, sq = PIECE[m.group(1).lower()], chess.parse_square(m.group(3))
+        colour = None if not m.group(2) else you if m.group(2).lower() == "yours" else not you
+        if all((p := b.piece_at(sq)) and p.piece_type == kind and (colour is None or p.color == colour) for b in bs):
+            out.append(f"there is one: {m.group(0)}")
+    t = re.sub(denied, " ", t, flags=re.I)
     # a piece on a square
     for m in re.finditer(rf"\b{whose}\s*(?:own |last |other |only )?{P} (?:on|from|at) {SQ}\b", t, re.I):
         colour, kind, sq = _owner(m.group(1) or "", you, foe), PIECE[m.group(2).lower()], chess.parse_square(m.group(3))

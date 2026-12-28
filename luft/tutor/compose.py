@@ -17,20 +17,29 @@ from luft.tutor import style
 LINES: dict[str, tuple[str, ...]] = {
     "ask": (
         "{Move}. What did you want from it?",
-        "Before {foe} answers: what was the idea behind {move}?",
         "{Move}. How did you get there?",
         "What were you looking at when you picked up the {piece}?",
         "Which other move was in the running, and why did this one win?",
         "Can you walk me through it, from the first thing that caught your eye?",
-        "If everything goes your way, what happens next?",
         "What can the {piece} do now that it could not do before?",
-        "What do you expect {foe} to play now?",
-        "I would like to hear the thinking before {foe} answers. Why there?",
         "What made you pick the {piece}?",
         "What did you like about {move}?",
         "Tell me about {move}.",
         "What was the first thing you noticed before you moved?",
+    ),
+    "ask_now": (  # as well, while the game is going on
+        "Before {foe} answers: what was the idea behind {move}?",
+        "If everything goes your way, what happens next?",
+        "What do you expect {foe} to play now?",
+        "I would like to hear the thinking before {foe} answers. Why there?",
         "~From one to ten, how sure are you about {move}? And what would make it a ten?",
+    ),
+    "ask_later": (  # and when the two of them look back
+        "Do you remember the idea behind {move}?",
+        "What did you expect {foe} to play here?",
+        "If everything had gone your way, what was the next move going to be?",
+        "{Move}. What was going through your head?",
+        "How sure were you about {move}?",
     ),
     # The first question about a move that has a character of its own. None of them says what the move was worth.
     "ask_takes": ("You took on {square}. What did you have in mind?", "You took the {taken}. What did you expect {foe} to do?", "What made you take on {square}?", "Was taking on {square} the plan all along, or did it come up just now?"),
@@ -326,6 +335,51 @@ LINES: dict[str, tuple[str, ...]] = {
     "barred_too": (
         "Not the {piece}, by the way: {because}.", "The {piece} could not have done it: {because}.", "The {piece} is out of it, though: {because}.", "As for the {piece}: {because}, so it may not.",
     ),
+    "partly": (
+        "That is part of it.",
+        "There is something in that.",
+        "Yes, in that direction.",
+        "You are close.",
+        "That belongs to it, and there is more.",
+    ),
+    "back_to_it": (  # a hint is asked for after the move was taken back, and nobody has said yet what was wrong with it
+        "Then let us look at your move first.",
+        "Back to your move for a moment.",
+        "First things first: your move once more.",
+        "Let us see what was wrong with it first.",
+    ),
+    "deal": (  # they know what is coming, and not what to do about it
+        "You know now what {foe} wants to do. Which of your moves takes care of it?",
+        "What did you want from your first move? Perhaps another one does that without the trouble.",
+        "Move away, protect, or put something in between. What is possible here?",
+        "What has to be taken care of first, and which piece can do it?",
+        "Take the next move that comes to mind. What does {foe} do to it?",
+        "Which of your pieces can help here?",
+    ),
+    "deal_piece": (
+        "There is a good move with your {piece} on {square}.",
+        "Look at your {piece} on {square}. What could it do?",
+        "Your {piece} on {square} has a good move.",
+        "Try something with your {piece} on {square}.",
+    ),
+    "calm_1": (  # a hint in a position without a trick does not say so yet
+        "What can each side take right now, and what happens after it?",
+        "Which checks are there, for you and for the other side?",
+        "What would the other side play if it were their turn?",
+        "Go round your pieces one by one. Is any of them in danger?",
+        "Which moves would the other side have to answer?",
+    ),
+    "calm_2": (
+        "There is nothing to win here by force. Which of your pieces could stand better?",
+        "I see no trick in this one. What would make your position a little better?",
+        "No tactics here, as far as I can see. Which of your pieces is doing the least?",
+        "This is one of the calm ones. What does your position need?",
+    ),
+    "calm_3": (
+        "Any sound move is right here. Pick one, and tell yourself what it is for.",
+        "There is more than one good answer. Move a piece to a better square, and look at the reply before you let go.",
+        "Do not look for something brilliant. A move that improves one piece and loses nothing is right.",
+    ),
     "who_else": ("Who else is there?", "So who does it?", "Look for another one.", "Who has no such trouble?", "Then it must be another piece. Which one?"),
     # -- was that a good move? (luft/scenes/asked.py)
     "move_best": (
@@ -543,6 +597,14 @@ LINES: dict[str, tuple[str, ...]] = {
         "Then we start there. I had it on my list.",
         "I had that one too.",
         "~We stopped at the same place, you and I.",
+    ),
+    "mine_then": (
+        "Then I choose. This one first.",
+        "All right, then one of mine.",
+        "Then we start with this one.",
+        "Good, then I begin.",
+        "Then look at this with me.",
+        "Then let me show you one.",
     ),
     "others": (
         "I stopped somewhere else. Look.",
@@ -897,6 +959,13 @@ AS_WELL = (
     "That one has a problem too.",
     "There is something wrong with this one as well.",
     "~Same trouble, different move.",
+)
+NOT_YET = (  # nothing goes wrong, but the chance is gone again
+    "That is not it yet.",
+    "There is still something better.",
+    "You can do better than that.",
+    "The better move is still there.",
+    "Not yet. Something better is there.",
 )
 SHARE = (
     "{Share} of the players at your level choose it too.",

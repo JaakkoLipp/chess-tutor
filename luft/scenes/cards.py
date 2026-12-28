@@ -263,16 +263,18 @@ class Cards(Scene):
     def answer_to_it(self) -> Fact | None:
         return self.slipped[1] if self.slipped and not self.done else None
 
-    async def _hint(self, heard: str = "") -> None:
+    async def _hint(self) -> None:
         if not self.facts:
             self.facts = await self._chance()
         self.level, self.hints = min(3, self.level + 1), self.hints + 1
         known, secret = ladder(self.facts, self.level)
-        fresh = tuple(f for f in known if f.reveals == self.level)
-        if not fresh:
-            fresh = (Fact("calm", "verdict", "Look at what each side can take or threaten right now.", 1),)
-        await self.room.tell(Brief(act=f"hint{self.level}", angle="hint", facts=fresh, known=known, secret=secret, heard=heard, ask=True, words=32, names=self.names, now=self.board, before=self.board,
-                                   job="Give them a hint for this position from the facts, and end with a question. Do not say whether there is something to win unless the facts say so."), cues=[draw(fresh) if self.level >= 2 else []])
+        fact = next((f for f in known if f.reveals == self.level), None)
+        if fact:
+            text = self._pick(fact.data["ask"]) if self.level == 1 else f"{fact.text} {self._pick(fact.data['ask'])}"
+        else:  # nothing to find here. The first hint does not say so: in a game nobody would
+            text = self._pick(compose.LINES[f"calm_{self.level}"])
+        await self.room.tell(Brief(act=f"hint{self.level}", job="", by_hand=True, facts=(fact,) if fact else (), known=known, secret=secret, names=self.names, now=self.board, before=self.board, fallback=(text,)),
+                             cues=[[CLEAR, *draw((fact,))] if fact and self.level >= 2 else [CLEAR]])
         await self.room.show()
 
     async def _chance(self) -> list[Fact]:
@@ -327,7 +329,7 @@ class Cards(Scene):
         if heard.intent == "standing":
             return await asked.standing(self, self.board, silent=True)
         if heard.intent in ("hint", "no_idea", "simpler", "threat", "was_it_ok"):
-            return await self._hint(text)
+            return await self._hint()
         if heard.intent == "tell_me":
             return await self._show()
         if heard.intent == "play_on":
