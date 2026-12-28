@@ -427,7 +427,7 @@ def _free_road(look: _Look) -> Iterator[Reason]:
     yield Reason(
         "free_pawn", 1.1, ("Something small of yours has a free road, and this move leaves it standing.", f"It is about {it}.", was),
         (("What do you have that could become more than it is?", "Who has the shortest way to the last row?", f"What does {n.foe} have to stop at all costs?", "Which of your pieces gets stronger with every step?"),
-         (f"What stands in the way of {it}?", f"How many steps does {it} need?", f"Who of {n.owner(look.foe)} pieces can still stop it?", f"What happens if {it} just walks?"), look.ask_mine()),
+         (f"What stands in the way of {it}?", f"How many steps does {it} need?", f"Which of {n.owner(look.foe)} pieces can still stop it?", f"What happens if {it} just walks?"), look.ask_mine()),
         better=f"None of {n.owner(look.foe)} pawns can stop it, and it has {words.number(left)} step{'s' if left > 1 else ''} to go." if left else "", rings=(m.from_square,),
         proof=([["passed", chess.square_name(m.from_square)]], [_on(look.before, m.from_square)], was_proof), better_proof=[["passed", chess.square_name(m.to_square)], ["steps", chess.square_name(m.to_square), left]], here=False)
 

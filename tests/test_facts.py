@@ -170,6 +170,27 @@ def holds(fact: Fact, claim: list) -> bool:
             return balance(played(old, args[0]), old.turn) > balance(old, old.turn)
         case "nothing_free":
             return not free_captures(board)
+        case "captures":
+            return args[0] == sum(board.is_capture(m) for m in board.legal_moves)
+        case "same_kind":
+            return board.piece_type_at(sq[0]) == board.piece_type_at(sq[1]) and board.color_at(sq[0]) != board.color_at(sq[1])
+        case "castles":
+            return board.is_castling(chess.Move.from_uci(args[0]))
+        case "attacked":
+            return board.is_attacked_by(not board.color_at(sq[0]), sq[0])
+        case "at_home":
+            piece, home = board.piece_at(sq[0]), chess.Board().piece_at(sq[0])
+            return piece == home and piece.piece_type in (chess.KNIGHT, chess.BISHOP)
+        case "reaches":
+            return args[1] == sum(board.color_at(s) != board.color_at(sq[0]) for s in board.attacks(sq[0]))
+        case "no_pawns_on":
+            return not any(p.piece_type == chess.PAWN and chess.square_file(s) == chess.square_file(sq[0]) for s, p in board.piece_map().items())
+        case "one_of_them":
+            after = played(with_turn(board, not board.turn), [args[0]])
+            return sum(s in after.attacks(chess.Move.from_uci(args[0]).to_square) and after.color_at(s) == board.turn for s in sq[1:]) == 1
+        case "not_before":  # the position before the opponent's last move
+            old, blow = chess.Board(args[0]), chess.Move.from_uci(args[1])
+            return blow not in old.legal_moves or old.piece_at(blow.to_square) != chess.Board(fact.data["before"]).piece_at(blow.to_square)
         case "nothing_free_for":
             return not free_captures(with_turn(board, COLOURS[args[0]]))
         case "no_checks":

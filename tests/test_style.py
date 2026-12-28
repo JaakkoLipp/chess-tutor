@@ -1,5 +1,8 @@
+import re
+
 import pytest
 
+from luft.board import hints
 from luft.tutor import style
 from luft.tutor.speak import beyond_the_board
 
@@ -79,8 +82,9 @@ def test_every_thinking_error_can_be_said_in_more_than_one_way():
     from luft.tutor.diagnosis import ERRORS
 
     for e in ERRORS.values():
-        assert len(set(e["about_you"])) >= 2 and len(set(e["habit"])) >= 3, e["id"]
-        assert all(t[0].isupper() and t.endswith((".", "?")) for t in (*e["about_you"], *e["habit"]))
+        always, mostly = (set(hints.usable(tuple(e["about_you"]), flags)) for flags in (set(), {"took", "hit", "victim", "pawn"}))
+        assert len(always) >= 3 and len(mostly) >= 5 and len(set(e["habit"])) >= 6, e["id"]
+        assert all(re.match(r"(?:\w+\|)?(?:[A-Z]|\{[A-Z])", t) and t.endswith((".", "?")) for t in (*e["about_you"], *e["habit"]))
 
 
 @pytest.mark.parametrize("text, sounds", [

@@ -240,7 +240,7 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
         "Which lines lead to {sq}, and who stands on them?",
         "Which of {Hs} pieces look at {it}?",
         "Suppose it gets taken on {sq}. What could {V} recapture with?",
-        "Who of {Hs} pieces has {it} in sight?",
+        "Which of {Hs} pieces has {it} in its sights?",
     ),
     "fork": (
         "two|From which square could both be attacked at once?",
@@ -376,11 +376,23 @@ STANDING_ASK: tuple[str, ...] = (
     "What did {foe} want, one move ago?",
 )
 # About a better move that does nothing special, but after which no capture of {foe} wins anything.
-CALM_NOW: tuple[str, ...] = ("{foe} has nothing to take for free now.", "Now {foe} cannot win anything by taking.", "Nothing of yours can be won with a simple capture now.")
+# "some": there are captures. Each of them can be answered by taking back, and none of them wins anything.
+CALM_NOW: tuple[str, ...] = (
+    "some|Whatever {he} takes now, you can take back.",
+    "some|{Foe} can take something, and it wins nothing.",
+    "some|None of {foe}'s captures wins anything now.",
+    "some|If {foe} takes something, you take back.",
+    "!some|There is nothing {foe} can take now.",
+    "!some|{Foe} cannot take anything at all now.",
+    "{Foe} has nothing to take for free now.",
+    "Nothing of yours is hanging now.",
+)
 CALM: tuple[str, ...] = (
+    "some|Whatever {foe} takes then, you can take back.",
+    "some|None of {foe}'s captures wins anything after that.",
+    "!some|There is nothing {foe} can take after that.",
     "After that {foe} has nothing to take for free.",
-    "Then {foe} cannot win anything by taking.",
-    "Nothing of yours can be won with a simple capture then.",
+    "Nothing of yours is hanging after that.",
 )
 # The end of a line that is played out. {Who} is "You" or a name; {lost} and {got} are what each side has given.
 NO_RETAKE: tuple[str, ...] = ("{Who} cannot recapture.", "{Who} cannot take back there.", "There is nothing {who} can take back with.", "{Who} cannot take back.", "Nothing can take back there.", "No piece can recapture.")

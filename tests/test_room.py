@@ -87,6 +87,11 @@ class Desk:
     def last(self) -> str:
         return " ".join(b["text"] for b in [m for m in self.got if m["t"] == "tutor"][-1]["beats"])
 
+    @property
+    def written(self) -> str:
+        """The last beat as it stands in the program, without the short forms."""
+        return self.room.store.recent(n=1)[0]
+
 
 async def test_mating_move_ends_the_game_and_she_says_so(analyst):
     d = Desk(analyst)
@@ -236,11 +241,11 @@ async def test_their_own_explanation_is_kept_and_answered(analyst):
     await d.say("um, honestly? i looked at what his knight could take before i moved")
     assert d.acts[-1] == "kept"
     assert d.room.store.value("select text from notes where kind='takeaway'") == "I looked at what his knight could take before i moved"
-    assert d.last in moment._lines(f"look_{moment.diagnosis.error}"), d.last
+    assert d.written in moment._lines(f"look_{moment.diagnosis.error}"), d.last
     d = Desk(analyst)
     await _queen_lost_for_nothing(d)
     await d.say("honestly i was only staring at my own attack")
-    assert d.last in compose.lines("knows_it"), d.last
+    assert d.written in compose.lines("knows_it"), d.last
 
 
 async def test_a_sentence_about_a_piece_that_is_not_there_is_not_kept(analyst):
@@ -318,7 +323,7 @@ async def test_an_objection_is_weighed_and_answered(analyst):
     await d.say("hmm. the knight hits the queen though?")  # so it does, and it does not help
     assert d.acts[-1] == "weighed" and "Tomasz" not in d.last and "queen takes your bishop on e5" in d.last
     await d.say("my knight protects the bishop on e5")
-    assert d.acts[-1] == "weighed" and "knight on" in d.last and "does not defend" in d.last
+    assert d.acts[-1] == "weighed" and "knight on" in d.last and "doesn't defend" in d.last
 
 
 async def test_a_recapture_that_does_not_exist_is_not_confirmed(analyst):
@@ -428,7 +433,7 @@ async def test_the_right_square_and_the_wrong_piece(analyst):
     while top.stage in ("ask", "probe"):
         await d.say("it was just standing there")
     await d.say("his bishop just takes my rook on h7")
-    assert "does not reach h7" in d.last and "found" not in d.acts and top.stage == "hint"
+    assert "doesn't reach h7" in d.last and "found" not in d.acts and top.stage == "hint"
     await d.say("oh, his rook takes my rook")
     assert "found" in d.acts
 
@@ -522,7 +527,7 @@ async def test_a_guess_gets_a_word_before_the_next_hint(analyst):
     n = len(d.got)
     await d.say("Hmm, I'm not seeing anything scary yet. Is he hitting back with a pawn or something?")
     beats = [b["text"] for m in d.got[n:] if m["t"] == "tutor" for b in m["beats"]]
-    assert "pawn" in beats[0] and any(x in beats[0] for x in ("Not with", "not a", "not what")) and len(beats) == 2, beats
+    assert "pawn" in beats[0] and any(x in beats[0] for x in ("Not with", "not a", "isn't what", "isn't a")) and len(beats) == 2, beats
 
     d = Desk(analyst)
     await _talk_about(d, "1kr2b1r/pp1q4/3p4/P2PpN1p/1P3p2/3Q1P2/6PP/R4RK1 b - - 0 23", "b7b6", "just moved it")

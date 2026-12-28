@@ -13,6 +13,7 @@ from datetime import datetime
 
 import chess
 
+from luft.board.cause import Cause, cause
 from luft.board.model import Verdict
 from luft.opponents.roster import EVERYONE
 from luft.store.db import Store
@@ -24,7 +25,7 @@ NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight",
 # What went wrong, as the end of the sentence "On Tuesday, against Rosa, ...".
 # What was wrong in an old moment, for the end of a sentence. {a} and {b} are pieces with their squares, from the stored row.
 HAPPENED = {
-    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "nobody looked after your {a} well enough", "your {a} needed more protection than it had", "you left a piece without enough protection"),
+    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "your {a} needed more protection than it had", "you left a piece without enough protection"),
     "fork": ("one move hit your {a} and your {b} at once", "your {a} and your {b} were hit by one and the same move", "your {a} and your {b} could be attacked with a single move", "one enemy move hit two of your pieces at once"),
     "pin": ("your {a} was pinned and could not help you", "your {a} was tied to its line", "your {a} could not leave its line", "a pinned piece could not help you"),
     "skewer": ("your {a} had to step aside, and there was something behind it", "your bigger piece had to step aside and the one behind it fell"),
@@ -128,8 +129,26 @@ def _mistake(store: Store, row: dict) -> Memory:
     board = chess.Board(row["fen"])
     move = chess.Move.from_uci(row["played"])
     return Memory(f"m{row['id']}", "mistake", text, w, foe, (row["id"],), {
-        "idea": row["idea"], "what": what, "family": row["family"], "game": row["game"], "fen": row["fen"], "move_number": board.fullmove_number,
+        "idea": row["idea"], "what": what, "cause": _cause(board, move, row.get("reply")), "family": row["family"], "game": row["game"], "fen": row["fen"], "move_number": board.fullmove_number,
         "san": board.san(move) if move in board.legal_moves else row["played"], "solved": bool(row["solved"])})
+
+
+def _cause(board: chess.Board, move: chess.Move, reply: str | None) -> Cause | None:
+    if not reply or move not in board.legal_moves:
+        return None
+    after, blow = board.copy(), chess.Move.from_uci(reply)
+    after.push(move)
+    return cause(board, move, blow) if blow in after.legal_moves else None
+
+
+def same_way(store: Store, idea: str, kind: str, not_game: int | None = None) -> Memory | None:
+    """An earlier mistake that really has something in common with this one. Two forks have, and two weak back ranks. That a piece
+    was not protected well enough says nothing yet: then the way it came about (`kind`, luft/board/cause.py) has to be the same."""
+    for m in similar(store, idea, not_game, 12):
+        old = m.data["cause"]
+        if m.foe and (idea not in ("loose", "quiet") or old and old.kind == {"made": "before"}.get(kind, kind)):
+            return m
+    return None
 
 
 def similar(store: Store, idea: str, not_game: int | None = None, limit: int = 1) -> list[Memory]:
@@ -241,7 +260,7 @@ _TOLD = re.compile(
     r"(?<!\bdid )(?<!\bdo )(?<!\bif )(?<!\bif, )(?<!\bwould )(?<!\bcould )(?<!\bshould )(?<!\bcan )(?<!\bwhen )(?<!\bwhat )(?<!\bbefore )(?<!\bhad )(?<!\bhave )"
     r"\byou(?:'ve| have|'d| had)? (?:just |also |already |only )?(?:said|say|told me|tell me|mentioned|mention|wrote|write|called it|call it|described|admitted|admit|claimed|claim|promised)\b"
     r"(?! (?:nothing|it|so|that|that one|yes|no)\b\s*(?:[.,?!]|$))([^.?!]*)", re.I)
-_ECHO = re.compile(r"(?:^|(?<=[.?!] ))([^.?!]{2,70}), you (?:just )?(?:said|say|told me|called it)\b", re.I)  # "Ordinary, you said."
+_ECHO = re.compile(r"(?:^|(?<=[.?!] ))([^.?!]{2,70}), you (?:just )?(?:said|say|told me|called it)\b(?!:)", re.I)  # "Ordinary, you said."
 _QUOTE = re.compile(r"[\"“']([^\"”']{3,})[\"”'](?=[\s.,?!:;]|$)")
 _COMMON = frozenset(("a an the and or but so to of in on at for with from by as is are was were be been it its this that these those there here i you he she they we me my your his her their our him them "
                      "do does did done have has had will would can could should not no yes just only also then when what which who how why if about like want wants wanted going go get got some any all one thing move moves moved "

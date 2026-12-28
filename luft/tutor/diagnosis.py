@@ -16,6 +16,7 @@ from pathlib import Path
 
 import chess
 
+from luft.board import hints
 from luft.board.model import VALUE, Fact, Verdict
 from luft.tutor.listen import Heard
 
@@ -336,13 +337,21 @@ def question(d: Diagnosis, told: Iterable[str] = ()) -> tuple[str, ...]:
     return tuple(q for q in asks if not _REPLY.search(q)) or asks if {"expected", "line"} & set(told) else asks
 
 
+def told_before(error: str) -> re.Pattern:
+    """Finds the lines in which she has named this thinking error, whatever pieces stood in them."""
+    said = (t.partition("|")[2] or t for t in ERRORS[error]["about_you"])
+    return re.compile("|".join(re.sub(r"\\\{\w+\\\}", ".{1,40}?", re.escape(t[:-1])) for t in said), re.I)
+
+
 # -- the result --------------------------------------------------------------------------------------------------------------
 
 
-def fact(d: Diagnosis, pick=lambda options: options[0]) -> Fact:
+def fact(d: Diagnosis, pick=lambda options: options[0], fill: dict[str, str] | None = None, flags: set[str] = frozenset()) -> Fact:
     """What Maren may say about how the move came about. It rests on the student's own words, the board and the clock.
-    When those do not settle it, she says nothing about the student and only passes on the habit. `pick` chooses the wording."""
+    When those do not settle it, she says nothing about the student and only passes on the habit. `pick` chooses the wording;
+    `fill` and `flags` are the pieces and the circumstances of this moment, for the lines that name them."""
     e = ERRORS[d.error]
-    habit, about = d.habit or pick(e["habit"]), pick(e["about_you"])
+    about = [t for t in hints.usable(tuple(e["about_you"]), set(flags)) if set(re.findall(r"\{(\w+)\}", t.lower())) <= set(fill or {})]
+    habit, about = d.habit or pick(e["habit"]), pick([hints.fill(t, fill or {}) for t in about])
     text = f"{about} {habit}" if d.clear else habit
     return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": habit, "about": about, "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})

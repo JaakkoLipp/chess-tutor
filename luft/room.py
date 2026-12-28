@@ -28,6 +28,7 @@ from luft.tutor import compose, person
 from luft.tutor.listen import Heard, listen
 from luft.tutor.llm import LLM
 from luft.tutor.speak import Brief, Said, Writer
+from luft.tutor.spoken import spoken
 
 log = logging.getLogger("luft.room")
 Send = Callable[[dict], Awaitable[None]]
@@ -119,7 +120,7 @@ class Room:
     def log(self, n: int = 40) -> list[dict]:
         """The last lines, for a browser that has just opened. `now` marks those that belong to what is going on."""
         rows = self.store.rows("select id, who, text, at, scene, act from said order by id desc limit ?", n)
-        return [r | {"now": r["id"] > self.began} for r in rows[::-1]]
+        return [r | {"text": spoken(r["text"]) if r["who"] == "maren" else r["text"], "now": r["id"] > self.began} for r in rows[::-1]]
 
     async def erase(self) -> None:
         """Start again with somebody she has never met."""
@@ -265,10 +266,12 @@ class Room:
         return said
 
     async def _say(self, brief: Brief, said: list[Said], cues: list[list[dict]] | None) -> None:
+        """Her lines are stored written out, so that they can be compared, and go out the way they are spoken."""
         beats = []
         for i, s in enumerate(said):
             self.store.said("maren", s.text, brief.act, self.top.name, self.top.game_id)
-            beats.append({"text": s.text, "by": s.source, "audio": self._clip(s.text), "cues": cues[i] if cues and i < len(cues) else draw(s.facts)})
+            text = spoken(s.text)
+            beats.append({"text": text, "by": s.source, "audio": self._clip(text), "cues": cues[i] if cues and i < len(cues) else draw(s.facts)})
         self.busy = False
         await self.send({"t": "tutor", "id": uuid.uuid4().hex[:8], "act": brief.act, "beats": beats})
 

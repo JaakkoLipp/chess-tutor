@@ -95,7 +95,7 @@ async def test_a_question_does_not_wait_for_the_model(analyst):  # noqa: F811
     await d.say("what opening is this?")
     assert d.acts[-1] == "looked" and "Italian Game" in d.last
     await d.say("whose turn is it")
-    assert d.last == "It is your move."
+    assert d.last == "It's your move."
     await d.say("is my knight on f3 safe?")
     assert d.acts[-1] == "weighed"
     await d.say("how does the knight move?")
@@ -126,7 +126,7 @@ async def test_what_they_should_find_is_not_told(analyst):  # noqa: F811
     await d.say("what attacks my queen on g4?")
     assert d.acts[-1] == "looked" and "knight" not in d.last and moment.level == 1
     await d.say("whose turn is it?")
-    assert d.last == "It is Tomasz's move."
+    assert d.last == "It's Tomasz's move."
 
 
 async def test_who_has_told_their_idea_is_not_asked_for_it_again(analyst):  # noqa: F811

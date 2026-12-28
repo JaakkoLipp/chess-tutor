@@ -24,14 +24,20 @@
       "Before you choose a move, pretend it is their turn and name the move they would love to play.",
       "When you have found your move, turn the board round in your head and look for theirs.",
       "First their best move, then yours. In that order.",
-      "Ask one question before every move: what would I do if I were sitting over there?"
+      "Ask one question before every move: what would I do if I were sitting over there?",
+      "Once you know your move, go round their pieces one by one: can any of them do something about it?",
+      "Checks and captures for the other side first, then your own idea. It takes five seconds.",
+      "Play their next move in your head before you play yours."
      ],
      "about_you": [
       "You were busy with your own idea and did not ask what the other side could do.",
       "You were looking at your own move, and not at the answer to it.",
       "You saw what you could do. What could be done to you did not come up.",
       "Your eyes were on your own half of the story.",
-      "You thought about your own move, and the other side did not come up."
+      "You thought about your own move, and the other side did not come up.",
+      "You asked what your {mover} could do, and not what {foe} could do then.",
+      "hit|Your own idea was on your mind, and {foe}'s {striker} was not.",
+      "victim|While you were looking at your own idea, {foe}'s {striker} was looking at your {victim}."
      ]
     },
     {
@@ -54,13 +60,19 @@
       "After each of their moves, say what it attacks, what it opens and what it leaves behind.",
       "Every move of theirs is a sentence. Read it before you answer.",
       "Before you go on with your plan, ask what their last move can do that they could not do before.",
-      "Their last move is the first thing to look at, every time."
+      "Their last move is the first thing to look at, every time.",
+      "Start every move with the same question: why did they play that?",
+      "Look at the square the last piece came from as well as the one it went to.",
+      "Name what their last move threatens, out loud if you like. If it is nothing, say that, and go on."
      ],
      "about_you": [
       "You did not ask what the other side's last move had changed.",
       "You carried on as if the last move had not been played.",
       "The move before yours had changed something, and you went past it.",
-      "You did not stop to ask what the last move had done."
+      "You did not stop to ask what the last move had done.",
+      "You went on with your own plan, and {foe}'s last move got no answer.",
+      "{Foe} had just moved, and you did not ask what it was for.",
+      "made|What hit you was only possible since {foe}'s last move, and you did not ask what that move had changed."
      ]
     },
     {
@@ -83,13 +95,19 @@
       "Before you lift a piece, ask what it stops doing.",
       "Every piece that moves leaves something behind. Look there first.",
       "Ask the old square before the new one: what was this piece holding together?",
-      "Before a piece moves, look at everything it touches now."
+      "Before a piece moves, look at everything it touches now.",
+      "Give every piece a job in your head. Before one of them moves, ask who takes over.",
+      "Look at the square a piece leaves for as long as at the one it goes to.",
+      "When a piece wants to move, ask its neighbours first whether they can do without it."
      ],
      "about_you": [
       "You looked at where the piece was going and not at what it was guarding.",
       "The piece had a job where it stood, and you took it away without noticing.",
       "You saw the new square and forgot the old one.",
-      "The piece was holding something, and you moved it away."
+      "The piece was holding something, and you moved it away.",
+      "left|Your {mover} was protecting the {victim} on {land}, and you only looked at where it was going.",
+      "left_square|Your {mover} was covering {land}, and you only looked at where it was going.",
+      "The {mover} was busy on {start}, and you gave it something else to do."
      ]
     },
     {
@@ -111,13 +129,19 @@
      "habit": [
       "Last look before you move: the four corners and the long lines.",
       "Follow every long line to its end, also the ones that start at the edge.",
-      "Bishops, rooks and queens do their damage from far away. Find them first."
+      "Bishops, rooks and queens do their damage from far away. Find them first.",
+      "Put a finger on each of their bishops, rooks and queens, and slide it along until it hits something.",
+      "Before you move, look once at the side of the board where nothing seems to happen.",
+      "When a square looks safe, check it from all eight directions, right to the edge."
      ],
      "about_you": [
       "The piece that hit you stood far away, and you did not look that far.",
       "You checked what was close by, and the trouble came from the other end of the line.",
       "You looked at the pieces nearby, and it came from far away.",
-      "A piece at the other end of the board did it, and you had not looked there."
+      "A piece at the other end of the board did it, and you had not looked there.",
+      "hit|{Foe}'s {striker} did it from {by}, and you had not followed the line that far.",
+      "hit|You had looked around your own pieces, and the {striker} stood on {by}.",
+      "The line was long, and you looked at the near end of it."
      ]
     },
     {
@@ -139,13 +163,19 @@
      "habit": [
       "List their threats, worst one first, and work out the scary one instead of only fearing it.",
       "When a move of theirs worries you, play it out in your head. Often it does nothing.",
-      "Before you defend something, ask what happens if you do not."
+      "Before you defend something, ask what happens if you do not.",
+      "Ask of every threat: what if I let it happen? The one with the worst answer comes first.",
+      "When you have found one threat, look for a second one before you answer.",
+      "Name the thing you are afraid of, and check whether it really works."
      ],
      "about_you": [
       "You defended against something, but it was not the thing that was really in danger.",
       "You dealt with a threat that was not the real one.",
       "You were worried about the wrong thing.",
-      "You were looking at one threat, and another one hit you."
+      "You were looking at one threat, and another one hit you.",
+      "hit|You dealt with one danger, and {foe}'s {striker} was the other one.",
+      "You answered the first threat you saw, and not the worst one.",
+      "What you were afraid of was not what happened."
      ]
     }
    ]
@@ -173,13 +203,19 @@
       "Go one move further than feels necessary, until nobody has a check or a capture left.",
       "When a line looks good, that is the moment to look one move further.",
       "Do not stop looking while something can still be taken.",
-      "At the end of a line, ask once more: and what now?"
+      "At the end of a line, ask once more: and what now?",
+      "Give them the last word in every line: what do they do at the very end of it?",
+      "When you have seen three moves, see the fourth as well. It is often the one that matters.",
+      "A line is finished when nobody can take or give check any more, and not before."
      ],
      "about_you": [
       "You followed the line, and stopped one move too early.",
       "You looked ahead, and the looking ended one move before the trouble began.",
       "The line in your head was one move too short.",
-      "You saw the first moves of the line, and not the one that mattered."
+      "You saw the first moves of the line, and not the one that mattered.",
+      "You stopped at the point where it looked good for you.",
+      "hit|Your line ended before {foe}'s {striker} had its turn.",
+      "You had the beginning right, and the end was missing."
      ]
     },
     {
@@ -201,13 +237,19 @@
       "Look for the reply you would like least, and answer that one first.",
       "Do not ask what they will probably play. Ask what would hurt.",
       "When you expect a move, look for a second one they could play instead.",
-      "Ask for a second reply before you trust the first one."
+      "Ask for a second reply before you trust the first one.",
+      "Give them the best move you can find, not the one that suits you.",
+      "Have two answers in your head before you move: the one you want, and the one you fear.",
+      "When you catch yourself thinking that they have to do something, check whether they really do."
      ],
      "about_you": [
       "You counted on one particular reply, and there was another.",
       "You had an answer in mind for them, and nobody has to give the answer you want.",
       "You planned for the reply you were hoping for.",
-      "You were sure of the answer you would get, and there was another one."
+      "You were sure of the answer you would get, and there was another one.",
+      "You had prepared for one answer, and {foe} had another.",
+      "You played {foe}'s move for {him}, and {he} had a different one.",
+      "You looked at the answer you expected, and it was not the only one."
      ]
     },
     {
@@ -230,12 +272,18 @@
       "Count it out loud, cheapest piece first, and add up what each side has lost.",
       "Count the attackers, count the defenders, then look at who has to start.",
       "Take it apart one capture at a time, and say who is ahead after each.",
-      "Before you count, find every piece that looks at the square, on both sides."
+      "Before you count, find every piece that looks at the square, on both sides.",
+      "Count in pawns: three for a knight or a bishop, five for a rook, nine for the queen. Then compare both sides.",
+      "Go through it capture by capture, and after each one ask who would be happy to stop there.",
+      "Do not forget the piece that stands behind another one on the same line. It counts, too."
      ],
      "about_you": [
       "You counted who takes what, and the count was off.",
       "You did the counting, and it did not come out right.",
-      "You trusted the count, and the count was wrong."
+      "You trusted the count, and the count was wrong.",
+      "You went into the exchange before the counting was finished.",
+      "Counting was the right idea, and the sum came out wrong.",
+      "victim|On {land} the numbers were against you, and your count said something else."
      ]
     },
     {
@@ -256,12 +304,18 @@
      "habit": [
       "At the end of a line, say where the moved pieces stand now, then look at it as if someone had just shown you the position.",
       "Two moves that you can really see are worth more than five that you cannot.",
-      "After every move in your head, stop and say what has moved."
+      "After every move in your head, stop and say what has moved.",
+      "Say each move of a line to yourself with its square. What you have said, you do not forget so easily.",
+      "When the picture gets blurred, stop there and judge that position. Do not go on in the fog.",
+      "Before you play a move you have calculated, look at the real board once more, not at the one in your head."
      ],
      "about_you": [
       "Somewhere in the line you lost track of where the pieces stood.",
       "The board in your head was not the board you would have got.",
-      "In your head one of the pieces stood somewhere else."
+      "In your head one of the pieces stood somewhere else.",
+      "You judged a position that was not quite the one you would have got.",
+      "One piece in your line was not where you saw it.",
+      "Somewhere on the way the picture in your head and the real board went apart."
      ]
     },
     {
@@ -282,12 +336,18 @@
      "habit": [
       "At every step of a line, look for a check or a bigger capture before the answer you expect.",
       "Nobody has to take back. Ask what else they could do first.",
-      "When you take something, look for their checks before you count on the recapture."
+      "When you take something, look for their checks before you count on the recapture.",
+      "After every capture in your line, ask whether they must take back, or whether they have something bigger first.",
+      "Look for their checks in the middle of an exchange, not only at the end of it.",
+      "An exchange can be interrupted. Ask after each capture who could stop and do something else."
      ],
      "about_you": [
       "You expected them to take back, and there was something better in between.",
       "You took it for granted that they had to take back.",
-      "You were sure they would take back, and they did something else first."
+      "You were sure they would take back, and they did something else first.",
+      "You took something, and in your head it had already been taken back.",
+      "You had the recapture in mind, and {foe} was not obliged to play it.",
+      "hit|{Foe}'s {striker} had something better to do than to take back."
      ]
     }
    ]
@@ -316,13 +376,19 @@
       "Make a threat only if your piece is better placed even after they answer it.",
       "Assume they see it. Is your piece still on a good square then?",
       "The best threats are good moves that happen to threaten something.",
-      "When you threaten something, look at your own piece: would you want it there without the threat?"
+      "When you threaten something, look at your own piece: would you want it there without the threat?",
+      "Count your threat as already answered. What has the move done for you then?",
+      "Look for a move that is useful twice: it threatens something, and it puts the piece on a better square.",
+      "Before you threaten something, find their simplest answer. If that answer helps them, look for another move."
      ],
      "about_you": [
       "You made a threat, and once it is answered the piece stands no better than before.",
       "You made a threat and did not ask what comes after the answer to it.",
       "You wanted the threat, and the square came second.",
-      "You made a threat that could simply be answered."
+      "You made a threat that could simply be answered.",
+      "Your {mover} went there for the threat, and a threat can be answered.",
+      "You asked what the move attacks, and not what it does once {foe} has answered.",
+      "The threat was the whole point of the move, and {foe} could deal with it."
      ]
     },
     {
@@ -342,15 +408,21 @@
      ],
      "clarifying_question": "Which of your pieces were helping with that attack?",
      "habit": [
-      "Count the pieces on both sides near the target. If they have more, bring a friend before you attack.",
+      "Count the pieces on both sides near the target. If they have more, bring another one first.",
       "Before you attack, ask which piece comes next. If there is none, wait.",
-      "Bring your last piece into play before the first one attacks."
+      "Bring your last piece into play before the first one attacks.",
+      "Before the first check, count the pieces that can join in within two moves.",
+      "If the attack only works when they make a mistake, bring one more piece and ask again.",
+      "Put your pieces on good squares first. An attack that is ready is easy to play."
      ],
      "about_you": [
       "You attacked with too few pieces.",
       "You went in before the others were ready to help.",
       "You went in, and nobody came along.",
-      "You attacked with one piece, and one piece was not enough."
+      "You attacked with one piece, and one piece was not enough.",
+      "You sent the {mover} ahead, and the rest did not follow.",
+      "The attack was one piece strong.",
+      "You started the attack before the pieces for it were there."
      ]
     },
     {
@@ -373,13 +445,19 @@
       "Before a swap, say who likes the board better afterwards. When you are ahead it is usually you, when you are behind it is usually them.",
       "Before you trade, compare the two pieces. Which one is doing more?",
       "A swap is a move like any other: ask what it does for you.",
-      "Ask what is left on the board after the trade, not what comes off."
+      "Ask what is left on the board after the trade, not what comes off.",
+      "Ask which of the two pieces you would rather keep. If it is yours, do not offer it.",
+      "When you are ahead, trade pieces. When you are behind, keep them on.",
+      "Before you trade, look at who takes back, and where that piece ends up."
      ],
      "about_you": [
       "You traded without asking who would be happier afterwards.",
       "You swapped because you could, and not because it did something for you.",
       "You traded, and did not ask what the trade would leave you with.",
-      "The trade was there, so you took it."
+      "The trade was there, so you took it.",
+      "You swapped pieces, and what was left did not get a look.",
+      "The trade was possible, and that was the only reason for it.",
+      "You gave and took, and did not ask which of the two pieces was the better one."
      ]
     },
     {
@@ -401,13 +479,19 @@
      "habit": [
       "When nothing is going on, find your laziest piece and give it a job.",
       "No plan? Look for the piece you would miss least, and bring it somewhere useful.",
-      "When you do not know what to do, ask which of your pieces is unhappy where it stands."
+      "When you do not know what to do, ask which of your pieces is unhappy where it stands.",
+      "Finish this sentence before you move: I play this because. If you cannot, look for another move.",
+      "Three things to do when nothing is going on: bring out a piece, castle, put a rook on an open file.",
+      "Ask each of your pieces what it is doing. The one without an answer moves next."
      ],
      "about_you": [
       "The move had no real job to do.",
       "You moved because it was your turn.",
       "There was no idea behind the move, and that happens to everybody.",
-      "You had no plan there, so the move had none either."
+      "You had no plan there, so the move had none either.",
+      "You looked for a move, and not for something to do.",
+      "The move did not want anything, and so it did not get anything.",
+      "You played a move that was possible, and did not ask what it was for."
      ]
     },
     {
@@ -428,13 +512,19 @@
      "habit": [
       "Before you touch a pawn near your king, name the squares it stops guarding.",
       "Pawns do not go back. Ask twice before you push one that stands near your king.",
-      "When you want to push a pawn near your king, look for another way first."
+      "When you want to push a pawn near your king, look for another way first.",
+      "Before a pawn near your king moves, look at your king from the outside: which line would they like to have open?",
+      "Count the pawns in front of your king before one of them goes.",
+      "When a pawn move near your king looks harmless, ask which check it makes possible."
      ],
      "about_you": [
       "The move opened up your own king.",
       "You pushed a pawn that your king was glad to have where it was.",
       "The pawn you pushed was covering your king.",
-      "That pawn was part of the shelter around your king."
+      "That pawn was part of the shelter around your king.",
+      "pawn|The pawn from {start} cannot go back, and your king had been glad of it.",
+      "You looked at what the move does in front, and not at what it opens behind it.",
+      "Your king lost some of its cover with that move."
      ]
     }
    ]
@@ -461,13 +551,19 @@
      "habit": [
       "When something gets taken, hands off for one breath: is there anything better than taking back?",
       "Taking back is usually right. Check it anyway, every time.",
-      "Before you take back, look for a check or a bigger capture."
+      "Before you take back, look for a check or a bigger capture.",
+      "When they take something, count to five before you touch anything.",
+      "A recapture can wait one look: first every check, then every other capture, then take back.",
+      "When there are two ways to take back, compare them. One of them is usually better."
      ],
      "about_you": [
       "You took back without looking for anything else.",
       "Something was taken, and your hand answered before you did.",
       "You took back at once, as one does.",
-      "You took back before you had looked at anything else."
+      "You took back before you had looked at anything else.",
+      "{Foe} took, you took back, and the rest of the board did not get a look.",
+      "The recapture was the first move you saw, and the last one you looked at.",
+      "You took back out of habit, and there was time to look."
      ]
     },
     {
@@ -488,12 +584,18 @@
      "habit": [
       "Something free is a question: what do they get if you take it?",
       "When a present lies on the board, look for the string that is tied to it.",
-      "Before you take something, look at where your piece ends up, and who is waiting there."
+      "Before you take something, look at where your piece ends up, and who is waiting there.",
+      "Before you take something for nothing, look for the reason it was left there. If you find none, take it.",
+      "After a capture your piece stands on a new square. Ask who can reach it there.",
+      "When something is free, look twice: once at the thing, once at everything that looks at it."
      ],
      "about_you": [
       "You took something because it was free, and did not ask why it was free.",
       "You saw it lying there and took it, and did not ask who had left it there.",
-      "You took what was free, and the question why it was free did not come up."
+      "You took what was free, and the question why it was free did not come up.",
+      "took|The {taken} looked free, and you did not ask what it would cost.",
+      "took|You saw a {taken} to take, and not what {foe} would get for it.",
+      "into_guard|The {taken} on {land} had a protector, and you did not look for one."
      ]
     },
     {
@@ -514,13 +616,18 @@
      "habit": [
       "When you like a move, sit on your hands and find a second one to compare it with.",
       "One move is not a choice. Find a second one first.",
-      "Before you play a good move, ask whether there is a better one."
+      "Before you play a good move, ask whether there is a better one.",
+      "Name two moves before you play one. It does not matter how quickly.",
+      "Ask two things about your move: what is the best thing about it, and what is the worst?",
+      "The first move you see is a suggestion. Let a second one argue with it."
      ],
      "about_you": [
       "You played the first move that came up and did not compare it with another.",
       "The first idea was the only one you looked at.",
       "You liked the move, and there the looking stopped.",
-      "You had one idea and played it."
+      "You had one idea and played it.",
+      "The {mover} move was the first that came to mind, and you did not look for a second.",
+      "You found one move and stopped looking for others."
      ]
     },
     {
@@ -541,13 +648,18 @@
      "habit": [
       "After you win something, make the next look your longest: what do they still have?",
       "When you are winning, ask what could still go wrong, and stop that first.",
-      "The further you are ahead, the more careful you can afford to be."
+      "The further you are ahead, the more careful you can afford to be.",
+      "When you are ahead, look for their best move first, every time. Yours will still be there.",
+      "Being ahead is the best moment to be boring: protect everything, then trade pieces.",
+      "When it feels won, ask what they would need for a comeback, and do not let them have it."
      ],
      "about_you": [
       "You were ahead and stopped looking so closely.",
       "The game felt won, and you looked away for a moment.",
       "You were winning, and it felt finished.",
-      "You were ahead, and the looking got shorter."
+      "You were ahead, and the looking got shorter.",
+      "You were ahead, and did not ask any more what {foe} could still do.",
+      "The lead was there, and the last check was missing."
      ]
     },
     {
@@ -568,13 +680,18 @@
      "habit": [
       "After a setback, take one long look before anything else, as if someone had just handed you this position.",
       "When something has gone wrong, do nothing for ten seconds. Then look at the board as it is now.",
-      "What is gone is gone. Start again from the position in front of you."
+      "What is gone is gone. Start again from the position in front of you.",
+      "After something goes wrong, count the pieces on both sides once. Then you know what game you are playing now.",
+      "Get up, sit down again, and look at it as if it were somebody else's game.",
+      "The move after a mistake is the one to take your time over."
      ],
      "about_you": [
       "Your head was still on the move before.",
       "You were still with the last move when you played this one.",
       "You were still annoyed about what had happened before.",
-      "Something had just gone wrong, and it was still on your mind."
+      "Something had just gone wrong, and it was still on your mind.",
+      "The last thing that went wrong was still sitting at the board with you.",
+      "The move before had not let go of you yet."
      ]
     }
    ]

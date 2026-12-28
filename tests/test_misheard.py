@@ -53,7 +53,7 @@ TRADE = ("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9", "e
     (PIN, "Oh, the bishop on g4 could take on f6, right? It's on the diagonal from there.", "retry", "The bishop on g4 is yours. Rosa's is on g5."),
     (CENTRE, "His bishop takes d5. I only counted the pawns and knights around that square \u2014 the bishop on g2 was on a diagonal I didn't include.", "retry", "On g2 stands Tomasz's pawn, not a bishop."),
     # Pieces that are not there, or not theirs.
-    (WON, "Right, she's the one with the knight. So my pawn on d4 takes on e3, then it's her knight on f5 that gets taken for free.", "hint", "There is no knight on the board any more."),
+    (WON, "Right, she's the one with the knight. So my pawn on d4 takes on e3, then it's her knight on f5 that gets taken for free.", "hint", "There's no knight on the board any more."),
     (WON, "The pawn on e3? No wait, it's her pawn on d4... no, I mean my pawn on d4 takes back on e3, and that's it, right?", "retry", "The pawn on d4 is Rosa's."),
     (KING, "No clue, honestly. Maybe my knight? It's been sitting there a while.", "hint", "You have no knight any more."),
     # A half of the answer is a half of the answer.
