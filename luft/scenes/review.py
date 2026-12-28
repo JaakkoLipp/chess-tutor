@@ -25,6 +25,7 @@ LOST = 20  # a chance to win below which a game counts as decided
 _FINE = re.compile(r"\bopening\b[^.?!]{0,30}\b(?:fine|good|ok|okay|well|alright|great|comfortable|level|equal|nice)\b|\b(?:fine|good|ok|okay|comfortable|at home|happy|liked)\b[^.?!]{0,30}\bopening\b", re.I)
 _SPOT = re.compile(r"\b(?:when|where|after|before|opening|end ?game|middle ?game|(?:first|last|\d+(?:th|st|nd|rd)?) moves?|move \w+|lost|took|takes?|attack\w*|check\w*|mat(?:e|ed|ing)|trad\w*|castl\w*|blunder\w*|mistake)\b", re.I)
 _THAT_ONE = re.compile(r"\b(?:again|once more|this one|that one|the same)\b", re.I)
+_EVERYTHING = re.compile(r"^\W*(?:(?:oh|well|hm+|um+|honestly|uh|probably|i think|maybe|like)\W+)*(?:all of (?:it|them)|everything|the (?:whole|entire) (?:game|thing)|every move|everywhere|all(?: the time)?|(?:from )?start to finish)\b", re.I)
 _NOT_FINE = re.compile(r"\b(?:not|n't|never|bad|badly|lost|wrong|worse)\b[^.?!]{0,20}\bopening\b|\bopening\b[^.?!]{0,20}\b(?:not|n't|bad|badly|lost|wrong|worse)\b", re.I)
 
 
@@ -234,7 +235,7 @@ class Review(Scene):
         if heard.intent == "question" and glossary.find(text) and not asked.points(text):  # "how do I count a trade?" is about chess, and not about a move of this game
             return await talk.reply(self, heard)
         i = asked.named(text, self.board_at(0), self.moves, self.who, dict(enumerate(json.loads(self.g["curve"])))) if heard.intent not in ("quiet", "goal", "progress", "standing", "play_on") and (heard.intent != "why_not" or not heard.mentions) else None
-        if heard.intent in ("progress", "standing", "question") and (re.search(r"\bi play(?:ed)?\b|\bmy (?:game|play)\b|\bthe game\b", text, re.I) or heard.intent == "standing" and self.ply == len(self.moves)):
+        if (self.at >= 0 or not _EVERYTHING.search(text)) and heard.intent in ("progress", "standing", "question") and (re.search(r"\bi play(?:ed)?\b|\bmy (?:game|play)\b|\bthe game\b", text, re.I) or heard.intent == "standing" and self.ply == len(self.moves)):
             return await self._tally()
         if heard.intent == "was_it_ok" and i is None:
             i = next((k for k in reversed(range(self.ply)) if (k % 2 == 0) == (self.board_at(0).turn == self.you)), None) if self.ply < len(self.moves) else None
@@ -253,6 +254,9 @@ class Review(Scene):
             return await self._been_through(old)
         if i is not None and not (self.at < 0 and self._theirs(text)):
             return await self._about(i)
+        if self.at < 0 and self.moments and _EVERYTHING.search(text):
+            await self._tell("review_answer", self._line("all_of_it"))
+            return await self._go_on()
         if self.at < 0 and self.moments and heard.intent not in ("question", "quiet", "goal", "why_not", "threat", "standing", "progress"):
             if theirs := self._theirs(text):
                 self.moments.remove(theirs)

@@ -270,7 +270,7 @@ class Moment(Scene):
         if heard.intent in ("takeback", "play_on", "resign", "quiet", "goal") or (heard.intent == "question" and glossary.find(heard.text)) or (heard.intent == "why_not" and self._own_move(heard)):
             await self._wish(heard)
             return
-        if heard.intent in ("was_it_ok", "threat", "standing") and not heard.reasons and not self.begged:
+        if heard.intent in ("was_it_ok", "threat", "standing") and not heard.reasons and not self.words and not self.begged:
             self.begged = True
             return await self._tell("first_you", "ask", "", by_hand=True, fallback=self._lines("first_you"), cues=[[]], stage=self.stage)
         if not self.words and heard.reasons:

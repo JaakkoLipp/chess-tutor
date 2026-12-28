@@ -63,8 +63,8 @@ function pull(pts: Point[], width: (t: number) => number, start: number, end: nu
   return { shape: `${line([...one, ...two])}Z`, spine: line(spine), reach: widest * 2 + 0.14, start, end };
 }
 
-/** `weight` is the breadth of the pen: 1 is her marker, less is a pencil. */
-export function arrow(from: Square, to: Square, view: Color, tone: Tone, weight = 1): Stroke[] {
+/** `weight` is the breadth of the pen: 1 is her marker, less is a pencil. `full`: something stands at the end, and the head stops short of it. */
+export function arrow(from: Square, to: Square, view: Color, tone: Tone, weight = 1, full = false): Stroke[] {
   const rnd = random(hash(`${from}${to}${tone}`));
   const [a, b] = [centre(from, view), centre(to, view)];
   const way = sub(b, a);
@@ -72,6 +72,7 @@ export function arrow(from: Square, to: Square, view: Color, tone: Tone, weight 
   const knight = (dx === 1 && dy === 2) || (dx === 2 && dy === 1);
   const solid = tone === 'danger'; // danger has its own shape, not only its own colour
   const w = wobble(rnd);
+  const short = full ? -0.3 : -0.14;
 
   let spine: Point[];
   if (knight) {
@@ -85,14 +86,14 @@ export function arrow(from: Square, to: Square, view: Color, tone: Tone, weight 
     spine = [
       ...bend(begin, add(add(begin, sub(turn, begin), 0.5), sway, 0.035 * w(1)), turn, 10),
       ...bend(turn, add(corner, u, 0.03), add(corner, v, r), 12).slice(1),
-      ...bend(add(corner, v, r), add(corner, v, 0.7), add(b, v, -0.14), 4).slice(1),
+      ...bend(add(corner, v, r), add(corner, v, 0.7), add(b, v, short), 4).slice(1),
     ];
   } else {
     const u = unit(way);
     const length = size(way);
     // A step to the next square: drawn from the middle of the old one to the foot of the piece, so that it stays visible.
     const step = length < 1.5;
-    const [begin, tip] = [add(a, u, step ? -0.12 : 0.3), add(b, u, step ? -0.3 : -0.14)];
+    const [begin, tip] = [add(a, u, step ? -0.12 : 0.3), add(b, u, step ? -0.3 : short)];
     // Hardly curved: the eye has to follow the diagonal, not the pen.
     const arch = (rnd() < 0.5 ? -1 : 1) * (0.022 + 0.011 * length) * (0.8 + rnd() * 0.4);
     const middle = add(add(begin, sub(tip, begin), 0.5 + (rnd() - 0.5) * 0.12), left(u), arch * 2);

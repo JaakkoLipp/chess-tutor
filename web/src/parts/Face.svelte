@@ -1,20 +1,15 @@
 <!-- A portrait from public/people, or a printed initial while there is none. -->
 <script lang="ts">
-  import { fade } from 'svelte/transition';
-
   let { id, name, mood = '' }: { id: string; name: string; mood?: string } = $props();
 
   // The build lists the pictures that exist (vite.config.ts), so that a missing one is never asked for.
-  const has = (file: string) => __FACES__.includes(file);
-  const file = $derived(mood && has(`${id}-${mood}`) ? `${id}-${mood}` : has(id) ? id : null);
-
-  /** The old picture stays until the new one covers it. Two half-faded pictures would show the wall behind them. */
-  const stay = (_: Element) => ({ duration: 260, css: () => '' });
+  const looks = $derived(__FACES__.filter((file) => file === id || file.startsWith(`${id}-`)));
+  const now = $derived(looks.includes(`${id}-${mood}`) ? `${id}-${mood}` : id);
 </script>
 
 <span class="face">
-  {#if file}
-    {#key file}<img src="/people/{file}.webp" alt="" draggable="false" in:fade={{ duration: 240 }} out:stay />{/key}
+  {#if looks.length}
+    {#each looks as look (look)}<img class={{ now: look === now }} src="/people/{look}.webp" alt="" draggable="false" />{/each}
   {:else}
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <g>
@@ -46,6 +41,16 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  /* All looks lie on each other. The new one fades in on top, and the old one goes when it is covered: no gap in between. */
+  img {
+    opacity: 0;
+    transition: opacity 0s 320ms;
+  }
+  .now {
+    z-index: 1;
+    opacity: 1;
+    transition: opacity 240ms;
   }
   g {
     fill: none;

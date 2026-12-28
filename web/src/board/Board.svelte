@@ -47,6 +47,7 @@
 
   const view = $derived(board?.orientation ?? 'white');
   const all = $derived([...marks, ...mine]);
+  const pieces = $derived(new Set(read(board?.fen ?? '').keys()) as Set<Square>);
 
   // -- thinking time: from the moment the student can move, not counting time spent in another tab -------------------
 
@@ -200,11 +201,11 @@
   <div class="ground" aria-hidden="true" bind:this={ground} onpointerdown={lift}></div>
   {#if overlay}
     <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="below" quiet />
-    <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="above" quiet />
+    <Marks marks={overlay.marks} strength={overlay.strength} {view} {pieces} layer="above" quiet />
   {/if}
   <Marks marks={all} {view} layer="below" />
-  <Marks marks={all} {view} layer="above" />
-  {#if drawing}<Marks marks={[drawing]} {view} layer={drawing.do === 'arrow' ? 'above' : 'below'} still />{/if}
+  <Marks marks={all} {view} {pieces} layer="above" />
+  {#if drawing}<Marks marks={[drawing]} {view} {pieces} layer={drawing.do === 'arrow' ? 'above' : 'below'} still />{/if}
   {#if board}<Grid {board} onpick={pick} onplay={play} oncancel={() => cg?.selectSquare(null)} />{/if}
   {#if promoting}
     <Promotion color={promoting.color} at={spot(promoting.to)} onpick={promote} oncancel={() => cg && board && show(cg, board)} />

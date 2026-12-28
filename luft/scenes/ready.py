@@ -265,8 +265,10 @@ _HERE = _re(r"\b(?:here|now|my|his|her|their|your|this|that|best|good|better|nex
 
 async def _look(scene: Scene, said: str) -> bool:
     """A question that a look at the board settles. What they are to find by themselves is not told."""
-    if not scene.on_board or len(said.split()) > 14:
+    if len(said.split()) > 14:
         return False
+    if not scene.on_board:
+        return lookup.about_a_game(said) and await _no_board(scene)
     if scene.name == "moment" and scene.stage in ("ask", "probe", "split", "why") and not lookup.OPENS.match(said):
         return False  # she has asked them something, and this may well be the answer
     board, names = scene.view().board, scene.names
@@ -279,6 +281,14 @@ async def _look(scene: Scene, said: str) -> bool:
         return await _say(scene, "find_out", "looked")
     await asked.say(scene, "looked", found.text, cues=[*(arrow(a, b) for a, b in found.arrows), *([ring(found.squares)] if found.squares else [])])
     return True
+
+
+async def _no_board(scene: Scene) -> bool:
+    """"Can he take my bishop?", asked in the lobby. There is no bishop, but there may be a game they mean."""
+    row = scene.room.store.row("select id from games where result in ('won', 'lost', 'drawn') and lesson is null and moves != '[]' order by id desc limit 1")
+    if row:
+        scene.room.offer = "start_review", {"game": row["id"]}
+    return await _say(scene, "no_board" if row else "no_board_yet", "answer")
 
 
 async def _statement(scene: Scene, said: str) -> bool:

@@ -3,7 +3,6 @@
   and when she writes something down for later you see the pencil move. A tap on her turns her voice off and on.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { Mood } from '../lib/protocol';
   import Face from './Face.svelte';
   import Icon from './Icon.svelte';
@@ -20,10 +19,6 @@
 
   // "leaning" has no picture of its own: she comes a little closer.
   const look = $derived(mood === 'calm' || mood === 'leaning' ? '' : mood);
-  // Her looks are fetched before they are needed, so that she can react at once.
-  onMount(() => {
-    for (const file of __FACES__) if (file.startsWith('maren')) new Image().src = `/people/${file}.webp`;
-  });
 
   const label = $derived(voice ? 'Turn her voice off' : 'Turn her voice on');
 </script>

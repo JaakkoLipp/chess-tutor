@@ -24,17 +24,17 @@ NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight",
 # What went wrong, as the end of the sentence "On Tuesday, against Rosa, ...".
 # What was wrong in an old moment, for the end of a sentence. {a} and {b} are pieces with their squares, from the stored row.
 HAPPENED = {
-    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "your {a} was there for the taking", "you left a piece without enough protection"),
-    "fork": ("one move hit your {a} and your {b} at once", "your {a} and your {b} were hit by one and the same move", "one enemy move hit two of your pieces at once"),
-    "pin": ("your {a} was pinned and could not help you", "your {a} was tied to its line", "a pinned piece could not help you"),
+    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "your {a} was there for the taking", "nobody looked after your {a} well enough", "your {a} needed more protection than it had", "you left a piece without enough protection"),
+    "fork": ("one move hit your {a} and your {b} at once", "your {a} and your {b} were hit by one and the same move", "your {a} and your {b} could be attacked with a single move", "one enemy move hit two of your pieces at once"),
+    "pin": ("your {a} was pinned and could not help you", "your {a} was tied to its line", "your {a} could not leave its line", "a pinned piece could not help you"),
     "skewer": ("your {a} had to step aside, and there was something behind it", "your bigger piece had to step aside and the one behind it fell"),
     "backrank": ("your king was stuck on the back rank", "your back rank had no air", "your king had no square off the back rank"),
-    "mate": ("your king ran out of squares", "your king had nowhere left to go"),
+    "mate": ("your king ran out of squares", "your king had nowhere left to go", "your king could not get away any more"),
     "discovered": ("a piece stepped aside and the one behind it hit your {a}", "a piece stepped aside and the one behind it hit you"),
     "trapped": ("your {a} had no way out", "your {a} ran out of squares", "one of your pieces had no way out"),
     "defender": ("the piece that protected your {a} was pulled away", "the piece that held your position together was pulled away"),
     "promotion": ("you let a pawn run through", "a pawn ran away from you"),
-    "quiet": ("your plan did not fit the position",),
+    "quiet": ("your plan did not fit the position", "there was a better plan in the position"),
     # mistakes without a tactic, by their plain reason (luft/board/plans.py)
     "chased": ("one of your pieces was chased around", "you spent your moves running with one piece"),
     "mate_threat": ("you let a threat of mate in",),

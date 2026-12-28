@@ -606,6 +606,13 @@ LINES: dict[str, tuple[str, ...]] = {
         "I had that one too.",
         "~We stopped at the same place, you and I.",
     ),
+    "all_of_it": ("One at a time, then. This one first.", "Then we take them one by one. Here is the first.", "All of it is a lot for one evening. Let us begin with this one.", "~That bad? Then we had better start."),
+    "no_board": (
+        "There is no game on the board at the moment. Shall we look at your last one?",
+        "Nothing is set up right now. Do you mean your last game? Then I put it on the board.",
+        "I would have to see the position for that. Shall I set up your last game?",
+    ),
+    "no_board_yet": ("There is no game on the board yet. Play one, and ask me again.", "I would have to see the position for that. Start a game, and I can tell you."),
     "here_is": ("Move {n}, {move}.", "Here we are: move {n}, {move}.", "That was move {n}, {move}."),
     "been_through": ("That one we have been through, and you found the better move yourself.", "We have talked about that one already. You solved it.", "That one is behind us. You found the answer there."),
     "you_said": ("What you told me then: \"{words}\".", "You said about it: \"{words}\"."),

@@ -44,6 +44,12 @@ def look_up(text: str, board: chess.Board, names: Names) -> Look | None:
     return None
 
 
+def about_a_game(text: str) -> bool:
+    """Does the question need a position to look at? "Can he take my bishop?" does, "how does a bishop move?" does not."""
+    text = " ".join(text.replace("\u2019", "'").split())
+    return bool(QUESTION.search(text)) and any(p.search(text) and (f in _GAME_ONLY or _THEIR_PIECE.search(text)) for p, f in _QUESTIONS if f in _GAME_ONLY or f in _WITH_A_PIECE)
+
+
 # -- whose, which, how many ------------------------------------------------------------------------------------------------
 
 
@@ -165,6 +171,34 @@ def _lookers(m: re.Match, text: str, board: chess.Board, names: Names) -> Look |
         return Look("Nothing does at the moment.", (target,))
     by.sort(key=lambda s: board.piece_type_at(s))
     return Look(f"{_cap(words.join(words.piece_at(board, s, names) for s in by))} {'does' if len(by) == 1 else 'do'}.", (target,), tuple((s, target) for s in by))
+
+
+def _can_take(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | None:
+    """"Can he take my bishop?" Whether the student should take something is no question for a look at the board."""
+    if m.group("who").lower() in ("i", "we", "you", "there"):
+        return None
+    if m.group("what").lower().rstrip(" ?!.") in ("it", "that", "this"):
+        targets = [board.peek().to_square] if board.move_stack and board.turn != names.you else []
+    else:
+        pieces = words.read_pieces(m.group("what"), board, names.you)
+        targets = sorted(pieces[0].squares) if pieces else words.read_squares(m.group("what"))
+    b = _as_if(board, not names.you)
+    if b is None or not targets or any(board.color_at(s) != names.you or board.piece_type_at(s) == chess.KING for s in targets):
+        return None
+    taker = re.search(r"\b(queen|rook|bishop|knight|pawn|king)s?\b", text[m.start():m.start("what")], re.I)  # "can his queen take it?"
+    for target in targets:
+        by = sorted({x.from_square for x in b.legal_moves if x.to_square == target}, key=lambda s: (b.piece_type_at(s), s))
+        fit = [s for s in by if not taker or chess.piece_name(b.piece_type_at(s)) == taker[1].lower()]
+        if by:
+            pieces = words.join((f"{names.his} {chess.piece_name(b.piece_type_at(s))} on {chess.square_name(s)}" for s in fit or by), "or")
+            which = f"the one on {chess.square_name(target)}, " if len(targets) > 1 else ""
+            return Look(f"Yes, {which}with {pieces}." if fit else f"Not with the {taker[1].lower()}. {_cap(pieces)} can.", (target,), tuple((s, target) for s in fit or by))
+    if len(targets) > 1:
+        return Look(f"No, {'neither' if len(targets) == 2 else 'none'} of them.", tuple(targets))
+    if tied := next(iter(b.attackers(not names.you, targets[0])), None):
+        why = refused(b, tied, targets[0], names)
+        return Look(f"No. {why.text}", (targets[0],), tuple(why.arrows)) if why else None
+    return Look(f"No, nothing of {names.foe}'s can take it there.", (targets[0],))
 
 
 def _sees(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | None:
@@ -292,6 +326,8 @@ _QUESTIONS: tuple[tuple[re.Pattern, Answer], ...] = tuple((re.compile(p, re.I), 
     (r"\b(?:is|would|does|will|that's|thats|it's|its|that is|it is|gives?)\b.*\b(?:check|mate|checkmate)\b", _check),
     (r"\bwhat(?:'s| is)? (?:this|that|the) opening\b|\b(?:what|which) (?:opening|defen[cs]e|variation|line) (?:is|was|do|did|are|am|have)\b|\bopening\b.*\b(?:called|name)\b|\bname of (?:this|the) opening\b", _opening),
     (rf"\b(?:what|who|which(?: \w+)?|how many(?: \w+)?|(?:is )?anything|does anything|is (?:any|some)(?:thing|body))(?:'s| is| are|s)? (?:\w+ )?(?P<verb>{_HIT}|{_HOLD}) (?P<what>(?:my|his|her|their|the|\w+'s|your) .+|[a-h][1-8])", _lookers),
+    (rf"\b(?:can|could|may) {_WHO} (?:\w+ )?(?:just |now |simply |really |still )?(?:take|capture) (?P<what>(?:my|mine|the|our) .+|[a-h][1-8]|it\W*$|that\W*$|this\W*$)", _can_take),
+    (r"\b(?:can|could|may) (?P<what>(?:my|mine) [\w ]+?|[a-h][1-8]|it) be (?:taken|captured)\b(?P<who>)", _can_take),
     (rf"\bwhat (?:does|do|is|are) (?P<what>.+?) (?:{_HIT}|{_HOLD}|see\w*|look\w*|do(?:ing)?|control\w*|want(?:s)?)\b(?: (?:there|at|for|now|here))*\W*$", _sees),
     (r"\b(?:where|which squares?|what (?:moves|squares)) (?:can|could|does|may|do) (.+?) (?:go|move|jump|have|reach|get)\b|\bhow (?:many|much) (?:moves|squares|room) (?:does|do|has|have) (.+?)(?: have| got|\W*$)", _where),
     (r"\b(?:worst|laziest|weakest|least active|most passive|most useless) (?:placed )?piece\b|\bwhich (?:one )?of my pieces\b.*\b(?:worst|least|nothing|bad|sleep\w*|lazy|passive)\b|\bwhich piece (?:of mine )?(?:is|does)\b.*\b(?:worst|least|nothing|passive)\b", _idle),
@@ -299,3 +335,7 @@ _QUESTIONS: tuple[tuple[re.Pattern, Answer], ...] = tuple((re.compile(p, re.I), 
     (r"\b(?:have|has|hold\w*|control\w*|own\w*|got|in|won?) the (?:cent(?:er|re)|middle)\b", _centre),
     (r"\b(?:open|free) files?\b|\bfiles? (?:is|are) (?:open|free)\b", _files),
 ))
+
+_GAME_ONLY = (_turn, _last, _castle, _in_check, _idle)
+_WITH_A_PIECE = (_lookers, _can_take, _sees, _where)
+_THEIR_PIECE = re.compile(r"\b(?:my|his|her|their|the|\w+'s) (?:\w+ )?(?:king|queen|rook|bishop|knight|pawn|piece)s?\b|\b[a-h][1-8]\b", re.I)

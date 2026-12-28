@@ -9,13 +9,15 @@
     marks: Mark[];
     view: Color;
     layer: 'above' | 'below';
+    /** Where pieces stand: an arrow does not cover the one it points at. */
+    pieces?: ReadonlySet<Square>;
     strength?: number;
     /** Being drawn right now by the student: follow the hand, do not animate. */
     still?: boolean;
     /** Not said by anybody, only a help to the eye: thin, and it comes slowly out of the fog. */
     quiet?: boolean;
   }
-  let { marks, view, layer, strength = 1, still = false, quiet = false }: Props = $props();
+  let { marks, view, layer, pieces, strength = 1, still = false, quiet = false }: Props = $props();
 
   interface Drawing {
     key: string;
@@ -35,7 +37,7 @@
     };
     for (const m of marks) {
       if ((m.do === 'arrow') !== (layer === 'above')) continue;
-      if (m.do === 'arrow') put(m.do, m.from + m.to, m.tone, () => arrow(m.from, m.to, view, m.tone, quiet ? 0.45 : 1));
+      if (m.do === 'arrow') put(m.do, m.from + m.to, m.tone, () => arrow(m.from, m.to, view, m.tone, quiet ? 0.45 : 1, pieces?.has(m.to)));
       else m.squares.forEach((s: Square) => put(m.do, s, m.tone, () => (m.do === 'ring' ? ring : hatch)(s, view, m.tone)));
     }
     return [...all.values()];

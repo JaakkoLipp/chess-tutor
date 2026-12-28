@@ -343,7 +343,7 @@ WHO_HIDDEN_ASK: tuple[str, ...] = (
     "What happens on {sq}, move by move?",
     "check|Which capture on {sq} is check as well?",
 )
-WHO_QUIET: tuple[str, ...] = ("It was a move with {better_piece}.",)
+WHO_QUIET: tuple[str, ...] = ("It was a move with {better_piece}.", "The piece for it was {better_piece}.", "The better move belonged to {better_piece}.", "Look at {better_piece}.")
 WHO_QUIET_ASK: tuple[str, ...] = (
     "What is {better_piece} doing at the moment, and what could it do?",
     "Which squares can {better_piece} go to?",

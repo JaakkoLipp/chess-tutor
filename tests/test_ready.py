@@ -6,7 +6,7 @@ from test_room import Desk, analyst  # noqa: F401
 
 from luft.board import words
 from luft.board.judge import judge
-from luft.board.lookup import look_up
+from luft.board.lookup import about_a_game, look_up
 from luft.board.model import Names
 from luft.scenes import ready
 from luft.scenes.cards import Cards
@@ -127,6 +127,17 @@ async def test_what_they_should_find_is_not_told(analyst):  # noqa: F811
     assert d.acts[-1] == "looked" and "knight" not in d.last and moment.level == 1
     await d.say("whose turn is it?")
     assert d.last == "It is Tomasz's move."
+
+
+async def test_who_has_told_their_idea_is_not_asked_for_it_again(analyst):  # noqa: F811
+    d = Desk(analyst)
+    moment = await _queen_in_danger(d)
+    await d.say("was that bad?")
+    assert d.acts[-1] == "first_you"
+    await d.say("i wanted to take on g7")
+    if moment.stage == "probe":
+        await d.say("was it that bad?")
+    assert d.acts.count("first_you") == 1 and moment.stage == "hint"
 
 
 async def test_the_question_again_in_other_words(analyst):  # noqa: F811
@@ -278,3 +289,38 @@ async def test_the_score_is_fair(analyst, log, says):  # noqa: F811
     n, right = words.number(len(log)), words.number(scene.right)
     assert said[0] in compose.lines(says, n=n, N=n.capitalize(), right=right, Right=right.capitalize())
     assert any("tomorrow" in x.lower() for x in said) == any(source == "own" and not clean for source, clean in log)  # only their own positions come back
+
+
+@pytest.mark.parametrize("ply, text, answer", [
+    (21, "can he take my bishop?", "No, neither of them."), (21, "can he take it?", "No, nothing of Tomasz's can take it there."), (24, "can she take my bishop", "Yes, the one on c4, with his pawn on d5."),
+    (29, "can my queen be taken?", "Yes, with his queen on e7."), (12, "could he take my knight on f3?", "Yes, with his knight on d4 or his bishop on g4."), (12, "can his queen take my knight on f3?", "Not with the queen. His knight on d4 or his bishop on g4 can."),
+    (24, "can i take his pawn?", None), (24, "will he take my bishop?", None), (24, "can he take my king?", None),
+])
+async def test_can_he_take_it(ply, text, answer):
+    b = chess.Board()
+    for u in ("e2e4 e7e5 d1h5 d8e7 h5e2 b8c6 b1c3 c6d4 e2d1 d7d6 g1f3 c8g4 h2h3 g4f3 g2f3 e8c8 c3b5 c8b8 b5d4 e5d4 f1c4 g8f6 d1e2 d6d5 c4d5 f6d5 e4d5 d8d5 c2c4".split())[:ply]:
+        b.push_uci(u)
+    found = look_up(text, b, HE)
+    assert (found and found.text) == answer
+
+
+@pytest.mark.parametrize("text, yes", [
+    ("can he take my bishop?", True), ("what does his queen look at?", True), ("whose turn is it?", True), ("can i still castle?", True), ("where can my knight go?", True), ("what attacks e4?", True),
+    ("how does a bishop move?", False), ("where can i see my games?", False), ("what do you want?", False), ("what are you doing?", False), ("how do i castle?", False), ("who protects a passed pawn?", False), ("how am i doing?", False),
+])
+async def test_questions_that_need_a_position(text, yes):
+    assert about_a_game(text) is yes
+
+
+async def test_a_question_about_the_board_when_there_is_none(analyst):  # noqa: F811
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await d.quiet()
+    await d.say("can he take my bishop?")
+    assert "game" in d.last and d.room.offer is None
+    s = d.room.store
+    id = s.add("games", started=s.stamp(), ended=s.stamp(), foe="tomasz", foe_rating=830, you="white", moves=["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"], result="won", reason="checkmate", curve=[50] * 8)
+    await d.say("can he take my bishop?")
+    assert d.room.offer == ("start_review", {"game": id})
+    await d.say("yes")
+    assert d.room.top.name == "review"
