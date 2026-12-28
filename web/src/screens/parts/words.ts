@@ -19,7 +19,7 @@ export function outcome(g: Game): string {
 export function score(r: ClubPerson['record']): string {
   if (!r) return 'You have not played each other yet.';
   const parts = [r.won && `won ${number(r.won)}`, r.lost && `lost ${number(r.lost)}`, r.drawn && `drawn ${number(r.drawn)}`].filter(Boolean) as string[];
-  return `You have ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}.`;
+  return `So far you have ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}.`;
 }
 
 export function progress(h: Homework): string {

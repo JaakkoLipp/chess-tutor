@@ -37,3 +37,24 @@ def test_only_lets_true_memories_through():
     assert memory.check("That is the third time.", [])
     assert memory.check("What does Rosa want?", [], here="Rosa") == []
     assert memory.check("What were you hoping for?", []) == []
+
+
+def test_what_the_student_said_is_not_made_up():
+    told = "i want to stop losing pieces for nothing"
+    assert memory.check("You say you were 'busy'. Busy with what, I wonder?", [], told=told)
+    assert memory.check("You said the move was already possible.", [], told=told)
+    assert memory.check("You mentioned the queen on h5.", [], told=told)
+    assert memory.check("You said you want to stop losing pieces.", [], told=told) == []
+    assert memory.check("You said it yourself: losing pieces for nothing.", [], told=told) == []
+    assert memory.check("Did you say anything to yourself before the knight moved?", [], told=told) == []
+
+
+def test_an_old_database_catches_up(tmp_path):
+    import sqlite3
+
+    old = sqlite3.connect(tmp_path / "old.db")
+    old.execute("create table games(id integer primary key, started text not null, ended text, foe text not null, foe_rating integer, you text not null, start_fen text, result text, reason text, moves text not null default '[]', lesson integer)")
+    old.execute("insert into games(started, foe, you) values ('2026-01-01', 'rosa', 'white')")
+    old.commit()
+    old.close()
+    assert Store(tmp_path / "old.db").row("select curve from games") == {"curve": "[]"}

@@ -10,8 +10,12 @@ import type { SceneName } from '../lib/protocol';
 import type { IconName } from '../parts/Icon.svelte';
 import Desk from './Desk.svelte';
 import Home from './Home.svelte';
+import Lesson from './Lesson.svelte';
 import SkillMap from './Map.svelte';
-import Soon from './Soon.svelte';
+import Notebook from './Notebook.svelte';
+import Play from './Play.svelte';
+import Positions from './Positions.svelte';
+import Settings from './Settings.svelte';
 
 export interface Screen {
   /** What stands after `#/` in the address. */
@@ -25,21 +29,13 @@ export interface Screen {
   scenes?: SceneName[];
 }
 
-const soon = (path: string, label: string, icon: IconName, text: string, scenes?: SceneName[]): Screen => ({
-  path,
-  view: Soon as unknown as Screen['view'],
-  props: { title: label, text },
-  rail: { label, icon },
-  scenes,
-});
-
 export const screens: Screen[] = [
   { path: '', view: Home, rail: { label: 'Home', icon: 'window' } },
-  soon('play', 'Play', 'pawn', 'The people you can play against will sit here.', ['game', 'moment', 'explore', 'review']),
-  soon('lesson', 'Lesson', 'lamp', 'Today’s lesson will wait for you here.', ['lesson']),
-  soon('positions', 'Positions', 'squares', 'Moments from your own games will come back here.', ['cards']),
+  { path: 'play', view: Play, rail: { label: 'Play', icon: 'pawn' }, scenes: ['game', 'moment', 'explore', 'review'] },
+  { path: 'lesson', view: Lesson, rail: { label: 'Lesson', icon: 'lamp' }, scenes: ['lesson'] },
+  { path: 'positions', view: Positions, rail: { label: 'Positions', icon: 'squares' }, scenes: ['cards'] },
   { path: 'map', view: SkillMap, rail: { label: 'Map', icon: 'contours' } },
-  soon('notebook', 'Notebook', 'notebook', 'What Maren has written down about your games will be here.'),
-  soon('settings', 'Settings', 'dials', 'Light, sound, voice and how often Maren may interrupt.'),
+  { path: 'notebook', view: Notebook, rail: { label: 'Notebook', icon: 'notebook' } },
+  { path: 'settings', view: Settings, rail: { label: 'Settings', icon: 'dials' } },
   { path: 'desk', view: Desk },
 ];

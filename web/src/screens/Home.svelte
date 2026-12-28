@@ -15,11 +15,12 @@
   import Answer from './parts/Answer.svelte';
   import Barograph from './parts/Barograph.svelte';
   import { door } from './parts/door.svelte';
+  import Homework from './parts/Homework.svelte';
   import Press from './parts/Press.svelte';
   import { busy, start } from './parts/start';
   import Trouble from './parts/Trouble.svelte';
   import Way from './parts/Way.svelte';
-  import { cap, outcome, progress } from './parts/words';
+  import { cap, outcome } from './parts/words';
 
   let { desk }: { desk: Desk } = $props();
 
@@ -44,7 +45,8 @@
   });
 
   const main = $derived(data?.offers[0]);
-  const rest = $derived(data?.offers.slice(open ? 0 : 1) ?? []);
+  // The talk about the last game has its own place, at the foot of the page.
+  const rest = $derived((data?.offers.slice(open ? 0 : 1) ?? []).filter((o) => o.kind !== 'review' || o.args.game !== data?.last?.id));
   const begin = (o: Offer) => start(desk, o.act, o.args);
 
   // -- her words ---------------------------------------------------------------------------------------------------------------
@@ -55,7 +57,7 @@
   const yours = $derived(now?.who === 'maren' ? door.lines[door.lines.indexOf(now) - said.length - 1] : undefined);
   const shown = $derived(now && now.id === desk.now?.id ? desk.shown : 1);
   /** Nothing from her, and nothing on its way: then the offer itself is the large sentence. */
-  const headline = $derived(open?.title ?? (!now && !desk.thinking && main ? `${main.title}.` : ''));
+  const headline = $derived(open?.title ?? (!now && !desk.thinking && main ? (main.kind === 'lesson' && !first ? main.line : `${main.title}.`) : ''));
 
   let portrait = $state<HTMLElement>();
   let words = $state<HTMLElement>();
@@ -116,8 +118,8 @@
       </div>
     {:else if main}
       <div class="offer" in:fade={{ duration: 240 }}>
-        {#if !headline}<h2>{main.title}</h2>{/if}
-        <p>{main.line}</p>
+        {#if headline !== `${main.title}.`}<h2>{main.title}</h2>{/if}
+        {#if headline !== main.line}<p>{main.line}</p>{/if}
         <div class="row">
           <Press onclick={() => begin(main)}>{main.button}</Press>
           {#if first}<Way onclick={() => go('play')}>or just play a game</Way>{/if}
@@ -151,14 +153,7 @@
         </figure>
       {/if}
       {#if data.homework}
-        <div class="homework">
-          <p class="small">Homework</p>
-          <p>{data.homework.text}</p>
-          <p class="small done">
-            {#if data.homework.kind === 'positions'}<span class="marks" aria-hidden="true">{#each { length: data.homework.target }, i}<i class={{ on: i < data.homework.done }}></i>{/each}</span>{/if}
-            {progress(data.homework)}
-          </p>
-        </div>
+        <div class="homework"><Homework task={data.homework} /></div>
       {/if}
     </aside>
   {/if}
@@ -179,7 +174,7 @@
 
 <style>
   .home {
-    --portrait: clamp(112px, 20vh, 220px);
+    --portrait: clamp(112px, 18.5vh, 220px);
     --text: clamp(1.75rem, 1.12rem + 2vw, 4rem);
     --edge: clamp(20px, 7vw, 150px);
     position: relative;
@@ -188,7 +183,7 @@
     grid-template-rows: auto auto 1fr auto;
     column-gap: clamp(32px, 5vw, 110px);
     min-height: 100dvh;
-    padding: clamp(28px, 6.5vh, 90px) var(--edge) 0;
+    padding: clamp(24px, 4.2vh, 80px) var(--edge) 0;
   }
   .home > :global(:not(.rings)) {
     position: relative;
@@ -214,7 +209,7 @@
     grid-area: 2 / 1 / auto / span 2;
     display: flex;
     align-items: flex-end;
-    height: calc(4.5 * var(--text));
+    height: calc(3.35 * var(--text));
     max-width: calc(22 * var(--text));
     font: 400 var(--text) / 1.14 var(--serif);
     letter-spacing: -0.018em;
@@ -244,7 +239,7 @@
   .now {
     grid-area: 3 / 1;
     max-width: 38rem;
-    padding-top: clamp(22px, 4vh, 44px);
+    padding-top: clamp(18px, 3.2vh, 40px);
   }
   .offer h2 {
     font-size: var(--t-4);
@@ -265,14 +260,14 @@
     column-gap: 26px;
   }
   .rest {
-    margin-top: clamp(18px, 3.4vh, 34px);
+    margin-top: clamp(12px, 2.2vh, 30px);
   }
   .other {
     display: flex;
     align-items: baseline;
     gap: 12px;
     width: 100%;
-    padding: 13px 0 14px;
+    padding: 11px 0 12px;
     border-bottom: 1px solid var(--line);
     text-align: left;
   }
@@ -331,34 +326,12 @@
     padding-top: 14px;
     border-top: 1px solid var(--line);
   }
-  .homework p + p {
-    padding-top: 3px;
-  }
-  .done {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-  }
-  .marks {
-    display: flex;
-    gap: 5px;
-  }
-  .marks i {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1.5px var(--sky);
-  }
-  .marks .on {
-    background: var(--sky);
-  }
-
   /* -- the last game, on paper that runs from the rail to the edge of the page --------------------------------------------- */
 
   .last {
     grid-area: 4 / 1 / auto / span 2;
-    margin: clamp(26px, 5vh, 60px) calc(-1 * var(--edge)) 0;
-    padding: 0 clamp(16px, 2.4vw, 48px) 34px var(--edge);
+    margin: clamp(18px, 2.6vh, 56px) calc(-1 * var(--edge)) 0;
+    padding: 0 clamp(16px, 2.4vw, 48px) 30px var(--edge);
   }
   .title {
     display: flex;
@@ -374,7 +347,7 @@
     margin-left: auto;
   }
   .chart {
-    height: clamp(120px, 19vh, 220px);
+    height: clamp(110px, 15vh, 220px);
   }
 
   /* -- the first visit: only her -------------------------------------------------------------------------------------------- */
@@ -427,13 +400,13 @@
       padding: 22px 20px calc(70px + env(safe-area-inset-bottom));
     }
     .hers {
-      height: calc(7 * var(--text));
+      height: calc(6 * var(--text));
     }
     .first {
       --portrait: 148px;
     }
     .first .hers {
-      height: calc(5.8 * var(--text));
+      height: calc(5.2 * var(--text));
     }
     .first .date {
       top: 22px;

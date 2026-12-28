@@ -7,6 +7,7 @@ be read or proven is sent back with a reason. leaks.py looks for what must stay 
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
@@ -31,6 +32,8 @@ from luft.board.reading import (
     word_set,
 )
 
+log = logging.getLogger(__name__)
+
 # ---------------------------------------------------------------- the contract
 
 
@@ -54,12 +57,17 @@ class Context:
 
 
 def check(text: str, ctx: Context) -> list[Problem]:
-    """Everything that is wrong with this text. An empty list means it may be said."""
-    judge = _Judge(ctx)
+    """Everything that is wrong with this text. An empty list means it may be said. Never raises."""
     problems = []
-    for sentence in sentences(text):
-        problems += [Problem(kind, sentence, why) for kind, why in judge.sentence(sentence)]
-    return problems + [Problem("leak", sentence, why) for sentence, why in given_away(text, ctx.names, ctx.now, ctx.before, ctx.cited, ctx.secret)]
+    try:
+        judge = _Judge(ctx)
+        for sentence in sentences(text):
+            problems += [Problem(kind, sentence, why) for kind, why in judge.sentence(sentence)]
+        problems += [Problem("leak", sentence, why) for sentence, why in given_away(text, ctx.names, ctx.now, ctx.before, ctx.cited, ctx.secret)]
+    except Exception:  # what breaks the check has not been checked, so it may not be said
+        log.exception("no verdict on %r", text)
+        problems.append(Problem("unsupported", text, "this could not be checked; say it in plainer words"))
+    return problems
 
 
 # ---------------------------------------------------------------- positions, and how one follows from another
@@ -237,7 +245,7 @@ class _Judge:
             return any(c.more["words"] in " ".join(spoken(f.text, self.names)) for f, _ in self.facts)
         for fact, stage in self.facts:
             for f in (x for s in sentences(fact.text) for x in read(s, self.names)):
-                if f.what == c.what and f.no == c.no and f.n == c.n and self._alike(c, f, stage) and not (denied and self._aside(f)[0] is not False):
+                if f.what == c.what and f.no == c.no and f.n == c.n and self._alike(c, f, stage) and not (denied and (c.when == "can" != f.when or self._aside(f)[0] is not False)):
                     return True
         return False
 
@@ -461,6 +469,12 @@ class _Judge:
             return False, f"the count is wrong: it is {words.number(len(found))}"
         return False, self.missing(t, stages[0])
 
+    def _noted(self, c: Claim) -> Verdict:
+        """A square was named: 'it' may be what stands there."""
+        if self.now:
+            self.mention(self.now, [s for s in self.find(c.a[0], self.now) if self.now.board.piece_at(s)][:1], "b")
+        return _YES
+
     def _number(self, c: Claim) -> Verdict:
         for stage in self._stages(c):
             colour = self._side(c.a[0], stage)
@@ -508,6 +522,8 @@ class _Judge:
         stages = self._stages(c)
         if not stages:
             return None, "you cannot see a board right now"
+        if name == "gone":  # it was there a move ago
+            return any(s.parent and self.find(t, s.parent) and not self.find(t, s) for s in stages) != c.no, f"{self.name(t)} is still on the board"
         verdict: Verdict = (None, f"nothing proves that {self.name(t)} is {name}")
         for stage in stages:
             verdict = self._all(c, stage, lambda s, stage=stage: self._line_state(name, s, stage) if t.sort == "line" else self._is(name, s, stage))
@@ -675,7 +691,9 @@ class _Judge:
             if name == "in check":
                 return self._in_check(replace(c, more={}))
             if t.sort == "it":
-                return self._state(replace(c, a=(replace(t, sort="it", words="it "),), more=c.more)) if name not in _SIDE_ONLY else (None, f"nothing you were told says who is {name}")
+                if name in _SIDE_ONLY:
+                    return None, f"nothing you were told says who is {name}"
+                return self._all(c, stage, lambda s, stage=stage: self._is(name, s, stage))
         return None, f"nothing you were told says who is {name}"
 
     def _has_castled(self, b: chess.Board, colour: chess.Color, castled: bool) -> Verdict:
@@ -920,6 +938,8 @@ class _Judge:
 
     def _event(self, c: Claim) -> Verdict:
         """'took your pawn with the knight', 'can go to g4 with check', 'if she takes on c7'."""
+        if c.a and c.a[0].words in ("he", "she") and self.names.he in ("he", "she") and c.a[0].words != self.names.he and not self.mentions:
+            return False, f"{self.names.foe} is {self.names.he}, not {c.a[0].words}"
         if c.when == "past":
             spots = [(s.parent, s.move) for start in (self.now, *self.shown) if start for s in start.line() if s.parent and s.move]
             for stage, move in spots:
@@ -942,7 +962,7 @@ class _Judge:
             return c.no, "it does not give check; say where it could go to do so"
         if c.a and c.a[0].sort == "nobody":  # "nobody can take back"
             c = replace(c, a=(replace(c.a[0], sort="somebody"), *c.a[1:]), no=not c.no)
-        for stage in [self.before] if c.when == "could have" else [self.now, self.before, self.imagined] if c.when == "should" else [self.imagined, self.now]:
+        for stage in [self.before] if c.when == "could have" else [self.now, self.before, self.imagined] if c.when == "should" else [self.imagined] if self.imagined and self.fresh and c.no else [self.imagined, self.now]:
             if stage and stage not in spots:
                 spots.append(stage)
         if not spots:
@@ -977,6 +997,9 @@ class _Judge:
             if c.when in ("now", "if") and self._matches(c, stage.parent, stage.move):
                 self.mention(stage, [stage.move.to_square], "a")
                 return (not c.no), "it did happen"
+        for key, move in self.known if c.when in ("now", "if") and not c.no else ():  # a move that a cited fact speaks of
+            if key in self.places and self._matches(c, self.places[key], move):
+                return _YES
         if c.no:
             return _YES
         return False, self._why(c, spots[0], None)
@@ -1021,7 +1044,7 @@ class _Judge:
             victims = self.find(replace(t, colour=not piece.color) if t.sort == "piece" and t.colour is None else t, stage, "b", lambda p: p.color != piece.color)
             if (move.to_square if not board.is_en_passant(move) else chess.square(chess.square_file(move.to_square), chess.square_rank(move.from_square))) not in victims:
                 return False
-        if more.get("back") and (not stage.move or stage.move.to_square != move.to_square):
+        if more.get("back") and not (stage.move and stage.parent and stage.move.to_square == move.to_square and stage.parent.board.is_capture(stage.move)):
             return False
         if more.get("check") or more.get("mate"):
             after = board.copy(stack=False)

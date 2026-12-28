@@ -25,7 +25,7 @@ function clouds(): [Tile, Tile] {
     const [a, b] = [tile(SIZE, [3, 7], seed), tile(SIZE, [3, 7], seed + 1)];
     return { size: SIZE, values: t.values.map((_, i) => at(t, (i % SIZE) + by * (a.values[i] - 0.5), Math.floor(i / SIZE) + by * (b.values[i] - 0.5))) };
   };
-  return [stir(tile(SIZE, [3, 6, 12, 24], 41), 70, 7), stir(tile(SIZE, [6, 13, 27], 97), 44, 19)];
+  return [stir(tile(SIZE, [3, 6, 12, 24], 41), 46, 7), stir(tile(SIZE, [5, 11, 23], 97), 30, 19)];
 }
 
 export class Fog {
@@ -101,7 +101,7 @@ export class Fog {
         // Light comes from above: a bank is bright where it rises and dim below.
         const [c1, e1] = [(c + 5) & mask, (e + 5) & mask];
         const below = T[s0 + c1] * t00 + T[s0 + e1] * t10 + T[s1 + c1] * t01 + T[s1 + e1] * t11;
-        let lit = 0.56 + (bank - below) * 2.1 + (wisp - 0.5) * 0.75;
+        let lit = 0.56 + (bank - below) * 0.9 + (cloud - 0.5) * 0.8;
         lit = lit < 0 ? 0 : lit > 1 ? 1 : lit;
         data[o] = dr + (lr - dr) * lit;
         data[o + 1] = dg + (lg - dg) * lit;

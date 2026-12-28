@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/desk-evening.webp" alt="Maren has stopped a game and asks about the last move" width="100%">
+<img src="docs/images/desk-evening.jpg" alt="Maren has stopped a game and asks about the last move" width="100%">
 
 # Luft
 

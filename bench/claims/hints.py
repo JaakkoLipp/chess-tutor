@@ -78,7 +78,9 @@ def _shown(text: str, known: tuple[Fact, ...], board: chess.Board, move: chess.M
     said = " ".join(f.text for f in known) + f" {chess.piece_name(board.piece_type_at(move.from_square))}"
     tokens = {w.strip(".,?").lower() for w in text.split()}
     nouns = tokens & {*chess.PIECE_NAMES[1:], *chess.SQUARE_NAMES}
-    return bool(nouns) and all(n in said for n in nouns) and not any(w in tokens for w in ("happens", "looked", "go", "to", "takes"))
+    if "looked" in tokens:  # "have you looked at f3?": when f3 is known, this may be the square
+        return tokens - {"have", "you", "looked", "at"} == nouns and all(n in said for n in nouns)
+    return bool(nouns) and all(n in said for n in nouns) and not tokens & {"happens", "go", "to", "takes"}
 
 
 if __name__ == "__main__":

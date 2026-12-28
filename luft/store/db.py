@@ -52,7 +52,20 @@ class Store:
         self.sql.row_factory = sqlite3.Row
         self.sql.execute("pragma journal_mode=wal")
         self.sql.executescript(SCHEMA)
+        self._catch_up()
         self.now = now or (lambda: datetime.now(UTC))
+
+    def _catch_up(self) -> None:
+        """A database from an older version gets the columns that have been added to the schema since."""
+        wanted = sqlite3.connect(":memory:")
+        wanted.executescript(SCHEMA)
+        for (table,) in wanted.execute("select name from sqlite_master where type = 'table'").fetchall():
+            have = {c[1] for c in self.sql.execute(f"pragma table_info({table})")}
+            for _, name, kind, required, default, _ in wanted.execute(f"pragma table_info({table})").fetchall():
+                if name not in have:
+                    rule = f" not null default {default}" if required and default is not None else f" default {default}" if default is not None else ""
+                    self.sql.execute(f"alter table {table} add column {name} {kind}{rule}")
+        wanted.close()
 
     # -- small helpers ------------------------------------------------------------------------------------------------
 

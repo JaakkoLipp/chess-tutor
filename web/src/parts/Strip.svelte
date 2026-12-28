@@ -128,8 +128,17 @@
       white-space: normal;
       line-height: 1.2;
     }
+    /* While the game stands still the frame's label needs the second line. */
+    :global(.desk.moment) .said {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
     .right {
       gap: 8px;
+    }
+    /* The student's strip carries the moves as well: how much they are ahead is enough. */
+    .mine :global(.captured .kind) {
+      display: none;
     }
   }
   @keyframes appear {

@@ -60,13 +60,11 @@ ANGLES: dict[str, tuple[str, ...]] = {
     ),
     "found": (
         "Confirm in a few plain words by finishing their thought with the fact.",
-        "Say what they saw, as a statement, and leave a pause.",
         "Confirm it, then hand the position back to them.",
         "Nod it through: a very short confirmation, then what is on the board again.",
-        "Start with the piece they have found.",
-        "Start with the square.",
         "Let the pieces speak: say only what happens on the board.",
-        "A dry word about how long that piece has been waiting there, then the board.",
+        "Say what the piece does there, in one plain sentence.",
+        "Two very short sentences.",
     ),
     "close": (
         "Tie the better move to how they looked this time.",

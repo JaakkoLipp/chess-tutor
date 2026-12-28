@@ -37,7 +37,7 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
-ignore = ["E501", "E702", "SIM115"]
+ignore = ["SIM905", "E501", "E702", "SIM115"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

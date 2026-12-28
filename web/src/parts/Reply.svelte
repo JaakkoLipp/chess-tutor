@@ -106,6 +106,7 @@
 <style>
   .reply {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* otherwise the text field's own width stretches it */
     gap: 14px;
   }
   /* Always as high as two rows, so that the words above stay where they are when the buttons change. */
@@ -122,7 +123,7 @@
   }
   .choices {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
   .choices[data-count='1'] {
@@ -130,7 +131,7 @@
   }
   .choices[data-count='2'],
   .choices[data-count='4'] {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .choice,
   .chip {
@@ -284,6 +285,13 @@
     .choice {
       height: 38px;
       font-size: 0.875rem;
+    }
+    .choices {
+      gap: 6px;
+    }
+    .choice {
+      padding: 0 4px;
+      font-size: clamp(0.8125rem, 0.4rem + 1.8vw, 0.875rem);
     }
     .bar {
       flex-direction: row-reverse;

@@ -64,4 +64,9 @@
       --rail: 0px;
     }
   }
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    .app {
+      --rail: 52px;
+    }
+  }
 </style>

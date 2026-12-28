@@ -331,8 +331,8 @@ class Game(Scene):
                     self.board.pop()
                 self._store()
                 await self.room.show()
-                await self.room.tell(Brief(act="takeback", ask=None, words=20, names=self.who, now=self.board, fallback=compose.lines("takeback", move="", piece="", foe=self.foe.name, he=self.who.he, him=self.who.him, his=self.who.his),
-                                           job="They have taken their last move back. That is fine. Give them one short thing to do before they move again: look at the board from the other side."))
+                await self.room.tell(Brief(act="takeback", job="", by_hand=True, names=self.who, now=self.board,
+                                           fallback=compose.lines("takeback", move="", piece="", foe=self.foe.name, he=self.who.he, him=self.who.him, his=self.who.his)))
             case "hint" if not self.result:
                 await self._help()
             case "resign" if not self.result:

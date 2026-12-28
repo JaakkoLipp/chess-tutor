@@ -77,7 +77,7 @@ def _tells(sentence: str, board: chess.Board, move: chess.Move, names: Names) ->
     kind = board.piece_type_at(move.from_square)
     for m in words.read_moves(sentence, board, names):
         said = sentence[slice(*m.span)]
-        by_name = kind in {k for _, k in _named(plain(said, names), names)} or re.search(r"\b[KQRBN][a-hx1-8]|[O0]-[O0]|[Cc]astl", said)
+        by_name = kind in {k for _, k in _named(plain(said, names), names)} or re.search(r"\b[KQRBN][a-hx1-8]|[a-h]x[a-h]|[a-h][1-8][+#=]|[O0]-[O0]|[Cc]astl", sentence)
         if by_name and move in m.own_moves and len(m.own_moves) <= _FEW:
             return True
     return False

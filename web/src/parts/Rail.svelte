@@ -78,6 +78,30 @@
     stroke-width: 1.9;
   }
 
+  /* A phone on its side has no height for words. */
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    .rail {
+      padding: 6px 0;
+    }
+    .name {
+      padding: 4px;
+      font-size: 1.125rem;
+    }
+    ul {
+      gap: 0;
+    }
+    li a {
+      width: 48px;
+      padding: 9px 0;
+    }
+    li a span {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      overflow: hidden;
+    }
+  }
+
   /* On a phone it lies at the bottom, and on the desk it makes room for the board. */
   @media (max-width: 640px) {
     .rail {

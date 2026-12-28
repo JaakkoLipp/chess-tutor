@@ -22,7 +22,7 @@ def why(text: str, ctx: claims.Context = CTX) -> list[str]:
     "Your knight on f3 attacks her queen on g5.", "Her queen on g5 is attacked by your knight.", "Your knight takes the queen on g5, and nothing takes back.", "Nothing defends her queen on g5.",
     "Rosa moved her queen from f6 to g5.", "She moved the queen. It is loose now.", "Her knight on d4 attacks your knight on f3 and your pawn on c2.", "Your knight on f3 is attacked once and defended twice.",
     "Your bishop on c4 looks at f7.", "The pawn on f7 is defended only by the king.", "You can still castle.", "Rosa has two knights.", "It is your move.", "Her queen on g5 also hits the pawn on g2.",
-    "Your king is not in check.", "If your knight takes on g5, she loses her queen for nothing." if False else "If your knight takes on g5, her queen is gone.", "The queen no longer attacks your pawn on f2.",
+    "Your king is not in check.", "If your knight takes on g5, her queen is gone.", "The queen no longer attacks your pawn on f2.",
 ])
 def test_true_statements_pass(text):
     assert not why(text)
@@ -31,14 +31,14 @@ def test_true_statements_pass(text):
 @pytest.mark.parametrize("text", [
     "Your bishop on f1 is loose.", "What does her bishop on g4 want?", "Her queen on g5 is defended.", "Your knight on f3 is undefended.", "Her knight on c6 attacks your bishop on c4.",
     "Your queen on g5 is attacked.", "Rosa moved her queen from f6 to h4.", "You moved the queen.", "Your bishop takes on f7 with mate.", "Her knight on d4 is pinned.", "Your king is in check.",
-    "Your knight on f3 is attacked twice.", "Rosa has three knights.", "It is Rosa's move.", "You are a rook up.", "Nothing attacks her queen on g5.", "The e-file is open." if False else "The c-file is open.",
+    "Your knight on f3 is attacked twice.", "Rosa has three knights.", "It is Rosa's move.", "You are a rook up.", "Nothing attacks her queen on g5.", "The c-file is open.",
     "He moved the queen.", "My knight takes the queen.", "Your knight can take on e5.", "Her queen has no safe square and your rook on h1 attacks it.",
 ])
 def test_false_statements_are_caught(text):
     assert why(text), text
 
 
-@pytest.mark.parametrize("text", ["You are winning.", "Rosa is better here.", "You should take the pawn on d4.", "Her attack on the kingside is unstoppable.", "The better move was bishop to b3."])
+@pytest.mark.parametrize("text", ["You are winning.", "Rosa is better here.", "You should take the knight on d4.", "Her attack on the kingside is unstoppable.", "The better move was bishop to b3."])
 def test_what_nobody_can_prove_needs_a_fact(text):
     assert why(text) and "unsupported" in why(text)[0]
 

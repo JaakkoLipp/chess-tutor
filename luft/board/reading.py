@@ -67,6 +67,7 @@ _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), 
     (r"\bstand(s?) in the way of\b|\b(is|are) (?:standing |right )?in the way of\b|\bget(s?) in the way of\b", "blocks"),
     (r"\bon (?:one|the same|a single|the very same) line\b", "on the same line"), (r"\bright behind\b|\bdirectly behind\b", "behind"),
     # protection
+    (r"\b(?:stands?|sits?|stood|sat) (?:there |all |quite |completely )*(?:alone|on (?:its|her|his) own|by (?:itself|herself|himself))\b", "is undefended"),
     (r"\b(?:is|are|was|were) (?:left |standing |sitting |all |quite |completely )*(?:alone|on (?:its|her|his) own|by (?:itself|herself|himself)|home alone)\b", "is undefended"),
     (r"\b(?:with|and|has|have) (?:nothing|not a soul) (?:there |around |nearby |left )?(?:defending|protecting|guarding|covering|supporting|behind|to (?:defend|protect|guard|cover|support)|holding|looking after|watching over) (?:it|her|him|them)(?: up)?\b", "undefended"),
     (r"\b(?:without|with no|with zero|with not) (?:a |any |a single |one )?(?:other )?(?:piece of )?" + _COVER + r"(?: at all| of any kind| in sight| nearby| around| behind it| whatsoever)?\b", "undefended"),
@@ -96,7 +97,7 @@ _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), 
     (r"\b(?:no|not a single|without a|not one) (?:safe |good |free |legal )*(?:square|squares|place|places|way out|move|moves|field)(?: free-squares)?\b", "no-squares"), (r"\b(?:nowhere|not anywhere)(?: (?:to (?:go|run|hide|turn)|safe|left|free-squares|at all))*\b", "no-squares"),
     # fillers that say nothing about the board
     (r"\b(?:now )?that it could not (?:do )?(?:before|until now|a move ago|before-now)\b", ""), (r"\b(?:is |are )?(?:all )?behind us\b", "is done"), (r"\b(?:just |exactly )?as (?:it|they|he|she) (?:is|are|was|were)\b", ""),
-    (r"\bfrom (?:there|here)\b", "there"), (r"\b(?:sort|kind|type) of (?=(?:piece|pawn|knight|bishop|rook|queen|king)\b)", ""),
+    (r"\bfrom (?:there|here)\b", "there"), (r"\bone (?:\w+) at a time\b", "slowly"), (r"\breach(?:es|ing|ed)? for\b", "want"), (r"\b(?:sort|kind|type) of (?=(?:piece|pawn|knight|bishop|rook|queen|king)\b)", ""),
     (r"\b(?:from )?(?:one|1) to (?:ten|10)\b", "somehow"), (r"\b(?:last|past) half[- ](?:a )?minute\b", "last while"), (r"\bof course\b|\bin fact\b|\bas it happens\b|\bas you (?:say|said)\b|\bby the way\b|\bso to speak\b|\bif you like\b|\bmind you\b|\bto be (?:fair|honest|precise|exact)\b", ""),
     (r"\b(?:just |simply |still |quietly |politely |happily |only )*(?:sitting|standing|waiting|resting|lying) (?=(?:there|here)\b)", ""), (r"\s+", " "),
 ))
@@ -186,7 +187,7 @@ _LINES = {"file": "file", "column": "file", "rank": "rank", "row": "rank", "diag
 # Words that colour a sentence without saying anything about the position.
 _PLAIN = word_set("""quite rather really simply just merely right straight directly quietly calmly happily neatly nicely patiently plainly clearly obviously certainly surely actually indeed also too again already still now then here there
     all very so well even perhaps maybe though however after-all gently politely boldly proudly firmly comfortably stubbornly bravely sadly exactly precisely once-more this-time immediately instantly soon next first finally anyway
-    somehow yes no-doubt always tonight today at-last after-that afterwards before-now away up down over out back in off along around across right-there apparently squarely fully cheerfully openly loudly
+    somehow yes no-doubt always tonight today at-last after-that afterwards before-now away up down over out back in off along around across right-there anywhere apparently squarely fully cheerfully openly loudly
     nakedly truly properly together either yet meanwhile idly peacefully innocently quite dangerously awkwardly""")
 _MOOD_ADJECTIVES = word_set("""poor little big old brave lonely lone good nice fine busy quiet lazy proud active strong whole own very last next first extra dear famous curious mighty small tall patient tired eager
     important interesting handsome naughty cheeky same other remaining spare humble noble angry nosy idle greedy hungry sleepy bold solitary sole particular certain single second third new main faithful key stray far distant nearby entire""")
@@ -206,7 +207,7 @@ _TOKEN = re.compile(r"[a-h][1-8](?![\w@])|[a-z]+(?:[-@'][a-z0-9]+)*|\d+|[^\s\w]"
 # A clause without any of these says nothing about the board, whatever else it says.
 CHESS_WORDS = re.compile(r"""\b(?:pawn|knight|bishop|rook|queen|king|[a-h][1-8]|[a-h]-(?:file|pawn|rook)|back-rank|diagonal|attack|defend|undefended|protect|hanging|pinned|pin|pins|fork|skewer|mate|mated|mates|check-g|with-check|with-mate|mate-in|in\ check|a\ check|checks|
     captur|castl|material|stalemate|enough\ to\ (?:win|finish|mate)|(?:more|fewer|as\ many|less)\ (?:\w+\ )?(?:pieces|men)|(?:minor|heavy|major)\ pieces?|(?:one|two|three|four)\ squares?|(?:my|our)\ (?:\w+\ )?(?:pieces?|men|position)|(?:both|all|are)\ (?:mine|ours)|nothing\ (?:\w+\ )?(?:to|can|could|will)\ (?:take|attack|reach|defend|hit|guard)|promot|recaptur|no-squares|free-squares|for-free|attacker|en\ passant|exchange\ up|exchange\ down|unguarded|kingside|queenside|loose|threat|discovered|trapped|loses\ a|wins\ a)""", re.X)
-_WEAK = re.compile(r"^(?:\w+ ){0,2}?(?:it|that|this|you|foe|she|he|they|white|black|which)\b.{0,12}\b(?:is|are|falls|drops|hangs|hang|wins|loses|goes|dies|will)\b.{0,14}\b(?:free|safe|lost|stuck|open|winning|losing|better|worse|in trouble|in danger|finished|busted|doomed|next|gone|equal|even|toast|dead|won|ahead|behind)\b|\b(?:falls|drops off|hangs)\b")
+_WEAK = re.compile(r"^(?:\w+ ){0,2}?(?:it|that|this|you|foe|she|he|they|white|black|which)\b.{0,12}\b(?:is|are|be|falls|drops|hangs|hang|wins|loses|goes|dies)\b.{0,14}\b(?:free|safe|lost|stuck|open|winning|losing|better|worse|in trouble|in danger|finished|busted|doomed|next|gone|equal|even|toast|dead|won|ahead|behind)\b|\b(?:falls|drops off|hangs)\b")
 
 
 # ---------------------------------------------------------------- what a sentence can say
@@ -419,6 +420,11 @@ class _Reader:
             return self.say("in check" if w == "check" else "mated", (Thing("this", words="that"),))
         if w == "not" and self.attempt(lambda: self.eat("not") and self.things() and self.closing()):  # "It is on c4, not e2."
             return
+        if self.phrase("in chess", "in general", "as a rule"):
+            self.eat(",")
+            return self.aside() and None
+        if self.phrase("the question is", "the question was", "the real question is", "my question is"):
+            return self.loosely(strict=True)
         if self.phrase("never mind", "forget about", "enough of", "enough about", "so much for", "back to"):
             return self.loosely(strict=True)
         if w in _CONDITIONS and not (w == "when" and self.at(1) in _ASKERS):
@@ -477,7 +483,7 @@ class _Reader:
         """After 'what could you do there: run, take, ...?' the rest is still the question, unless a new statement starts."""
         if self.w in _LINKS | _QUESTIONS | _ASKERS | _CONDITIONS:
             return True
-        return self.w not in _PLACES and self.w not in ("about", "with") and not any(form in ("base", "s") for _, form in _VERB.get(self.w, ()))
+        return self.w not in _PLACES and self.w not in ("about", "with") and not any(form in ("base", "s", "ing") for _, form in _VERB.get(self.w, ()))
 
     def opening(self) -> bool:
         """'It is about your rook.' 'It starts with her knight on c6.' 'Better was rook takes c4.'"""
@@ -519,11 +525,12 @@ class _Reader:
     def moving(self, whom: tuple[Thing, ...], when: str) -> bool:
         """Move notation read aloud: 'knight takes e5', 'the queen to c4, check'."""
         i = self.i
+        self.eat("going", "moving", "coming")
         if self.eat("to") and SQUARE.fullmatch(self.w):
             self.go(whom, when, False, "goes")
             return True
         self.i = i
-        if self.eat("takes", "captures", "x"):
+        if self.eat("takes", "captures", "x", "taking", "capturing"):
             self.take(whom, when, False, "takes")
             return True
         self.i = i
@@ -586,8 +593,8 @@ class _Reader:
         if len(who) == 1 and who[0].sort == "move" or who[0].sort == "tutor" and who[0].words != "my" and not self.attempt(lambda: self.predicate(who) or self.closing()):
             return self.aside()
         if self.ended() or (self.w in _LINKS and not self.predicative(self.i)):
-            if who[0].sort != "tutor":
-                self.named(who)
+            if who[0].sort != "tutor":  # "Attackers, defenders, and what each one is worth." names nobody
+                self.named(t for t in who if not (t.general and not any(x[0] == "state" for x in t.near)))
             self.topic = who
             return True
         if all(t.general for t in who) and self.in_general():
@@ -597,29 +604,35 @@ class _Reader:
             self.topic = who
             return True
         start = len(self.claims)
-        if len(who) == 1 and who[0].sort in ("piece", "one") and self.w == "to" and self.attempt(lambda: self.moving(who, "now")):
+        if len(who) == 1 and who[0].sort in ("piece", "one") and self.w in ("to", "taking", "capturing", "going", "moving", "coming") and self.attempt(lambda: self.moving(who, "now")):
             self.topic = who
-            if self.predicative(self.i):  # "queen to e8 is check"
-                self.predicate((Thing("this", words="that"),))
+            # "queen to e8 is check" says something about the move, "queen to f3 is the idea you had" does not
+            if self.predicative(self.i) and not self.attempt(lambda: self.predicate((Thing("this", words="that"),)) or self.closing()):
+                return self.aside(_VERDICT)
             return True
         i = self.i
         if self.phrase(*_DOES_IT) and self.closing():
             self.say("doer", who)
             return True
         self.i = i
+        if who[0].sort in ("side", "who") and self.phrase("won", "lost", "resigned", "gave up", "has won", "has lost", "have won", "have lost", "has resigned", "have resigned", "ran out of time", "lost on time", "won on time") and self.closing():
+            return True  # the result of a game, not the board
+        self.i = i
+        if len(who) > 1:
+            self.eat("both", "each")
         self.predicate(who)
         self.topic = who
         if self.w in ("if", "when", "after", "once", "before", "until", "while") and not self.ended(1):
             self.condition(before=start)
         return True
 
-    def aside(self) -> bool:
+    def aside(self, never: re.Pattern | None = None) -> bool:
         """'I have known queens like that.' 'That rook move surprised me.' Talk, as long as it points at nothing on the board."""
         start = self.i
         while not self.ended() and not (self.w in _LINKS and not self.kin(self.i)):
             self.i += 1
         said = self.t[start:self.i]
-        if _DEFINITE.search(" ".join(said)) or {"square", "squares", "corner"} & set(said):
+        if _DEFINITE.search(" ".join(said)) or {"square", "squares", "corner"} & set(said) or (never and never.search(" ".join(said))):
             raise _Unread
         return True
 
@@ -629,12 +642,13 @@ class _Reader:
         while end < len(self.t) and self.t[end] not in _BREAKS:
             end += 1
         rest = self.t[self.i:end]
-        rest = rest[1:] if rest[:1] in (["that"], ["which"], ["who"]) else rest  # "a knight that forks two things is ..."
+        relative = rest[:1] in (["that"], ["which"], ["who"])  # "a piece that is attacked twice is ..."
+        rest = rest[1:] if relative else rest
         k = 0
         while k < len(rest) and (rest[k] in _BE or rest[k] in _PLAIN or rest[k] == "not"):
             k += 1
         now = k and k < len(rest) and (rest[k] in _STATES or any(form in ("ing", "part") for _, form in _VERB.get(rest[k], ())))
-        if not rest or now or any(w in _HERE or SQUARE.fullmatch(w) or _FILE_WORD.fullmatch(w) for w in rest):
+        if not rest or (now and not relative) or any(w in _HERE or SQUARE.fullmatch(w) or _FILE_WORD.fullmatch(w) for w in rest):
             return False
         if any("past" in {form for _, form in _VERB.get(w, ())} and w not in ("hit", "put") for w in rest):
             return False
@@ -643,9 +657,15 @@ class _Reader:
 
     def named(self, things: Iterable[Thing], asked: bool = False) -> None:
         for thing in things:
-            if thing.sort in ("piece", "one") or thing.words == "my":
+            if asked and thing.number:  # "which two pieces ...?"
+                thing = replace(thing, number=None, some=True)
+            if thing.sort == "square":
+                self.claims.append(Claim("noted", (thing,)))
+            elif thing.kinds == ANY and thing.number and thing.colour is None and thing.where == chess.BB_ALL and not thing.near and thing.sort == "piece":
+                continue  # "Two pieces at once."
+            elif thing.sort in ("piece", "one") or thing.words == "my":
                 if not (thing.general and (asked or not self.told)):
-                    self.claims.append(Claim("exists", (thing,), more=({"seen": True} if self.recalled else {}) | ({"asked": True} if asked else {})))
+                    self.claims.append(Claim("exists", (thing,), no=thing.number == 0, more=({"seen": True} if self.recalled else {}) | ({"asked": True} if asked else {})))
             elif thing.sort == "idea" and thing.words != "mistake":
                 self.say("idea", (thing,))
 
@@ -656,6 +676,9 @@ class _Reader:
         if w in ("not", "only", "no-longer") or w in _STATES or any(form in ("part",) for _, form in _VERB.get(w, ())) and not any(form == "base" for _, form in _VERB.get(w, ())):
             self.be(who, "now", False, False)
             self.more_predicates(who)
+            return True
+        if not self.topic and any(rel in ("go", "put", "take", "castle") and form == "ing" for rel, form in _VERB.get(w, ())):  # "moving the king from e3 to d4"
+            self.one_predicate((Thing("somebody"),), "if", False)
             return True
         if any(form == "ing" for _, form in _VERB.get(w, ())) or _AIM.fullmatch(w) and w.endswith("ing@at") and self.topic:
             self.predicate(who)
@@ -706,6 +729,10 @@ class _Reader:
                 return False
             if self.ended():
                 self.named(who)
+                return True
+            if all(t.general for t in who) and self.in_general():
+                return True
+            if len(who) == 1 and who[0].sort in ("piece", "one") and self.attempt(lambda: self.moving(who, "if")):  # "after queen to g4"
                 return True
             self.predicate(who, "if")
             return True
@@ -999,6 +1026,10 @@ class _Reader:
             self.i += 1
             return Thing("this", words=w)
 
+        if w == "both" and (self.ended(1) or self.predicative(self.i + 1)):
+            self.i += 1
+            return Thing("them", not self.names.you, number=2, every=True, words="both")
+
         t = {"colour": None, "kinds": ANY, "where": chess.BB_ALL, "number": None, "some": False, "every": False, "only": False, "other": False, "near": ()}
         the = False  # 'the', 'that': one that both of us know
         while True:
@@ -1096,6 +1127,9 @@ class _Reader:
                 where = chess.between(a, b) | chess.BB_SQUARES[a] | chess.BB_SQUARES[b]
                 self.i += 3
             return Thing("line", where=where, words=said)
+        if SQUARE.fullmatch(w) and t["colour"] is not None and self.i == first + 1:  # "takes your g2"
+            self.i += 1
+            return Thing("piece", words=said, **t | {"where": chess.BB_SQUARES[chess.parse_square(w)]})
         if SQUARE.fullmatch(w) and (self.i == first or self.t[first:self.i] == ["the"]):
             self.i += 1
             self.eat("square")
@@ -1195,7 +1229,8 @@ class _Reader:
             while self.w in (",", "and", "but", "then", "so", "yet") or (self.i > i and self.w in _PLAIN):
                 self.i += 1
             w = self.w
-            if self.i == i or not w:
+            sees = _AIM.fullmatch(w) and w.endswith("ing@at") or any(form == "ing" and rel in ("attack", "defend", "guard", "touch") for rel, form in _VERB.get(w, ()))
+            if (self.i == i and not sees) or not w:  # "was on d2 covering the pawn"
                 self.i = i
                 return
             participle = w in _STATES or w in ("not", "no-longer", "undefended") or any(f == "part" for _, f in _VERB.get(w, ())) and not self.predicative(self.i)
@@ -1206,7 +1241,7 @@ class _Reader:
                 if participle and self.last_be:
                     self.be(who, self.last_be, False, False)
                 elif ing or self.predicative(self.i) or base:
-                    self.one_predicate(who, self.when if base else "now" if self.when in ("must", "should", "wish") else self.when if not ing else "now", False)
+                    self.one_predicate(who, self.when if base else "now" if self.when in ("must", "should", "wish") else self.when if not ing or self.when == "past" else "now", False)
                 else:
                     return False
                 return self.ended() or self.w in _LINKS
@@ -1315,9 +1350,14 @@ class _Reader:
             mood = _TOGO[w]
             return self.one_predicate(who, "can" if mood == "not" else mood, no != (mood == "not"))
         verbs = {form: rel for rel, form in _VERB.get(w, ())}
-        if "ing" in verbs or (_AIM.fullmatch(w) and w.endswith("ing@at")):
+        if "ing" in verbs or (_AIM.fullmatch(w) and w.endswith(("ing@at", "ed@at"))) or (w in _MEANT | _FACTIVE and w.endswith("ing")):
             return self.verb(who, when, no, only)
-        if "part" in verbs and w not in ("free",) and not (w in _STATES and _STATES[w] in ("in check", "mated")):
+        if w in ("why", "when", "how") and who[0].sort == "this":  # "that is why your king is stuck"
+            self.i += 1
+            return self.clause()
+        if w == "where" and who[0].sort == "square":  # "a5 is where the trouble is"
+            return self.aside() and None
+        if "part" in verbs and w not in ("free",) and not (w in _STATES and _STATES[w] in ("in check", "mated", "gone")):
             self.i += 1
             return self.passive(who, verbs["part"], when, no, only, before)
         if w in _STATES:
@@ -1344,6 +1384,8 @@ class _Reader:
         more = {"before": before}
         if name == "stuck" and self.w in ("on", "behind", "in", "to"):
             raise _Unread
+        if name == "gone" and self.w == "from" and SQUARE.fullmatch(self.at(1)):
+            self.i += 2
         if name in ("behind", "ahead") and not self.ended() and self.w not in _LINKS:
             if name == "behind" and (things := self.things(objects=True)):
                 return self.say("place", who, things, no=no, when=when, more={"how": "behind"})
@@ -1451,10 +1493,17 @@ class _Reader:
         if not things:
             return False
         self.trailing()
+        if things[0].sort == "line" and things[0].where == chess.BB_ALL and w == "on":  # "both sit on that file"
+            if len(who) < 2 and who[0].sort != "them":
+                return False
+            self.say("aligned", who, no=no, when=when, more={"line": _LINES[things[0].words.split()[-1]]})
+            return True
         if things[0].sort in ("square", "line"):
             if w not in ("on", "at", "in"):
                 return False
             self.say("place", who, no=no, when=when, more={"how": "on", "where": things[0].where, "own": things[0].words == "back-rank"})
+        elif w in ("on", "at", "in", "to", "from", "into", "onto"):  # "is on the queen"
+            return False
         else:
             self.say("place", who, things, no=no, when=when, more={"how": w})
         return True
@@ -1466,7 +1515,7 @@ class _Reader:
             return self.say("doer", named, no=no)
         if a.sort == "piece" and (roles := [x for x in a.near if x[0] == "does"]):
             return self.say(roles[0][1], named, roles[0][2], no=no, when=when, only=a.only or a.number == 1)
-        if b.sort == "piece" and (roles := [x for x in b.near if x[0] == "does"]):
+        if b.sort in ("piece", "one") and (roles := [x for x in b.near if x[0] == "does"]):
             return self.say(roles[0][1], who, roles[0][2], no=no, when=when, only=b.only)
         if b.sort == "idea":
             if a.sort == "square" and b.where == chess.BB_ALL:  # "c2 is a check"
@@ -1876,6 +1925,10 @@ class _Reader:
         whom = self.things(objects=True)
         if len(whom) != 1 or whom[0].sort not in ("piece", "it", "one"):
             raise _Unread
+        if when == "should" and whom[0].kinds == ANY and whom[0].sort == "piece" and whom[0].where == chess.BB_ALL and not whom[0].near:
+            self.trailing()  # "put the piece down", "move a piece"
+            if self.closing():
+                return
         if any(rel == "take" for rel, _ in _VERB.get(self.w, ())):  # "played knight takes e5"
             self.i += 1
             i = len(self.claims)
@@ -1926,10 +1979,16 @@ _DEFINITE = re.compile(r"""\b(?:[a-h][1-8]|[a-h]-(?:file|pawn|rook)|(?:your|foe'
 ANSWERS = word_set("yes no nothing nobody none never once twice zero one two three four only just exactly it is does not are do can they she he there and at all quite")
 
 
+# What may not be said of a move without proof.
+_VERDICT = re.compile(r"\b(?:better|best|right|wrong|good|bad|strong\w*|weak\w*|wins?|winning|loses?|losing|mistake|blunder|error|only|mates?|checks?|threat\w*|must|should|works?|fails?|free|safe|plan|answer|refut\w*)\b")
+
+
 def is_idle(c: Claim) -> bool:
     """In a sentence without a chess word, about nothing that was named: 'they are stuck', 'you can do that'."""
     if c.what in ("turn", "unread", "pronoun"):
         return False
+    if c.what == "idea" and c.a[0].words == "idea":  # "it's a trick, not a principle"
+        return True
     loose = all(t.sort in ("it", "this", "them", "one", "tutor", "somebody", "nobody", "move", "squares") for t in c.b)
     if c.a and c.a[0].sort in ("side", "who"):
         return loose and (c.what in ("again", "tally") or c.what in ("win", "lose") and bool(c.b))

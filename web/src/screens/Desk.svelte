@@ -125,7 +125,7 @@
 {#snippet home()}<a class="home" href="#/" aria-label="Home"><Icon name="back" size={24} /></a>{/snippet}
 {#snippet ribbon(g: GameState)}<Moves brief moves={g.moves} looking={desk.seen} onlook={(i) => desk.look(i)} />{/snippet}
 
-<section style:--table-x="{x.table}px" style:--side-x="{x.side}px" class={['desk', { moment, won, quiet: desk.quiet }]} aria-label="The desk" bind:this={desktop} bind:clientWidth={width}>
+<section style:--table-x="{x.table}px" style:--side-x="{x.side}px" class={['desk', { moment, won, over: over && !review, quiet: desk.quiet }]} aria-label="The desk" bind:this={desktop} bind:clientWidth={width}>
   <div class="cloud"></div>
   <Rings
     around={portrait}
@@ -474,7 +474,7 @@
       flex: 1;
       width: var(--board);
       display: grid;
-      grid-template: 'face words' 1fr 'face answer' auto / 168px 1fr;
+      grid-template: 'face words' 1fr 'face answer' auto / 168px minmax(0, 1fr);
       column-gap: 26px;
     }
     .portrait {
@@ -529,7 +529,7 @@
       --portrait: 60px;
       flex: 1 0 auto;
       width: 100%;
-      grid-template: 'face words' 1fr 'answer answer' auto / 60px 1fr;
+      grid-template: 'face words' 1fr 'answer answer' auto / 60px minmax(0, 1fr);
       column-gap: 18px;
       padding-inline: 14px;
     }
@@ -548,11 +548,14 @@
       padding-left: 0;
       font-size: 1.0625rem;
     }
+    /* A badge on the rim of her picture. */
     .noted {
-      top: 78px;
+      top: calc(12px + var(--portrait) - 18px);
       right: auto;
-      padding: 0;
-      background: none;
+      left: calc(var(--portrait) - 24px);
+      gap: 2px;
+      padding: 1px 6px 1px 3px;
+      font-size: var(--t-1);
     }
   }
   /* A tall phone has room for a larger Maren and larger words. */
@@ -562,20 +565,19 @@
     }
     .desk:not(.quiet) .side {
       --portrait: 78px;
-      grid-template-columns: 78px 1fr;
+      grid-template-columns: 78px minmax(0, 1fr);
       column-gap: 16px;
-    }
-    .noted {
-      top: 96px;
     }
   }
   /* A small phone gives the board up a little before it gives up the words. */
-  @media (max-width: 640px) and (max-height: 700px) {
+  @media (max-width: 640px) and (max-height: 740px) {
     .desk {
-      --board: min(100vw, 100dvh - 296px);
-      --strip: 42px;
+      --board: min(100vw, 100dvh - 306px);
       --gap: 14px;
       align-items: center;
+    }
+    .desk.over {
+      --board: min(100vw, 100dvh - 378px);
     }
     .play {
       width: 100%;
@@ -583,6 +585,16 @@
     .play > :global(.frame) {
       width: var(--board);
       margin-inline: auto;
+    }
+    .bottom {
+      height: 38px;
+    }
+    .said {
+      padding-bottom: 8px;
+    }
+    .answer :global(.talk) {
+      width: 56px;
+      height: 56px;
     }
   }
 
@@ -620,7 +632,7 @@
   @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
     .desk {
       --side: auto;
-      --board: round(down, 100dvh - 20px, 8px);
+      --board: round(down, 100dvh - 44px, 8px);
       --words: 1.1875rem;
       --past: 0px;
       gap: 24px;
@@ -634,7 +646,7 @@
       --portrait: 60px;
       flex: 1;
       display: grid;
-      grid-template: 'face words' 1fr 'answer answer' auto / 60px 1fr;
+      grid-template: 'face words' 1fr 'answer answer' auto / 60px minmax(0, 1fr);
       column-gap: 18px;
     }
     .portrait {

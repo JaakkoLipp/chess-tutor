@@ -28,8 +28,8 @@
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     {#each [25, 50, 75] as win (win)}<path class={['rule', { even: win === 50 }]} d="M0 {y(win)}H100" />{/each}
     {#each tens as ply (ply)}<path class="rule" d="M{x(ply)} 0Q{x(ply) + 1.1} 50 {x(ply)} 100" />{/each}
-    {#key line}<path class="pen" d={line} pathLength="1" />{/key}
   </svg>
+  {#key line}<svg class="pen" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={line} /></svg>{/key}
   <span class="side" style:top="0">Better for you</span>
   <span class="side" style:bottom="0">Better for {foe}</span>
   {#each tens as ply (ply)}<span class="ten tabular" style:left="{x(ply)}%">{ply / 2}</span>{/each}
@@ -52,6 +52,8 @@
     height: 100%;
   }
   svg {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     overflow: visible;
@@ -69,15 +71,19 @@
   .even {
     stroke-opacity: 1;
   }
-  .pen {
+  .pen path {
     stroke: var(--ink);
     stroke-width: 1.75;
-    stroke-dasharray: 1 1;
+  }
+  .pen {
     animation: write 1400ms 200ms var(--ease-both) backwards;
   }
   @keyframes write {
     from {
-      stroke-dashoffset: 1;
+      clip-path: inset(-5% 100% -5% 0);
+    }
+    to {
+      clip-path: inset(-5% 0 -5% 0);
     }
   }
   .side,

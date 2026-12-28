@@ -196,7 +196,7 @@ class Cards(Scene):
             known, secret = ladder(self.facts, 1)
             facts = tuple(f for f in known if f.reveals == 1)
             job = "Their move is playable but walks past something they had. First line: point at it in general words with the fact. Second line: the pieces are back, let them look again."
-        await self.room.tell(Brief(act="not_yet", angle="hint", facts=facts, secret=secret, ask=None, words=26, lines=2, exactly=True, names=self.names, now=after, before=self.board, job=job,
+        await self.room.tell(Brief(act="not_yet", angle="tell", facts=facts, secret=secret, ask=None, words=26, lines=2, exactly=True, names=self.names, now=after, before=self.board, job=job,
                                    fallback=((facts[0].text if facts else "There is more in it.") + "\nLook again.",)), cues=cues)
         await self.room.show()
 

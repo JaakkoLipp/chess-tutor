@@ -57,13 +57,13 @@
 
   /** Choosing leads to the text beside the map, and closing it leads back to where you were. */
   function choose(id: string | null) {
-    const was = chosen;
+    const [was, inside] = [chosen, panel.contains(document.activeElement)];
     chosen = id;
     requestAnimationFrame(() => {
       if (id) {
         head?.focus({ preventScroll: true });
         if (stacked.current) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      } else if (was && panel.contains(document.activeElement)) panel.querySelector<HTMLElement>(`[data-skill=${was}]`)?.focus({ preventScroll: true });
+      } else if (was && inside) panel.querySelector<HTMLElement>(`[data-skill=${was}]`)?.focus({ preventScroll: true });
     });
   }
 
@@ -116,8 +116,8 @@
         <p class="small">{data.known ? `Give or take ${data.give}.` : 'A guess so far. It needs a few of your moves.'}</p>
         {#if data.levels.length > 2}
           <div class="moved">
-            <div class="line"><Spark values={data.levels.map((l) => l.level)} dot label="Your level over time, from {data.levels[0].level} to {data.levels.at(-1)!.level}" /></div>
-            <p class="small tabular"><span>{data.levels[0].level} on {day(data.levels[0].at)}</span><span>{data.levels.at(-1)!.level}</span></p>
+            <div class="line"><Spark values={[...data.levels.map((l) => l.level), data.level]} dot label="Your level over time, from {data.levels[0].level} to {data.level}" /></div>
+            <p class="small tabular"><span>{data.levels[0].level} on {day(data.levels[0].at)}</span><span>now</span></p>
           </div>
         {/if}
       </header>
@@ -140,8 +140,9 @@
 </section>
 
 <style>
-  /* The land runs on under the rail; there it thins out into the page. */
+  /* The land runs on under the rail and under the text; there it thins out into the page. */
   .map {
+    --side: clamp(330px, 28vw, 470px);
     position: relative;
     height: 100dvh;
     margin-left: calc(-1 * var(--rail));
@@ -150,18 +151,17 @@
   .view {
     position: absolute;
     inset: 0;
-    mask: linear-gradient(90deg, transparent 20px, #000 170px);
+    mask: linear-gradient(90deg, transparent 20px, #000 170px calc(100% - var(--side) - 50px), rgb(0 0 0 / 0.5) calc(100% - var(--side) + 14px), transparent calc(100% - var(--side) + 84px));
   }
   .side {
     position: absolute;
     inset: 0 0 0 auto;
     display: flex;
     flex-direction: column;
-    width: clamp(330px, 28vw, 470px);
+    width: var(--side);
     padding: clamp(28px, 6vh, 64px) clamp(24px, 3vw, 56px) 28px 76px;
     overflow-y: auto;
     scrollbar-width: none;
-    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--air) 82%, transparent) 40px, var(--air) 84px);
   }
   h1 {
     font-size: var(--t-2);
@@ -335,7 +335,6 @@
       max-width: 40rem;
       padding: 6px 20px calc(84px + env(safe-area-inset-bottom));
       margin-inline: auto;
-      background: none;
     }
     li button {
       min-height: 44px;

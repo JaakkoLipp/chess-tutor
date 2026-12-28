@@ -324,8 +324,7 @@ class Moment(Scene):
         unseen = {"unseen", "own_side", "carried_on", "guard"} & set(heard.reasons) or any(w in low for w in ("news", "didn't see", "didnt see", "not see", "never", "no ", "nope", "missed", "surprise"))
         diagnosis.split(self.diagnosis, not unseen)
         self._save()
-        await self._tell("again", "found", "You know now how it happened. A word about what they said if you like, no judgement. Then hand the position back: the pieces stand where they were before their move.",
-                         heard=heard.text, ask=None, words=22, now=self.v.board, fallback=self._lines("again"), cues=[[CLEAR, place(self.v.board, "game")]], stage="retry")
+        await self._hand_back("again")
 
     async def _show(self) -> None:
         """Play it out, move by move, and then let them try again. In the second try, show the better move."""
@@ -343,8 +342,11 @@ class Moment(Scene):
             cues.append([*beat, *draw([f])])
             after.append(board)
         await self._tell("show", "tell", "Show them what the opponent can do, move by move, while you slide the pieces.", steps=tuple(steps), facts=tuple(steps), ask=False, words=22, after=tuple(after), cues=cues)
-        await self._tell("again", "found", "You have put the pieces back to where they were before their move. Hand it over to them in a few words.", words=16, ask=None, now=self.v.board, fallback=self._lines("again"),
-                         cues=[[CLEAR, place(self.v.board, "game")]], stage="retry")
+        await self._hand_back("again")
+
+    async def _hand_back(self, how: str) -> None:
+        """The pieces go back to before their move, and it is their turn."""
+        await self._tell(how, "found", "", by_hand=True, now=self.v.board, fallback=self._lines(how), cues=[[CLEAR, place(self.v.board, "game")]], stage="retry")
 
     async def _show_better(self) -> None:
         self.told = True
@@ -411,10 +413,8 @@ class Moment(Scene):
             return await self._close(heard=heard)
         s = self.room.store
         s.add("notes", at=s.stamp(), kind="takeaway", text=heard.text, source=f"mistake {self.row}")
-        habit = diagnosis.fact(self.diagnosis)
         self._save()
-        await self._tell("kept", "close", "They have put into words what they looked at this time, and you have written that sentence down. Tell them so, in your own way and in a few words. Do not repeat or judge their sentence, and say nothing about the position.",
-                         known=(habit,), heard=heard.text, ask=False, words=18, blind=True, fallback=self._lines("kept"), cues=[[CLEAR]])
+        await self._tell("kept", "close", "", by_hand=True, fallback=self._lines("kept"), cues=[[CLEAR]])
         await self._done()
 
     async def _close(self, solved: Fact | None = None, heard: Heard | None = None) -> None:
@@ -470,7 +470,7 @@ class Moment(Scene):
     async def _point(self) -> None:
         """A hint in the simple position is a ring, not a speech."""
         targets = self.simple.idea.targets or (self.simple.line.moves[0].to_square,)
-        await self._tell("point", "hint", "You draw a ring around what matters. Ask what can reach it, in a few words.", ask=True, words=12, now=chess.Board(self.simple.fen), fallback=self._lines("point"),
+        await self._tell("point", "hint", "", by_hand=True, fallback=self._lines("point"),
                          cues=[[{"do": "ring", "squares": [chess.square_name(s) for s in targets], "tone": "danger"}]])
 
     async def _simple_move(self, move: chess.Move) -> None:
@@ -487,14 +487,12 @@ class Moment(Scene):
     async def on_act(self, name: str, args: dict) -> bool:
         match name:
             case "takeback" if self.stage not in ("retry", "why"):
-                known, secret = ladder(self.facts, 0)
-                await self._tell("takeback", "chat", "They take their move back. You have put the pieces back. Before they choose again, give them one short thing to do first: look at the board from the opponent's side.", facts=known, secret=secret, ask=None, words=22,
-                                 now=self.v.board, fallback=self._lines("takeback"), cues=[[CLEAR, place(self.v.board, "game")]], stage="retry")
+                await self._hand_back("takeback")
             case "play_on" if self.stage == "why":
                 await self._done()
             case "play_on":
                 self.new, self.solved = None, False
-                await self._tell("resume", "chat", "They want to keep their move and play on. That is fine with you; you will talk about it after the game. A few words.", ask=False, words=16, secret=ladder(self.facts, 0)[1], fallback=self._lines("resume"), cues=[[CLEAR]])
+                await self._tell("resume", "chat", "", by_hand=True, fallback=self._lines("resume"), cues=[[CLEAR]])
                 await self._done()
             case "hint":
                 await (self._nudge(None) if self.stage == "retry" else self._hint(None))

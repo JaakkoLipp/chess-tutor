@@ -198,7 +198,7 @@ class Room:
         """Write, check, store and send one thing Maren says. `cues` gives the drawing per line; without it the facts draw."""
         brief.mood = self.mood if brief.mood == "calm" else brief.mood
         await self.look(self.face if self.face != "listening" else "thinking", True)
-        said = await self.writer.write(brief, self.store.recent())
+        said = await self.writer.write(brief, self.store.recent(), " . ".join(self.store.recent("you", 6)))
         beats = []
         for i, s in enumerate(said):
             self.store.said("maren", s.text, brief.act, self.top.name, self.top.game_id)

@@ -3,6 +3,7 @@
   to above: the relief, the contour lines, the fog, the names. The names are buttons; so is the land around them.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import type { Skill } from '../../lib/api';
   import { light } from '../../lib/light.svelte';
   import { Fog, type FogInk, type Ink } from './fog';
@@ -29,8 +30,8 @@
     fog: FogInk;
   }
   const PALETTES: Record<'morning' | 'evening', Palette> = {
-    morning: { tint: [127, 157, 164], bright: [253, 253, 248], shadow: [28, 47, 56], from: -1, fog: { lit: [252, 253, 252], dark: [205, 216, 219], most: 0.97 } },
-    evening: { tint: [104, 136, 146], bright: [242, 196, 128], shadow: [3, 9, 12], from: 1, fog: { lit: [62, 84, 94], dark: [22, 39, 46], most: 0.97 } },
+    morning: { tint: [127, 157, 164], bright: [253, 253, 248], shadow: [28, 47, 56], from: -1, fog: { lit: [252, 253, 252], dark: [213, 222, 224], most: 0.97 } },
+    evening: { tint: [104, 136, 146], bright: [242, 196, 128], shadow: [3, 9, 12], from: 1, fog: { lit: [84, 104, 113], dark: [45, 64, 73], most: 0.95 } },
   };
 
   let box = $state({ width: 0, height: 0 });
@@ -38,8 +39,8 @@
   const size = $derived({ width: Math.round(box.width / 24) * 24, height: Math.round(box.height / 24) * 24 });
   const heights = $derived(skills.map((s) => `${s.id}:${s.rating}`).join());
   const land = $derived.by((): Survey | null => {
-    void heights;
-    return size.width && size.height && skills.length ? survey(skills, size.width, size.height, inset) : null;
+    // Only the heights make the land; a refresh that brings the same ones must not survey it again.
+    return heights && size.width && size.height ? survey(untrack(() => skills), size.width, size.height, inset) : null;
   });
   const of = (id: string) => skills.find((s) => s.id === id)!;
 
@@ -120,6 +121,13 @@
 
   /** The names in the order of the land, with what is known about each. */
   const names = $derived((land?.hills ?? []).map((h) => ({ ...h, skill: of(h.id), clear: of(h.id).sure >= 0.28 })));
+  /** Figures on the lines are for land one can see. */
+  const figures = $derived(
+    (land?.figures ?? []).filter((f) => {
+      const near = names.map((h) => ({ sure: h.skill.sure, d: Math.hypot(h.x - f.x, h.y - f.y) })).sort((a, b) => a.d - b.d);
+      return near[0].sure > 0.5 && near[1].sure > 0.2;
+    }),
+  );
   const lit = $derived(land?.hills.filter((h) => h.id === chosen || h.id === pointed) ?? []);
 </script>
 
@@ -133,7 +141,7 @@
         <path class="thin" d={land.thin} />
         <path class="strong" d={land.strong} />
         {#each lit as h (h.id)}<path class={['ring', { chosen: h.id === chosen }]} d={h.rings} />{/each}
-        {#each land.figures as g, i (i)}<text x={g.x} y={g.y} dy="0.34em" transform="rotate({(g.turn * 180) / Math.PI} {g.x} {g.y})">{g.height}</text>{/each}
+        {#each figures as g, i (i)}<text x={g.x} y={g.y} dy="0.34em" transform="rotate({(g.turn * 180) / Math.PI} {g.x} {g.y})">{g.height}</text>{/each}
       </svg>
     {/if}
   </div>
@@ -257,9 +265,19 @@
     pointer-events: auto;
     text-shadow:
       0 0 3px var(--halo),
-      0 0 3px var(--halo),
-      0 0 7px var(--halo),
-      0 0 10px var(--halo);
+      0 0 6px var(--halo);
+  }
+  /* The lines stop where a name stands. */
+  .hill::before {
+    content: '';
+    position: absolute;
+    inset: 2px -10px -6px;
+    z-index: -1;
+    background: radial-gradient(closest-side, var(--halo) 35%, transparent);
+    opacity: 0.86;
+  }
+  .hill:not(.clear)::before {
+    opacity: 0;
   }
   .top {
     display: flex;
@@ -301,6 +319,10 @@
   }
   .hill:not(.clear) {
     color: var(--ink-2);
+    text-shadow: none;
+  }
+  :global([data-light='evening']) .hill:not(.clear) {
+    color: color-mix(in oklab, var(--ink) 84%, var(--ink-2));
   }
   .hill:not(.clear) .peak {
     opacity: 0.7;

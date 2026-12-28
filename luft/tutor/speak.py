@@ -69,6 +69,7 @@ class Brief:
     before: chess.Board | None = None  # the position before their move, if this is about a move
     after: tuple[chess.Board, ...] = ()  # positions along the line that is being shown
     then: chess.Board | None = None  # the position the last line is about, when that is another one
+    by_hand: bool = False  # nothing here needs a model: take one of the lines below, at once
 
 
 @dataclass
@@ -77,7 +78,7 @@ class Said:
     facts: tuple[Fact, ...] = ()
     memories: tuple[Memory, ...] = ()
     step: int | None = None
-    source: str = "model"  # model, second try, composed
+    source: str = "model"  # model, second try, composed, by hand
 
 
 class Writer:
@@ -87,15 +88,18 @@ class Writer:
         self.tally: Counter[str] = Counter()
         self.rejected: list[tuple[str, str, str]] = []  # act, text, reason; kept short, for tuning
 
-    async def write(self, b: Brief, recent: list[str]) -> list[Said]:
-        """The lines for this brief, all checked. `recent` are Maren's latest lines, newest first."""
+    async def write(self, b: Brief, recent: list[str], told: str = "") -> list[Said]:
+        """The lines for this brief, all checked. `recent` are Maren's latest lines, newest first; `told` is what the student said lately."""
+        if b.by_hand:
+            self.tally["by hand"] += 1
+            return self._compose(b, recent)
         angle = persona.angle(b.angle, self.used, self.rng)
         trouble: list[str] = []
         for attempt in ("model", "second try"):
             out = await self.llm.json(persona.MAREN, self._prompt(b, angle, recent, trouble), SCHEMA, temperature=0.85, max_tokens=120 + 90 * max(b.lines, len(b.steps)))
             if out is None:
                 break
-            said, trouble = self._check(b, out["lines"], recent)
+            said, trouble = self._check(b, out["lines"], recent, told)
             if said is not None:
                 self.tally[attempt] += 1
                 for s in said:
@@ -127,7 +131,7 @@ class Writer:
             parts.append(f"One way to put it, only for the tone; do not copy it: {like}")
         if len(b.must) == 1:
             parts.append(f"Use the fact [{b.must[0]}] in any case.")
-        limits = [f"at most {b.words} words per line, often far fewer"]
+        limits = [f"at most {b.words} words per line, often far fewer", "a listener who has not read any of this must understand every line at once"]
         limits.append("end with exactly one question" if b.ask else "no question" if b.ask is False else "at most one question")
         limits.append(f"praise is earned, once and without superlatives, because {b.praise}" if b.praise else "no praise of any kind")
         parts.append("LIMITS: " + "; ".join(limits) + ".")
@@ -142,7 +146,7 @@ class Writer:
 
     # -- the checks ------------------------------------------------------------------------------------------------------
 
-    def _check(self, b: Brief, lines: list[dict], recent: list[str]) -> tuple[list[Said] | None, list[str]]:
+    def _check(self, b: Brief, lines: list[dict], recent: list[str], told: str = "") -> tuple[list[Said] | None, list[str]]:
         lines = [x for x in lines if x.get("say", "").strip()]
         trouble: list[str] = []
         if b.steps and len(lines) != len(b.steps):
@@ -156,8 +160,8 @@ class Writer:
             uses = {u.strip("[] ") for u in x["uses"]}
             facts = (b.steps[i],) if b.steps else tuple(f for f in b.facts if f.id in uses)
             memories = tuple(m for m in b.memories if m.id in uses)
-            problems = [p.why for p in claims.check(text, self._context(b, i, last=0 < i == len(lines) - 1))]
-            problems += memory.check(text, list(b.memories), b.names.foe)
+            problems = self._claims(text, self._context(b, i, last=0 < i == len(lines) - 1))
+            problems += memory.check(text, list(b.memories), b.names.foe, f"{b.heard} {told}")
             questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
             problems += style.check(text, seen, bool(b.praise), questions, b.words)
             if b.forbid and (hit := re.search(b.forbid, text, re.I)):
@@ -179,6 +183,14 @@ class Writer:
         now = b.after[min(step, len(b.after) - 1)] if b.steps and b.after else b.then if b.then and last else b.now
         return claims.Context(names=b.names, now=now, before=b.before,
                               line=b.after, cited=(*b.facts, *b.steps, *b.known), secret=b.secret)
+
+    def _claims(self, text: str, context: claims.Context) -> list[str]:
+        """A sentence the checker cannot get through is not said."""
+        try:
+            return [p.why for p in claims.check(text, context)]
+        except Exception:
+            log.exception("the checker failed on %r", text)
+            return ["say it in plainer words"]
 
     def _note(self, act: str, text: str, why: str) -> None:
         self.rejected.append((act, text, why))

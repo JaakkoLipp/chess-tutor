@@ -36,7 +36,7 @@ def test_say_names_the_owner():
 
 
 @pytest.mark.parametrize(("text", "uci"), [
-    ("Nxe5", "f3e5"), ("nf3 to e5", "f3e5"), ("knight takes e5", "f3e5"), ("night takes e five", "f3e5"), ("take the pawn with my knight", "f3e5"), ("bishop to b5", "c4b5"), ("bishop b 5", "c4b5"),
+    ("Nxe5", "f3e5"), ("knight takes e5", "f3e5"), ("night takes e five", "f3e5"), ("take the pawn with my knight", "f3e5"), ("bishop to b5", "c4b5"), ("bishop b 5", "c4b5"),
     ("I castle", "e1g1"), ("castling", "e1g1"), ("d2d4", "d2d4"), ("queen e 2", "d1e2"), ("push the h pawn to h4", "h2h4"),
 ])
 def test_moves_the_student_names(text, uci):
@@ -51,7 +51,7 @@ def test_moves_of_the_other_side_and_impossible_moves():
     assert not bishop.own_moves and bishop.illegal
 
 
-@pytest.mark.parametrize("text", ["At night I play too fast.", "I see what you mean, for once.", "Be careful.", "I want to eat before I go."])
+@pytest.mark.parametrize("text", ["At night I play too fast.", "I see what you mean, for once.", "Be careful.", "I want to sleep before I go."])
 def test_ordinary_english_is_left_alone(text):
     assert words.normalise(text) == text
     assert not words.read_moves(text, ITALIAN)

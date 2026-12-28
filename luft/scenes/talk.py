@@ -42,7 +42,7 @@ async def reply(scene: Scene, heard: Heard) -> None:
             await room.tell(Brief(act="goal", ask=None, words=26, job="They have told you what they want from their chess. You are writing it in your notebook. Take it seriously, in a few words.", fallback=compose.lines("goal"), **base))
         case "quiet":
             room.store.put("settings", room.store.get("settings", {}) | {"interrupts": "few"})
-            await room.tell(Brief(act="quiet", ask=False, words=14, job="They want you to talk less. Agree in a few words. No offence taken.", fallback=compose.lines("quiet"), **base))
+            await room.tell(Brief(act="quiet", job="", by_hand=True, fallback=compose.lines("quiet"), **base))
         case "feeling" if heard.mood in ("frustrated", "tired"):
             await room.tell(Brief(act="care", ask=None, words=26, mood=heard.mood, fallback=compose.lines("care"), **base,
                                   job="They are frustrated or tired. Meet them as a person first: one plain sentence, no comfort phrases, no advice about chess. Then offer to make it smaller, or to stop for today."))

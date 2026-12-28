@@ -1,7 +1,8 @@
 """Maren without a language model: lines written by hand, filled in by code.
 
-They are used when there is no model, when it is slow, or when what it wrote did not pass the checks twice. So they have to
-sound like her too. Placeholders: {Move} and {move} in words, {piece}, {foe}, {he}, {him}, {his}.
+Some moments never need a model: the pieces are back, your sentence is in the notebook. Those lines come from here at once.
+The others are used when there is no model, when it is slow, or when what it wrote did not pass the checks twice. So they
+have to sound like her too. Placeholders: {Move} and {move} in words, {piece}, {foe}, {he}, {him}, {his}.
 """
 
 LINES: dict[str, tuple[str, ...]] = {
@@ -31,12 +32,26 @@ LINES: dict[str, tuple[str, ...]] = {
         "The pieces have walked home. You choose.",
         "Everything is where it was a minute ago, except you know more now.",
         "Back at the crossing. Which way this time?",
+        "That is the nice thing about practice: you get this move twice.",
+        "Rewound. What now?",
+        "In a tournament they would not allow this. Here you may.",
+        "And now with that in mind, your move.",
+        "The clock is not running. Find yourself another one.",
+        "So. What does the position ask for, now that you know?",
+        "You have the choice back. Use it.",
+        "Once more, from before you touched anything.",
     ),
     "takeback": (
         "Taken back. First tell me, or yourself, what {foe} would like to do here. Then move.",
         "Gone. Before the next one: what is {foe} up to?",
         "The pieces are back. Look at {his} side first this time, then at yours.",
         "Done. One look at every piece {he} could move, then choose.",
+        "It never happened. Now sit in {foe}'s chair for a moment before you move.",
+        "As you like. This time, start with what {he} wants.",
+        "Back it goes. Two looks, please: {his} pieces, then yours.",
+        "What would {foe} play here, if it were {his} turn right now? Answer that first, then move.",
+        "The move is off the board. Which of {his} pieces is looking your way?",
+        "Consider it unplayed. Go once around the board from {foe}'s side before you choose.",
     ),
     "found": (
         "Yes. That is what {he} had.",
@@ -53,6 +68,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "Fine by me. We will come back to it afterwards.",
         "On we go. It stays in my notebook until the game is over.",
         "Your game. We talk about it later.",
+        "As you wish. I can wait.",
+        "Then it stands. I am curious how it goes.",
+        "Play on, then. I have put a small cross on the page.",
+        "It stays. Remind me afterwards, or I will remind you.",
+        "You are the one playing. Go on.",
+        "Your move, your story. We will read it together at the end.",
     ),
     "not_that": (
         "That can be played, but it does not hurt you. Keep looking.",
@@ -108,6 +129,14 @@ LINES: dict[str, tuple[str, ...]] = {
         "I could not have put it that way for you. It is in the notebook.",
         "That one is yours, so I have put your name on it.",
         "Down it goes. Next time you can read it to me.",
+        "I have a page for sentences like that. It is on it now.",
+        "In the notebook. You will meet it again.",
+        "That is worth more coming from you than from me. Noted.",
+        "It is in the book, under today.",
+        "Noted. We will see whether it survives the next game.",
+        "One day I will quote that back to you.",
+        "I wrote it the way you said it, commas and all.",
+        "On the page it goes. Now let us see it at work.",
     ),
     "insists": (
         "The same one. What do you see in it that I do not?",

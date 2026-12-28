@@ -1,5 +1,6 @@
 <!-- The score sheet: a full one beside the board when there is room, otherwise the last moves in one line. -->
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import type { PlayedMove } from '../lib/protocol';
   import Icon from './Icon.svelte';
 
@@ -14,7 +15,12 @@
 
   const at = $derived(looking ?? moves.length - 1);
   const rows = $derived(Array.from({ length: Math.ceil(moves.length / 2) }, (_, i) => ({ n: i + 1, pair: [2 * i, 2 * i + 1].filter((k) => k < moves.length) })));
-  const last = $derived(rows.slice(Math.max(0, Math.floor(Math.max(at, 0) / 2) - 1), Math.floor(Math.max(at, 0) / 2) + 1));
+  const narrow = new MediaQuery('(max-width: 400px)');
+  /** The current move and, where there is room, the one before it. */
+  const last = $derived.by(() => {
+    const row = Math.floor(Math.max(at, 0) / 2);
+    return rows.slice(Math.max(0, narrow.current ? row : row - 1), row + 1);
+  });
 
   let list = $state<HTMLElement>();
   $effect(() => {

@@ -146,12 +146,42 @@ _PAST = re.compile(
 _COUNT = re.compile(r"\b(two|three|four|five|six|seven|eight|nine|ten|\d+) (?:of your |of the |of our )?(?:last \w+ )?(games?|times)\b", re.I)
 
 
-def check(text: str, cited: list[Memory], here: str = "") -> list[str]:
+_TOLD = re.compile(
+    r"(?<!\bdid )(?<!\bdo )(?<!\bif )(?<!\bif, )(?<!\bwould )(?<!\bcould )(?<!\bshould )(?<!\bcan )(?<!\bwhen )(?<!\bwhat )(?<!\bbefore )(?<!\bhad )(?<!\bhave )"
+    r"\byou(?:'ve| have|'d| had)? (?:just |also |already |only )?(?:said|say|told me|tell me|mentioned|mention|wrote|write|called it|call it|described|admitted|admit|claimed|claim|promised)\b"
+    r"(?! (?:nothing|it|so|that|that one|yes|no)\b\s*(?:[.,?!]|$))([^.?!]*)", re.I)
+_QUOTE = re.compile(r"[\"“']([^\"”']{3,})[\"”'](?=[\s.,?!:;]|$)")
+_COMMON = frozenset(("a an the and or but so to of in on at for with from by as is are was were be been it its this that these those there here i you he she they we me my your his her their our him them "
+                     "do does did done have has had will would can could should not no yes just only also then when what which who how why if about like want wants wanted going go get got some any all one thing move moves moved "
+                     "already possible").split())
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[a-z]+", text.lower().replace("'", "")) if w not in _COMMON}
+
+
+def _told(text: str, words: str) -> list[str]:
+    """"You said ..." is a claim about the student. What follows must be what they said, here or in a memory."""
+    for m in _TOLD.finditer(text):
+        said = m.group(1)
+        quotes = _QUOTE.findall(said) or _QUOTE.findall(text)
+        plain = " ".join(re.findall(r"[a-z]+", words.lower().replace("'", "")))
+        if any(" ".join(re.findall(r"[a-z]+", q.lower().replace("'", ""))) not in plain for q in quotes):
+            return [f'"{m.group(0).strip()}": those are not their words']
+        if not quotes and (new := _stems(said) - _stems(words)) and len(new) * 2 > len(_stems(said)):
+            return [f'"{m.group(0).strip()}": they did not say that']
+        if not quotes and not _stems(said) and said.strip():
+            return [f'"{m.group(0).strip()}": do not tell them what they said']
+    return []
+
+
+def check(text: str, cited: list[Memory], here: str = "", told: str = "") -> list[str]:
     """Every mention of the past must be covered by a cited memory. Returns reasons, empty when all is well.
 
-    `here` is the opponent of the current game: their name alone is no reference to the past.
+    `here` is the opponent of the current game: their name alone is no reference to the past. `told` is what the student has
+    said lately, so that "you said ..." can be compared with it.
     """
-    problems = []
+    problems = _told(text, " ".join([told, *(m.text for m in cited)]))
     words = " ".join(m.text + " " + m.when for m in cited).lower()
     for d in _DAY.finditer(text):
         if d.group(1).lower() not in words:
