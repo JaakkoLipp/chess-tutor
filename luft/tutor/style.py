@@ -12,7 +12,7 @@ import re
 STOCK = re.compile(
     r"\b(?:great|good|nice|excellent|solid|fair|interesting|awesome|amazing|wonderful|fantastic|lovely) (?:job|work|move|question|point|try|effort|choice|idea|thinking|catch|eye|start|stuff)\b"
     r"|\bwell (?:done|played|spotted)\b|\b(?:exactly|absolutely|certainly|definitely|precisely|perfect|totally)\b[,.!]"
-    r"|\blet'?s (?:take a|have a|dive|explore|break|unpack|dig|walk through|see if|look at)\b|\btake a (?:closer|deep|moment|step|second)\b"
+    r"|\blet'?s (?:take a|have a|dive|explore|break|unpack|dig|walk through|see if|look at)\b|\btake a (?:closer|deep|moment|step|second|breath)\b"
     r"|^\s*(?:remember|okay|ok|alright|all right|ah|oh|hmm|indeed|sure|of course|i see|got it)\b[,.!]"
     r"|\bfair enough\b|\bdon'?t worry\b|\bno worries\b|\bkeep (?:it )?up\b|\byou'?ve got this\b|\bhappens to (?:everyone|all of us|the best)\b|\bwe'?ve all been there\b"
     r"|\bhere'?s the (?:thing|key|catch)\b|\bthe key (?:here )?is\b|\bkeep in mind\b|\bit'?s important to\b|\bat the end of the day\b|\bthink about it\b"
@@ -33,6 +33,19 @@ _NOT_THE_FOE = re.compile(r"\b(?:me to (?:do|play|move|answer|reply|take)|my (?:
 _GUESS = re.compile(r"\b(?:likely|probably|presumably|i (?:guess|suppose|imagine))\b", re.I)
 
 _FEELS = re.compile(r"\byou(?:'re| are| seem| sound| look| feel| must be| were)(?: to be)? (?:a (?:bit|little) |rather |so |still |very )?(?:annoyed|frustrated|tired|upset|angry|sad|cross|down|impatient|nervous|worried|afraid|scared|disappointed|bored|embarrassed|ashamed|proud)\b", re.I)
+
+# A verdict is a claim like any other, and only facts may hold one: the model cannot see whether a move is bad or a piece is safe.
+_WORTH = (r"(?:bad|good|fine|okay|ok|alright|all right|great|nice|strong|weak|safe|harmless|terrible|awful|solid|sound|winning|losing|lost|equal|better|worse|best|worst|dangerous|risky|"
+          r"sensible|reasonable|natural|logical|clever|correct|wrong|serious|tragic)")
+_JUDGES = re.compile(
+    rf"\b(?:not|nothing|never|\w+n't) (?:(?:that|so|too|very|really|all|half|quite|as|exactly) )*({_WORTH}|a disaster|the end of the world)\b"
+    r"|\b(?:it|that|this|one|move|position|idea|plan|you|king|queen|rook|bishop|knight|pawn|everything|all)(?:'s|'re| is| are| was| were| looks?| stands?| seems?) "
+    rf"(?:(?:a|an|quite|very|really|perfectly|just|still|all|pretty|now|more or less|much|far|little|bit) )*({_WORTH})\b"
+    r"|\bno (harm|danger|problem|disaster|tragedy)\b|\b(can live with)\b|\bthe (right|wrong|best|worst|better) (?:move|idea|plan|choice)\b", re.I)
+# Neither can it know what does not matter. "The queens can wait" is a false trail when a queen is what this is about.
+_WAVES = re.compile(
+    r"\b(?:can|may|could) wait\b|\bforget (?:about )?(?:the|your|that|it|his|her|them|those)\b|\bnever mind\b|\bignore\b|\bleave (?:the|your|that|his|her) \w+ (?:alone|be|out)\b"
+    r"|\b(?:is|are) not (?:the|your) (?:point|problem|issue|worry)\b|\b(?:does|do)(?: not|n't) matter\b|\bnot (?:about )?(?:the|your|that|his|her) (?:king|queen|rook|bishop|knight|pawn)s?\b", re.I)
 
 _PIECE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn|piece)(s?)\b", re.I)
 _SQUARE = re.compile(r"\b[a-h][1-8]\b", re.I)
@@ -105,6 +118,13 @@ def check(text: str, recent: list[str], praise: bool = False, questions: int = 1
         out.append(f'"{m.group(0)}": do not guess; say what the facts say or leave it out')
     if (m := _FEELS.search(text)) and "?" not in text:
         out.append(f'"{m.group(0)}": do not tell them how they feel')
+    for sentence in re.split(r"(?<=[.!?;:])\s+", text):
+        if sentence.endswith("?"):
+            continue
+        if not praise and (m := _JUDGES.search(sentence)) and next(filter(None, m.groups())).lower() not in given:
+            out.append(f'"{m.group(0)}": you cannot see whether that is so; no verdict that is not in the facts')
+        if m := _WAVES.search(sentence):
+            out.append(f'"{m.group(0)}": do not tell them what does not matter; you do not know')
     if phrase := repeats(text, recent, facts):
         out.append(f'you used "{phrase}" recently; open and phrase it differently')
     return out

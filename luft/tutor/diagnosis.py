@@ -33,6 +33,7 @@ class Diagnosis:
     why: list[tuple[str, float, str]] = field(default_factory=list)
     signs: set[str] = field(default_factory=set)  # the errors that the board points to
     thought: bool = False  # they have said something about how they thought, not only what they wanted
+    habit: str = ""  # a habit that fits this very position better than the general one
 
     def add(self, error: str, weight: float, why: str) -> None:
         self.scores[error] += weight
@@ -61,7 +62,7 @@ class Diagnosis:
     @property
     def clear(self) -> bool:
         """Is it worth deciding yet? A close race is not clear, and neither is a wish that nothing on the board backs up."""
-        return self.lead >= UNSURE and (self.thought or self.error in self.signs)
+        return self.lead >= UNSURE and (self.thought or self.error in self.signs) and (self.error in self.signs or self.error not in CHECKABLE)
 
 
 # -- the board and the clock ----------------------------------------------------------------------------------------------
@@ -105,6 +106,8 @@ def signs(v: Verdict, setback: bool = False) -> set[str]:
         out.add("attacked_alone")
     if quiet and not takes and any(VALUE[after.piece_type_at(s)] > VALUE[piece] or not after.is_attacked_by(not b.turn, s) for s in after.attacks(m.to_square) & after.occupied_co[not b.turn] if s != after.king(not b.turn)):
         out.add("one_move_threat")
+    if v.kind == "missed" and last and v.best[0].moves[0].to_square == last.to_square:
+        out.add("ignored_last_move")  # the piece that has just arrived could be taken
     if v.win_before >= 85:
         out.add("relaxed_when_winning")
     if setback:
@@ -129,7 +132,13 @@ def _camp(square: chess.Square, side: chess.Color) -> int:
     return rank if side else 7 - rank
 
 
-CHECKABLE = {"automatic_recapture", "grabbed_material", "relaxed_when_winning", "rushed_after_setback", "weakened_own_king", "traded_without_reason", "moved_the_guard"}
+# What these say about the board must be true of this board, whatever the student's words suggest.
+CHECKABLE = {"automatic_recapture", "grabbed_material", "relaxed_when_winning", "rushed_after_setback", "weakened_own_king", "traded_without_reason", "moved_the_guard",
+             "missed_far_piece", "missed_in_between", "ignored_last_move"}
+
+
+# Walking past a chance has fewer explanations than walking into a blow.
+PASSED_BY = {"first_idea_only", "ignored_last_move", "automatic_recapture", "answered_wrong_threat", "saw_only_own_attack", "stopped_early", "miscounted_exchange", "no_aim", "relaxed_when_winning", "rushed_after_setback", "lost_track_of_board"}
 
 
 def from_board(d: Diagnosis, v: Verdict, ms: int | None, usual_ms: int | None = None, setback: bool = False) -> None:
@@ -139,6 +148,13 @@ def from_board(d: Diagnosis, v: Verdict, ms: int | None, usual_ms: int | None = 
         d.add(e, 0.9, "the board fits")
     for e in CHECKABLE - d.signs:
         d.add(e, -1.5, "the board does not fit")
+    if v.kind == "missed":
+        d.add("first_idea_only", 0.7, "there was something better at hand")
+        for e in set(ERRORS) - PASSED_BY:
+            d.add(e, -4.0, "does not explain a missed chance")
+        if v.board.is_check():
+            taken = v.best[0].moves[0].to_square in v.board.checkers()
+            d.habit = "A check has three kinds of answer: take the piece, put something in between, or move the king. Look at all three" + (", and at taking first." if taken else ".")
     if v.idea.id == "quiet":
         d.add("no_aim", 0.8, "no tactic, the move just makes the position worse")
     elif v.kind == "allowed":
@@ -158,6 +174,7 @@ def from_board(d: Diagnosis, v: Verdict, ms: int | None, usual_ms: int | None = 
 WITNESS: dict[str, dict[str, float]] = {  # what they say -> what it speaks for, and how loudly
     "attack": {"saw_only_own_attack": 2.4, "one_move_threat": 1.6, "attacked_alone": 1.4, "weakened_own_king": 1.0},
     "king": {"attacked_alone": 2.0, "saw_only_own_attack": 1.6, "one_move_threat": 0.5},
+    "had_to": {"first_idea_only": 2.6, "ignored_last_move": 0.8},
     "alone": {"attacked_alone": 3.0},
     "one_step": {"one_move_threat": 3.0, "saw_only_own_attack": 0.8},
     "free": {"grabbed_material": 3.0},
@@ -267,5 +284,6 @@ def fact(d: Diagnosis) -> Fact:
     """What Maren may say about how the move came about. It rests on the student's own words, the board and the clock.
     When those do not settle it, she says nothing about the student and only passes on the habit."""
     e = ERRORS[d.error]
-    text = f"{e['about_you']} {e['habit']}" if d.clear else e["habit"]
-    return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": e["habit"], "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})
+    habit = d.habit or e["habit"]
+    text = f"{e['about_you']} {habit}" if d.clear else habit
+    return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": habit, "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})

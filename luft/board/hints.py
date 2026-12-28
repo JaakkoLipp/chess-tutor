@@ -87,7 +87,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
     "fork": (
         "Which two of {Vs} pieces could be attacked from one and the same square?",
         "check|Which checks could {H} give, and what else would each of them touch?",
-        "Where could a single move of {Hs} hurt in two places?",
+        "Where could {a_move} hurt in two places?",
         "lost|Take the enemy pieces one by one. Which of them could attack a lot with its next move?",
         "!lost|Take your own pieces one by one. Which of them could attack a lot with its next move?",
         "What could {H} attack that {V} cannot save in one move?",

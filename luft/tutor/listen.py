@@ -34,7 +34,8 @@ MOODS = ("calm", "curious", "unsure", "frustrated", "tired", "amused", "pleased"
 # idea or a line was counted right is for the board to say, in diagnosis.py.
 REASONS = {
     "attack": "a concrete thing they were going for: attacking, threatening, chasing or trapping a piece, winning something, a fork",
-    "king": "going after the enemy king: a check, a mate, getting pieces near him",
+    "king": "going after the ENEMY king: giving check, a mate, getting pieces near him (being in check themselves is had_to)",
+    "had_to": "they were in check or something was attacked, and they did the first thing that answers it",
     "alone": "asked about the attack: nobody else was helping, it was just that one piece, or they did not think about who could help",
     "one_step": "asked about their threat: once the opponent has answered it their piece does nothing there, or they had not thought about that",
     "free": "they took something, or wanted to, because it was free, loose, hanging, offered or just standing there",
@@ -67,8 +68,8 @@ SCHEMA = {
                 "quote": {"type": "string", "description": "the student's exact words"}, "kind": {"type": "string", "enum": list(REASONS)}}}},
         "problem": {"type": "string", "description": "What they now say is wrong, or what the opponent can do to them, close to their words. Empty if none."},
         "mood": {"type": "string", "enum": list(MOODS)},
-        "goal": {"type": "string", "description": "a goal they state for their chess in general, in their words. Empty if none."},
-        "about_me": {"type": "string", "description": "something lasting about themselves worth remembering (likes, dislikes, time they have, fears). Empty if none."},
+        "goal": {"type": "string", "description": "a goal they state for their chess in general, quoted word for word. Empty if none."},
+        "about_me": {"type": "string", "description": "something lasting they say about themselves (habits, likes, fears, their life), quoted word for word. Empty if they only talk about this position, this move or this moment."},
         "intent": {"type": "string", "enum": list(INTENTS)},
     },
 }
@@ -136,6 +137,20 @@ def said(quote: str, text: str) -> bool:
     return bool(q) and sum(w in t for w in q) >= 0.75 * len(q)
 
 
+_HABIT = re.compile(r"\b(?:always|never|usually|normally|often|mostly|every (?:time|day|week|game|evening|morning|night)|whenever|tend to|most of the time|all the time|keep \w+ing|for years|since i)\b", re.I)
+_LIFE = re.compile(r"\b(?:i ?a?'?m (?:an? |\d|old|new to|bad at|good at|not good|terrible|afraid|scared|better|a bit|colou?r)|i(?:'ve| have)? (?:work|study|live|like|love|hate|prefer|enjoy|started|learn\w*|played|got|only have|have (?:\w+ )?(?:kids?|children|time|minutes|hours?|job))|"
+                   r"my (?:wife|husband|partner|sons?|daughters?|kids?|children|father|mother|dad|mum|mom|brother|sister|grand\w+|friends?|boss|job|work|school|club|coach|rating|favou?rite|openings?))\b", re.I)
+_CHESS = re.compile(r"\b(?:[a-h][1-8]|pawns?|knights?|bishops?|rooks?|queens?|king|takes?|took|move[ds]?|this (?:one|position|line|idea|square)|here|now)\b", re.I)
+
+
+def lasting(quote: str, text: str) -> bool:
+    """May this go into the notebook? Only their own words, word for word, and only what will still be true next week."""
+    q = _words(quote)
+    if len(q) < 4 or not set(q) <= set(_words(text)):
+        return False
+    return bool(_HABIT.search(quote)) or bool(_LIFE.search(quote)) and not _CHESS.search(quote)
+
+
 async def listen(llm: LLM, text: str, context: str) -> Heard:
     """`context` is what the student is reacting to: the tutor's last words and, in a moment, the move in question."""
     form = await llm.json(SYSTEM, f"SITUATION: {context}\n\nTHE STUDENT SAYS: {text}", SCHEMA, temperature=0.0, max_tokens=350)
@@ -147,7 +162,8 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
         if said(r["quote"], text):
             kind = "own_side" if r["kind"] == "expected" and _NO_THOUGHT.search(r["quote"]) else r["kind"]
             reasons.setdefault(kind, r["quote"])
-    return Heard(text, form["intent"], reasons, form["problem"], form["mood"], form["goal"], form["about_me"])
+    goal = form["goal"] if len(_words(form["goal"])) >= 2 and set(_words(form["goal"])) <= set(_words(text)) else ""
+    return Heard(text, form["intent"], reasons, form["problem"], form["mood"], goal, form["about_me"] if lasting(form["about_me"], text) else "")
 
 
 # -- without a language model ------------------------------------------------------------------------------------------

@@ -85,3 +85,10 @@ def test_a_move_that_only_became_possible_counts():
 def test_a_fork_has_two_halves(text, expected):
     assert FORK.idea.id == "fork"
     assert judge(FORK, text).verdict == expected
+
+
+def test_a_wrong_guess_is_named():
+    assert judge(BISHOP, "my rook?").stray == "rook"
+    assert judge(BISHOP, "hmm my knight on d5?").stray == "knight"
+    assert judge(BISHOP, "my queen on a4").stray == "queen on a4"  # another queen is involved, so the square has to be said
+    assert judge(BISHOP, "the bishop").stray == ""

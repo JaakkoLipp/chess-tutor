@@ -39,6 +39,7 @@ class Parts:
     targets: frozenset[chess.Square] = frozenset()  # what is hit
     striker: bool = False  # the piece that strikes
     others: tuple[chess.PieceType, ...] = ()  # other pieces of the side that strikes
+    stray: str = ""  # a piece they name that has nothing to do with it, in words
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class Answer:
     targets: frozenset[chess.Square] = frozenset()  # the pieces in danger they have named
     striker: bool = False  # they have named the piece that does it
     barred: Fact | None = None  # why a piece they name as well may not do it
+    stray: str = ""  # a piece they name that has nothing to do with it, in words
 
 
 def scene(v: Verdict) -> tuple[chess.Board, chess.Move | None]:
@@ -79,16 +81,22 @@ def parts(v: Verdict, text: str) -> Parts:
         return Parts()
     hit = set(v.idea.targets) | ({blow.to_square} if board.is_capture(blow) else set())
     squares, spoken = set(words.read_squares(text)), words.read_pieces(text, board, v.board.turn)
-    targets, striker, others = squares & hit, blow.from_square in squares, []
+    targets, striker, others, stray = squares & hit, blow.from_square in squares, [], ""
+    involved = {board.piece_type_at(s) for s in (*hit, blow.from_square)}
     for p in spoken:
         aim = hit & set(p.squares)
         if aim and not (aim <= targets and blow.from_square in p.squares):
             targets |= aim
         elif blow.from_square in p.squares:
             striker = True
-        elif not aim and any(board.color_at(s) == board.turn for s in p.squares):
-            others.append(p.kind)
-    return Parts(frozenset(targets), striker, tuple(others))
+        elif not aim:
+            if any(board.color_at(s) == board.turn for s in p.squares):
+                others.append(p.kind)
+            if p.kind not in involved:
+                stray = chess.piece_name(p.kind)
+            elif len(p.squares) == 1:
+                stray = f"{chess.piece_name(p.kind)} on {chess.square_name(p.squares[0])}"
+    return Parts(frozenset(targets), striker, tuple(others), stray)
 
 
 def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
@@ -120,7 +128,7 @@ async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], *, stric
     """`strict`: nobody has asked them yet, so only a clear answer counts. `shown`: she has told them which piece it is about."""
     got, denies = parts(v, heard.text), bool(_DENIES.search(heard.text))
     barred = None if denies else _barred(v, got.others, names)
-    done = lambda verdict: Answer(verdict, got.targets, got.striker, barred)  # noqa: E731
+    done = lambda verdict: Answer(verdict, got.targets, got.striker, barred, got.stray)  # noqa: E731
     if not denies and (by_move(v, heard) or complete(v, heard.text, got, shown)):
         return done("found")
     if heard.intent in ("no_idea", "hint", "tell_me", "simpler", "feeling") and not heard.problem:

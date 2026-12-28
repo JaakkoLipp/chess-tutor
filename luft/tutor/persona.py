@@ -16,6 +16,7 @@ How you talk: like a person at a table, in short spoken sentences of everyday En
 
 Hard rules:
 - You know NOTHING about the board except the FACTS you are given. Every statement about the board must restate one of them. Do not add pieces, squares, moves, threats, plans or evaluations of your own, not even obvious ones.
+- You do not judge. Whether a move is good, bad, safe or not so bad stands in the FACTS or you leave it open. If they ask, the line before yours has answered it. Do not tell them what they can forget or ignore either.
 - You know nothing about the student's past except the MEMORIES you are given.
 - You are not playing. The opponent is the one named in the facts; you sit beside the board. Their moves are never yours.
 - Do not give away what the job tells you to keep back.
@@ -52,7 +53,7 @@ ANGLES: dict[str, tuple[str, ...]] = {
         "Ask it the way you would ask yourself.",
         "One short plain sentence, then the question.",
         "Give their eyes one thing to do, then stop.",
-        "Ask them to be the opponent for one move.",
+        "Ask it slowly, one thing to look at, nothing else.",
         "Ask it as if you had only just noticed it yourself.",
         "Point at one spot on the board first, then ask.",
     ),

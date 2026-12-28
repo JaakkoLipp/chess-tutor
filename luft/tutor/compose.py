@@ -221,6 +221,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "half_pair": (
         "The {piece} is one half of it.", "Your {piece}, yes, and it is not alone.", "That is one of them.", "The {piece}, and something else besides.", "One target found, your {piece}.",
     ),
+    "not_it": ("Not the {piece}.", "The {piece} is not it.", "It is not about the {piece}.", "Look past the {piece}.", "No, something other than the {piece}.", "The {piece} has no part in it."),
     "who_takes": (
         "Who gets to it?", "Which of {his} pieces can reach it?", "Now find the one that takes it.", "Who is looking at it from the other side?", "How does {he} get at it?", "And who takes it?", "What does {foe} take it with?",
     ),
@@ -240,6 +241,16 @@ LINES: dict[str, tuple[str, ...]] = {
         "Not the {piece}, by the way: {because}.", "The {piece} could not have done it: {because}.", "The {piece} is out of it, though: {because}.", "As for the {piece}: {because}, so it may not.",
     ),
     "who_else": ("Who else is there?", "So who does it?", "Look for another one.", "Who has no such trouble?", "Then it must be another piece. Which one?"),
+    "then": (  # the opponent does it all the same
+        "Suppose {he} does. What is your answer?",
+        "Let {him}. What do you play then?",
+        "So {he} does it anyway. And now?",
+        "Say {he} tries. What have you got ready?",
+        "If {he} goes ahead, what is waiting for {him}?",
+        "I will play it for {him}. Your move.",
+        "Why does that not work for {him} any more? Show me.",
+        "Then it had better cost {him} something. What?",
+    ),
     "aloud": (  # they tell her a plan before they play it; the answer never says whether it is good
         "And then? What does {foe} play?",
         "Follow it one move further. What does {he} do?",
