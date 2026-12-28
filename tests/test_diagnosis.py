@@ -107,3 +107,12 @@ def test_that_it_stood_far_away_is_a_reason():
     d = Diagnosis()
     diagnosis.later(d, said)
     assert not d.why  # the board does not bear it out: it stood next door
+
+
+def test_not_seen_goes_to_what_their_words_say():
+    """Afraid of the knight, and "no, I hadn't seen it": that is the wrong threat answered, and not a look at their own attack only."""
+    d = Diagnosis()
+    d.add("saw_only_own_attack", 1.9, "the board")
+    d.add("answered_wrong_threat", 3.0, "it was coming at me")
+    split(d, False)
+    assert d.error == "answered_wrong_threat" and d.scores["answered_wrong_threat"] == 5.5

@@ -165,6 +165,15 @@ def about_her(text: str) -> bool:
     return any(e.more for e in find(text, 1))
 
 
+_ASKS = re.compile(r"\?\s*$|^\W*(?:(?:and|but|so|ok|okay|hm+|um+|well|wait|sorry|maren)\b\W*)*(?:what|how|why|when|which|who|where|is|are|do|does|did|can|could|should|shall|would|will|may|explain|tell|teach|show|remind|define)\b", re.I)
+_REFERS = re.compile(r"\b(?:what|how|why)\b.{0,12}\b(?:that|it|this|those|they|them)\b", re.I)
+
+
 def find(text: str, limit: int = 2) -> list[Entry]:
+    """What they ask about. When there is a question in it, the word has to be in the question: "What would he play... I'd grab
+    the pawn, that's my level of strategy" does not ask what strategy is. "You said fork. What is that?" does."""
     low = text.lower().replace("’", "'")
+    asks = [s for s in re.split(r"(?<=[.?!\u2026])\s+", low) if _ASKS.search(s)]
+    if asks and not any(_REFERS.search(s) for s in asks):
+        low = " ".join(asks)
     return [e for e in ENTRIES if re.search(e.words, low)][:limit]

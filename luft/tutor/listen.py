@@ -243,7 +243,8 @@ _AGAIN = r"(?:take|capture|get|grab|win) (?:(?:him|her|them|(?:the|his|her|their
 RETAKES = re.compile(
     rf"{_I} (?:take|capture|get|grab|win) (?:\w+ ){{0,2}}back(?:{_WITH}| with\b)|{_I} (?:be )?(?:recaptur(?:e|ing)|retake)\b(?:{_WITH})?"
     rf"|\b(?:if|when|once|after|then|but|takes?|captures?)\b[^.?!]*?{_I} {_AGAIN}|\b(?:i|we) (?:can|could|would)(?: (?:just|then|still|always))? {_AGAIN}"
-    rf"|\b(?:my|the) {_PIECE} (?:(?:can|could|would|will|just|then) )*(?:takes? (?:it |that |him |her )?back|recaptures?|retakes?)\b", re.I)
+    rf"|\b(?:my|the) {_PIECE} (?:(?:can|could|would|will|just|then) )*(?:takes? (?:it |that |him |her )?back|recaptures?|retakes?)\b"
+    rf"|\b(?:then|and|but) {_I} (?:trade|swap|exchange)\b(?! (?:\w+ )?(?:queen|rook|bishop|knight|pawn|piece)s?\b)", re.I)  # "takes with the pawn? But then I trade"
 
 _KEYS = (
     ("was_it_ok", ("good move?", "did i blunder", "did i mess")),

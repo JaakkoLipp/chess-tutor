@@ -120,7 +120,7 @@ LOOSE_QUEEN = verdict("r1bqk1nr/ppp4p/5p2/2bpp3/3n1P2/3Q2PB/PPPP3P/RNB1K1NR w KQ
 
 
 @pytest.mark.parametrize(("v", "text", "expected", "why"), [
-    (LOOSE_ROOK, "Oh, her bishop on the diagonal can just take it, can't it.", "other", "Tomasz's bishop does not reach h7."),
+    (LOOSE_ROOK, "Oh, her bishop on the diagonal can just take it, can't it.", "other", "It is not the bishop."),  # and nothing about h7, which they have not named
     (LOOSE_ROOK, "So I took the pawn on h7 with my rook, and her bishop just takes my rook right there.", "partly", "Tomasz's bishop does not reach h7."),
     (LOOSE_ROOK, "his knight takes my rook", "partly", "Tomasz has no knight any more."),
     (LOOSE_ROOK, "Oh. His bishop's looking at h7. So my rook is just gone, isn't it.", "partly", "Tomasz's bishop does not reach h7."),
@@ -130,7 +130,9 @@ LOOSE_QUEEN = verdict("r1bqk1nr/ppp4p/5p2/2bpp3/3n1P2/3Q2PB/PPPP3P/RNB1K1NR w KQ
     (LOOSE_QUEEN, "the knight or the pawn takes my queen", "found", ""),
     (LOOSE_ROOK, "Oh no. His bishop's on the long diagonal, it's just looking straight at my rook on h7. I walked into that.", "partly", "Tomasz's bishop does not reach h7."),
     (LOOSE_ROOK, "Ugh, his bishop \u2014 it's already lined up on that diagonal to my rook on h7, isn't it.", "partly", "Tomasz's bishop does not reach h7."),
-    (LOOSE_BISHOP, "Is it the bishop that can just grab it? Or am I completely making that up?", "other", "None of Tomasz's bishops can take on g6."),
+    (LOOSE_BISHOP, "Is it the bishop that can just grab it? Or am I completely making that up?", "other", "It is not a bishop."),
+    (LOOSE_BISHOP, "Is it the bishop that can just grab my knight?", "partly", "None of Tomasz's bishops can take on g6."),
+    (LOOSE_QUEEN, "Sorry, I'm looking at the board but I'm not sure who's actually attacking my queen right now. Is it the pawn?", "none", ""),
 ])
 def test_the_right_square_and_the_wrong_piece_is_not_the_answer(v, text, expected, why):
     a = judge(v, text)

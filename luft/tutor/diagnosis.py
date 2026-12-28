@@ -283,7 +283,8 @@ def split(d: Diagnosis, seen: bool | None) -> None:
     if seen:
         d.add("stopped_early", 3.0, "saw the reply and dismissed it")
     elif seen is False and not d.heard & {"line", "expected", "lost_track"}:  # who worked out a line has just told us how they came to miss it
-        d.add(next((e for e in ("moved_the_guard", "ignored_last_move", "missed_far_piece") if e in d.signs), "saw_only_own_attack"), 2.5, "did not see the reply")
+        told = max((e for e in ERRORS if ERRORS[e]["family"] == "missed_threat"), key=d.scores.get)  # not seen: that is the family, and their words say which of the five
+        d.add(told if d.scores[told] >= 2 else next((e for e in ("moved_the_guard", "ignored_last_move", "missed_far_piece") if e in d.signs), "saw_only_own_attack"), 2.5, "did not see the reply")
 
 
 # Questions that separate two families. Plain, and none of them says that something is wrong.

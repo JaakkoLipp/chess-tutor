@@ -478,6 +478,28 @@ LINES: dict[str, tuple[str, ...]] = {
         "Here is one you can borrow. {Habit}",
     ),
     # They have a part of the answer. She says which part is right, and asks for the rest.
+    "half_guard": (  # the piece that holds everything together
+        "The {piece}, yes. Everything hangs on that one.",
+        "Yes, the {piece}. Without it nothing holds.",
+        "Right, the {piece} is what holds it together.",
+        "The {piece} is the one, yes.",
+    ),
+    "how_away": (
+        "How could {foe} get it out of the way?", "What could make it leave its place?", "And how does {foe} get rid of it?", "What happens to it if {foe} takes something?",
+    ),
+    "half_falls": (  # what is lost in the end, once nothing holds it any more
+        "In the end the {piece} falls, yes.",
+        "The {piece} is what falls in the end, yes.",
+        "It ends with the {piece}, yes.",
+    ),
+    "what_holds": (
+        "But what keeps it safe at the moment?", "So which of your pieces is looking after it?", "What is holding it now?", "What protects it, and what else does that piece have to do?",
+    ),
+    "taken_again": (  # they say it themselves: something takes there once more
+        "Something takes your {piece} there, yes.",
+        "Yes, and then the {piece} is taken as well.",
+        "And there goes the {piece}, yes.",
+    ),
     "half_target": (
         "Your {piece}, yes.",
         "Yes, it is about the {piece}.",
@@ -1586,7 +1608,7 @@ ECHO = (
     "It was like that {when}, against {foe}, too. \"{Words}\", you said.",
     "I have heard that before. {When}, after {foe}: \"{words}\".",
     "Same as {when}, against {foe}. Your words then: \"{words}\".",
-    "That was {foe}, too, {when}. \"{Words}\", you told me.",
+    "The same thing happened {when}, against {foe}. \"{Words}\", you told me.",
     "Remember {foe}, {when}? \"{Words}\", you said.",
     "You told me about one like that {when}, after {foe}: \"{words}\".",
     "{When}, against {foe}, it was no different. You said: \"{words}\".",

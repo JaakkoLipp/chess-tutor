@@ -48,6 +48,7 @@ _TELLS = re.compile(r"\b(?:was|were|did|didn['\u2019]?t|wanted|liked|thought|had
 _SEARCHES = re.compile(r"\b(?:which|what|who|where)\b[^.?!]*\b(?:pieces?|(?:am|did|do|can) i|(?:is|does|can|could) (?:he|she|it)|attack\w*|takes?|hits?|miss\w*|wrong|overrat\w*|protect\w*|defend\w*)\b[^.?!]*\?$", re.I)
 _FINE = re.compile(r"\b(?:enough|fine|good|free|safe|ok(?:ay)?|works?|worked|winning)\b", re.I)
 _TURNS = re.compile(r"\b(?:not|no|never|\w+n't|this time|now|again|before|first|earlier|instead|but|only)\b", re.I)
+_EVEN = re.compile(r"\b(?:it|that|i|we|all|everything)(?:'?s|'?m|'?re| is| am| are|'d be| would be)? (?:still |just |all |quite |pretty |then )*(?:fine|ok(?:ay)?|even|equal|fair|good|alright|safe|no problem|not (?:so |that |too )?bad)\b", re.I)  # "and then it's fine, isn't it?"
 _COSTS = re.compile(r"\b(?:los(?:e|es|ing|t)|for free|for nothing|gone|down a|win(?:s|ning)?|costs?)\b", re.I)
 _FOR_FREE = re.compile(r"\b(?:for free|for nothing|hanging|undefended|unprotected|(?:any|no)thing to (?:take|capture) (?:it )?back with|nothing (?:protects|can)|no ?body (?:protects|can)|(?:can'?t|cannot|couldn'?t|not) (?:even )?(?:take (?:it |him |her )?back|recapture|retake))\b", re.I)
 _ON_CHESS = re.compile(r"\b(?:kings?|queens?|rooks?|bishops?|knights?|pawns?|pieces?|squares?|board|check|mate|moves?|moved|tak(?:e|es|en|ing)|took|threat\w*|attack\w*|protect\w*|guard\w*|defend\w*|pin\w*|fork\w*|trap\w*|saw|see|seen|look\w*|miss\w*|forgot|[a-h][1-8])\b", re.I)
@@ -223,7 +224,7 @@ class Moment(Scene):
     # -- what they say ----------------------------------------------------------------------------------------------------
 
     async def on_say(self, text: str) -> None:
-        self.latest = text
+        self.latest = text = self._after_the_echo(text)
         heard = await self.room.hear(text, self._context(), *([self.view().board] if self.stage == "why" else []), self.after, self.v.board)
         if self.stage not in ("ask", "probe"):
             diagnosis.later(self.diagnosis, heard, self.v)
@@ -255,6 +256,13 @@ class Moment(Scene):
                 return await self._tell("instead", "hint", "", by_hand=True, now=self.v.board, fallback=self._lines("instead"), cues=[[]], stage="retry")
             return await talk.reply(self, heard)
         await self._answer(heard)
+
+    def _after_the_echo(self, text: str) -> str:
+        """"What would Tomasz play... honestly, I'd just grab the pawn." Some repeat her question before they answer it."""
+        m = re.match(r"\s*([^.?!\u2026\u2013\u2014]+)[.?!\u2026\u2013\u2014]+\s*(\S.*)", text, re.S)
+        said = re.findall(r"[a-z]+", m.group(1).lower()) if m else []
+        asked = re.findall(r"[a-z]+", " ".join(self.room.store.recent(n=1)).lower())
+        return m.group(2) if len(said) >= 3 and sum(w in asked for w in said) >= 0.8 * len(said) else text
 
     def _own_move(self, heard: Heard) -> chess.Move | None:
         return words.definite(heard.mentions, self.v.board, foe=False) or words.arrival(heard.text, self.v.board, self.who.you)
@@ -371,7 +379,7 @@ class Moment(Scene):
     def _credit(self) -> str:
         """What was right about their idea, if the board bears it out. "Yes" only when it is what they have just said."""
         right = credit(self.v, self.reasons, self.who, self.words)
-        return self.room.pick([t for t in self._lines(right[0], **right[1]) if not (self.probed and t.startswith("Yes"))]) if right else ""
+        return self.room.pick([t for t in self._lines(right[0], **right[1]) if not (t.startswith("Yes") and (self.probed or "?" in self.latest))]) if right else ""
 
     def _plainly(self, answered: bool = False) -> str:
         """That the move fails is said straight away and only once, with what was right about the idea. Why, and what instead, is
@@ -456,7 +464,7 @@ class Moment(Scene):
 
     def _asked_right(self, heard: Heard | None) -> str:
         """"Which piece am I overrating?" She does not answer that, but it is the right thing to ask, and she says so once."""
-        if not heard or "asked" in self.halves or self.missed or not _SEARCHES.search(heard.text.strip()):
+        if not heard or "asked" in self.halves or self.missed or not any(_SEARCHES.search(s) for s in re.split(r"(?<=[.?!])\s+", heard.text.strip())):
             return ""
         self.halves.add("asked")
         return self._fresh_line("right_question")
@@ -498,8 +506,9 @@ class Moment(Scene):
         if h and h.true and h.mine and not self.missed and self.level < 3 and not answers.has_it(self.v, heard, self.who, self.level >= 2):  # it is so, and it is their own side of the board again
             return await self._hint(heard, first=self._fresh_line("so_it_is"))
         back = answers.takes_back(self.v, heard.text, self._asked_back)
-        if back and not answers.complete(self.v, back[1], answers.parts(self.v, back[1]), self.level >= 2):
-            return await self._takes_back(*back)
+        if back and not answers.complete(self.v, back[1], answers.parts(self.v, back[1]), self.level >= 2) and not answers.has_it(
+                self.v, replace(heard, text=back[1], mentions=words.moves_in(back[1], (self.after, self.v.board), self.who)), self.who, self.level >= 2):
+            return await self._takes_back(*back, heard)
         a = await answers.assess(self.room.llm, self.v, heard, self._truth(), shown=self.level >= 2, names=self.who)
         if a.verdict == "found":
             return await self._found(heard, barred=a.barred, slip=slip or self._miscalled(heard))
@@ -553,10 +562,10 @@ class Moment(Scene):
         """What they say, with the right name and the right square, and what was wrong with it. When the piece that strikes is
         named on a square where it does not stand, that is a slip, and no reason to look for another one."""
         board, blow = answers.scene(self.v)
-        if h.meant or self.missed or h.mine or blow is None or not h.ghost or h.ghost[1] is None or board.piece_type_at(blow.from_square) != h.ghost[0]:
+        if self.missed or h.mine or blow is None or not h.ghost or h.ghost[1] is None or board.piece_type_at(blow.from_square) != h.ghost[0] or board.piece_type_at(h.ghost[1]) == h.ghost[0]:
             return h.meant.rstrip("."), h.fact
         right, wrong = chess.square_name(blow.from_square), chess.square_name(h.ghost[1])
-        return h.said.replace(wrong, right).rstrip("."), f"{self.who.foe}'s {chess.piece_name(h.ghost[0])} is on {right}, not on {wrong}."
+        return h.said.replace(wrong, right).rstrip("."), f"It is the {chess.piece_name(h.ghost[0])} on {right}. There is none on {wrong}."
 
     def _right_square(self, h, text: str) -> bool:
         """"The king could take that pawn on f7." There is no pawn, but it is the king, and it is f7."""
@@ -577,7 +586,7 @@ class Moment(Scene):
         await self._tell("whose", "hint", "", by_hand=True, now=self.scene_board, cues=[[CLEAR, {"do": "ring", "squares": [chess.square_name(square)], "tone": "idea"}]], stage="hint",
                          fallback=self._lines("is_yours" if yours else "not_yours", piece=chess.piece_name(kind), square=chess.square_name(square)))
 
-    async def _takes_back(self, back: answers.Back, rest: str) -> None:
+    async def _takes_back(self, back: answers.Back, rest: str, heard: Heard | None = None) -> None:
         """"I just take back with the pawn." Is there such a pawn? And if there is, who is ahead when the taking is over?"""
         square, piece = chess.square_name(back.square), chess.piece_name(back.kind or (back.can or (chess.PAWN,))[0])
         if self.level < 2 and square not in self.halves and back.square not in answers.parts(self.v, rest).targets:
@@ -589,6 +598,10 @@ class Moment(Scene):
             kind = "back_then" if back.then else "back_next" if fact and fact.data["next"] else "back_yes"
         else:
             kind = ("back_other_then" if back.then else "back_other") if back.can else "back_no" if back.kind else "back_none"
+        if kind.endswith("_then"):
+            if "then" in self.halves:  # she has asked that already, and they say it themselves: something takes there again
+                return await self._hint(heard, first=self._fresh_line("taken_again", piece=chess.piece_name(back.then[1])))
+            self.halves.add("then")
         text = self._fresh_line(kind, piece=piece, square=square, other=chess.piece_name(back.can[0]) if back.can else "")
         self.level = max(self.level, 2)
         self.halves.add(square)
@@ -650,13 +663,22 @@ class Moment(Scene):
     async def _half(self, a: answers.Answer, slip: str = "") -> bool:
         """They have a part of the answer. Say that it is right, and ask for the other part."""
         board, blow = answers.scene(self.v)
-        takes, pair = board.is_capture(blow), len(self.v.idea.targets) >= 2
+        holds = self.v.idea.targets[0] if self.v.idea.id == "defender" else None  # there it is one that falls and one that holds it, and no pair
+        takes, pair = board.is_capture(blow), len(self.v.idea.targets) >= 2 and holds is None
         new = {chess.square_name(s) for s in a.targets} - self.halves
-        if new and a.vague and self.level < 2 and not pair and not a.striker and not slip:
+        guard = holds is not None and chess.square_name(holds) in new
+        if new and a.vague and self.level < 2 and not pair and (guard or holds is None) and not a.striker and not slip:
             piece = chess.piece_name(board.piece_type_at(chess.parse_square(min(new))))
             await self._tell("half", "hint", "", by_hand=True, facts=tuple(ladder(self.facts, self.level)[0]), fallback=self._lines("which_of_them", piece=piece), now=self.scene_board, cues=[[CLEAR]], stage="hint")
             return True
-        if new and (self.level < 2 or pair):
+        if new and holds is not None and not self.missed and (guard or self.level < 2):
+            square, open_ = holds if guard else chess.parse_square(min(new)), a.vague and self.level < 2  # "my knight", and there are two: which one is not said yet
+            piece = chess.piece_name(board.piece_type_at(square)) + ("" if open_ else f" on {chess.square_name(square)}")
+            yes, more = self._fresh_line("half_guard" if guard else "half_falls", piece=piece), self._fresh_line("how_away" if guard else "what_holds")
+            self.halves |= new
+            self.level = max(self.level, 1 if open_ else 2)
+            cues = [[CLEAR] if open_ else [CLEAR, {"do": "ring", "squares": [chess.square_name(square)], "tone": "danger"}], []]
+        elif new and (holds is None or self.missed) and (self.level < 2 or pair):
             hit = [chess.parse_square(s) for s in sorted(new, key=lambda s: -(board.piece_type_at(chess.parse_square(s)) % 6))]  # the queen first, the king last
             square, yours = hit[0], board.color_at(hit[0]) == self.who.you
             every = pair and {chess.square_name(s) for s in self.v.idea.targets} <= self.halves | new
@@ -733,10 +755,13 @@ class Moment(Scene):
             back, plays = await self._if_i_take_back(claim[0])
             shown = plays if back else shown
         fails = (None, []) if back else await self._why_not_back()
+        fine = bool(heard) and any(s.endswith("?") and _EVEN.search(s) for s in re.split(r"(?<=[.?!])\s+", heard.text.replace("\u2019", "'")))  # "but then it's even, isn't it?"
+        if fine and not back and not fails[0] and (count := self._fact("count")):
+            slip = f"{slip} {count.text}".strip()
         unclear = not self.diagnosis.clear and not alone and self.words and not owned
         connected = "" if unclear else self._connects()
         by_the_way = self._fresh_line("barred_too", piece=chess.piece_name(self.after.piece_type_at(chess.parse_square(barred.data["from"]))), because=barred.data["because"]) if barred else ""
-        asks = bool(heard) and self._asks_more(heard)
+        asks = bool(heard) and self._asks_more(heard, settled=fine and bool(back or fails[0] or slip))
         yes, plays = self._yes(heard, alone, blow, " ".join(x for x in (slip, back.text if back else "") if x), fails)
         await self._tell("found", "found", "They have found it, and they ask you something in the same breath. Answer that in a few plain words if the fact answers it. If it does not, say in a few words that they have found it, and no more.",
                          by_hand=not asks, forbid=HANDS_OVER, facts=(blow,), known=tuple(self.facts), recall=self.past if connected else None, heard=heard.text if heard else "", ask=False, words=22,
@@ -783,11 +808,17 @@ class Moment(Scene):
         bare = next((rest.removesuffix(t).strip() for t in _NO_RETAKE if rest.endswith(t)), rest)
         simple = not self.v.idea.ply and (not rest or bare != rest)  # something is taken, and that is all; how it came about says more than that it is gone
         if self.room.rng.random() < (0.75 if simple else 0.3 if not self.v.idea.ply and len(rest.split()) < 16 else 0) and (traced := self._traced()):
-            return " ".join(x for x in (yes, bare, traced) if x), []
+            return " ".join(x for x in (yes, bare, self._by_name(traced, f"{yes} {bare}")) if x), []
         rest, plays = (rest, []) if rest else self._what_follows(heard)
-        if rest.startswith("It also") and (does := chess.piece_name(board.piece_type_at(reply.from_square))) not in yes.lower():  # "Yes, the knight on c3. It also attacks": it is the queen that does
-            rest = f"The {does}{rest[2:]}"
-        return f"{yes} {rest}".strip(), plays
+        return f"{yes} {self._by_name(rest, yes)}".strip(), plays
+
+    def _by_name(self, text: str, before: str) -> str:
+        """"Yes, the knight on c3. It also attacks your rook": the queen does. "It" is the piece that strikes, and that has to be plain from what stands before it."""
+        board, blow = answers.scene(self.v)
+        does, hit = (chess.piece_name(k) if (k := board.piece_type_at(s)) else "" for s in (blow.from_square, blow.to_square))
+        if not re.match(r"It (?:also|was|could)\b", text) or does != hit and re.search(rf"\b{does}\b", before, re.I):
+            return text
+        return f"{self.who.foe + chr(39) + 's' if does == hit else 'The'} {does}{text[2:]}"
 
     async def _why_not_back(self) -> tuple[Fact | None, list[dict]]:
         """Something takes, and the first thought is to take back. When the best play leaves that out, there is a reason, and
@@ -827,10 +858,10 @@ class Moment(Scene):
             return f"Say you answer with {words.say(one, mine).replace('castles', 'castling')}. Then {steps['line2'].text}", [{"do": "wait", "ms": 700}, play(one, mine), {"do": "wait", "ms": 700}, play(two, theirs), *draw((steps["line2"],))]
         return ("", []) if heard and _COSTS.search(heard.text) or "count" not in steps else (steps["count"].text, [])
 
-    def _asks_more(self, heard: Heard) -> bool:
-        """Is there a question in it that is not the answer itself, put as a question?"""
+    def _asks_more(self, heard: Heard, settled: bool = False) -> bool:
+        """Is there a question in it that is not the answer itself, put as a question? `settled`: whether that is fine for them has its answer."""
         boards = (self.after, self.v.board)
-        asked = [s for s in re.split(r"(?<=[.?!])\s+", heard.text) if s.endswith("?") and len(s.split()) > 2 and not _IS_THAT_IT.search(s) and not self._more_of_it(s)]
+        asked = [s for s in re.split(r"(?<=[.?!])\s+", heard.text) if s.endswith("?") and not (settled and _EVEN.search(s.replace("\u2019", "'"))) and len(s.split()) > 2 and not _IS_THAT_IT.search(s) and not self._more_of_it(s)]
         return not all(answers.has_it(self.v, replace(heard, text=s, mentions=words.moves_in(s, boards, self.who)), self.who, True) for s in asked)
 
     def _more_of_it(self, s: str) -> bool:

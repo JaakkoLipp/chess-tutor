@@ -349,7 +349,9 @@ WHO_ASK: tuple[str, ...] = (
     "!lost|Which move with {doer} would {foe} like least?",
 )
 WHO_HIDDEN_ASK: tuple[str, ...] = (
-    "Which of {Hs} pieces can move to {sq}?",
+    "!one_taker|Which ones are they?",
+    "one_taker|Do you see which one?",
+    "one_taker|Which piece is that?",
     "far|Look from {sq} along the {way}. Who is at the other end?",
     "!far|Who stands close enough to take on {sq}?",
     "one_taker|Which one is it?",
