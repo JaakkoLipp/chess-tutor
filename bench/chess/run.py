@@ -44,7 +44,8 @@ def tags_of(idea: str) -> set[str]:
     return set(tags) if not isinstance(tags, str) else {tags}
 
 
-async def settle(room: Room, until, seconds: float = 40) -> None:
+async def settle(room: Room, until, seconds: float = 300) -> None:
+    """The engine counts nodes, so a busy computer changes how long this takes and not what comes out."""
     end = time.monotonic() + seconds
     while not until() and time.monotonic() < end:
         await asyncio.sleep(0.02)

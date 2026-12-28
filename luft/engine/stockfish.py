@@ -24,6 +24,7 @@ class Analyst:
         self.slots, self.nodes, self.path = slots, nodes, path
         self._free: asyncio.Queue[chess.engine.UciProtocol] = asyncio.Queue()
         self._engines: list[chess.engine.UciProtocol] = []
+        self._closing = False
         self._cache: OrderedDict[tuple, asyncio.Future] = OrderedDict()
 
     async def start(self) -> Analyst:
@@ -38,6 +39,7 @@ class Analyst:
         self._free.put_nowait(engine)
 
     async def close(self) -> None:
+        self._closing = True
         for e in self._engines:
             with contextlib.suppress(TimeoutError, chess.engine.EngineError):
                 await asyncio.wait_for(e.quit(), 2)
@@ -68,11 +70,14 @@ class Analyst:
         try:
             infos = await engine.analyse(board, chess.engine.Limit(nodes=nodes), multipv=n, game=object(), root_moves=list(only) or None)
         except chess.engine.EngineTerminatedError:
-            self._engines.remove(engine)
-            await self._spawn()
+            if not self._closing:
+                self._engines.remove(engine)
+                await self._spawn()  # a new one takes its place
             raise
-        else:
-            self._free.put_nowait(engine)
+        except BaseException:
+            self._free.put_nowait(engine)  # it is still alive, so the next question can have it
+            raise
+        self._free.put_nowait(engine)
         out = []
         for i in infos if isinstance(infos, list) else [infos]:
             s = i["score"].pov(board.turn)

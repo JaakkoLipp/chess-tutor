@@ -162,7 +162,7 @@ async def test_what_they_lost_names_the_move(text, uci):
 
 
 async def test_it_is_clear_which_move_she_speaks_of():
-    assert all("{That}" in t or "{He}" in t or "{he}" in t or t.startswith("~") for k in ("harmless", "weaker") for t in compose.LINES[k])
+    assert all("{That" in t or "{He}" in t or "{he}" in t or t.startswith("~") for k in ("harmless", "weaker") for t in compose.LINES[k])
 
 
 @pytest.mark.parametrize("text, id", [

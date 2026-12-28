@@ -464,3 +464,18 @@ def test_the_pieces_of_a_mistake_are_remembered():
     assert all("{" not in t for t in happened("fork", [["king", "e8"], ["rook", "a8"]]))
     assert happened("fork", []) == ("one enemy move hit two of your pieces at once",)
     assert "rook on a1" in happened("defender", [["bishop", "b2"], ["rook", "a1"]])[0]
+
+
+def test_a_question_does_not_repeat_the_name_that_has_just_been_said(ladders):
+    from luft.board.facts import _NAMED, _shorter
+
+    seen = 0
+    for _, _, facts in ladders:
+        for f in (f for f in facts if f.id in ("danger", "who") and f.data.get("ask")):
+            named = [m[0].lower() for m in _NAMED.finditer(f.text)]
+            if len(named) == 1:
+                seen += 1
+                assert not any(named[0] in q.lower() for q in f.data["ask"]), (f.text, f.data["ask"])
+    assert seen > 20
+    assert _shorter("Where could Rosa's knight on f3 go?", "It is about Rosa's knight on f3.") == "Where could that knight go?"
+    assert _shorter("What could your bishop on c1 do?", "Look at your bishop on c1 and your bishop on f1.") == "What could your bishop on c1 do?"

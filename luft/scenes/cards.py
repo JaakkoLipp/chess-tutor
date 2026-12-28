@@ -13,7 +13,7 @@ import chess
 
 from luft.board import words
 from luft.board.facts import line_facts, mistake_facts, point
-from luft.board.judge import judge
+from luft.board.judge import follow, judge
 from luft.board.model import Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
 from luft.lessons import cards, homework, plan, positions, skills, today
@@ -27,6 +27,7 @@ from luft.tutor.speak import Brief
 RIGHT = 4.0  # win chance a move may lose and still count as right; the line Lichess draws as well
 CALM = 9.0  # where there is nothing to find, every sound move is right
 
+_POINTS_AT = re.compile(r"\b(?:king|queen|rook|bishop|knight|horse|pawn)s?\b|\b[a-h][1-8]\b", re.I)
 _NO_ANSWER = ("play_on", "tell_me", "feeling", "quiet", "goal", "resign", "progress", "takeback")  # a move named with one of these is not their answer
 _WHAT_IS_IT = re.compile(r"\bmate in (?:one|two|three|four|\d|how many)\b|\bhow (?:many moves|long) (?:is|are|does|do)\b|\bis (?:it|this|that|there) (?:a |an |one of |just )?(?:\w+ )?(?:check)?(?:mate|fork|pin|skewer|tactic|trick|combination|sacrifice|quiet|calm|nothing|something|anything|win)\b|\bwhat (?:kind|sort) of (?:puzzle|position|tactic)\b", re.I)
 
@@ -41,6 +42,8 @@ class Task:
     ref: str = ""
     rating: int | None = None
     names: Names | None = None
+    avoid: str = ""  # in a quiet position: the natural move that loses something
+    answer: tuple[str, ...] = ()  # the known solution of a position from the library
     data: dict = field(default_factory=dict)
 
 
@@ -58,13 +61,13 @@ def fresh(room, skill: str, n: int) -> list[Task]:
     for i in range(n if kinds else 0):
         kind = kinds[i % len(kinds)]
         taken = {t.ref for t in out}
-        out += [Task(p["fen"], "theme", kind, ref=p["id"], rating=p["rating"]) for p in positions.themed(room.store, kind, room.rating - 60 + 50 * i, 3) if p["id"] not in taken][:1]
+        out += [Task(p["fen"], "theme", kind, ref=p["id"], rating=p["rating"], answer=tuple(p["moves"])) for p in positions.themed(room.store, kind, room.rating - 60 + 50 * i, 3) if p["id"] not in taken][:1]
     return out
 
 
 def calm(room, n: int) -> list[Task]:
     """Positions without a trick."""
-    return [Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"]) for p in positions.quiet(room.store, room.rating, n)]
+    return [Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"], avoid=p["avoid"]) for p in positions.quiet(room.store, room.rating, n)]
 
 
 def _names(you: chess.Color, foe: str | None) -> Names:
@@ -177,8 +180,9 @@ class Cards(Scene):
         self._record(self.wrong == 0, ms)
         self.room.face = "amused" if clean and task.source == "own" else "calm"
         await self.room.show()
-        mine = v.best[0] if v.best[0].moves[0] == v.move else Line((v.move, *v.reply.moves), v.best[0].cp, v.best[0].mate)
-        idea, there = find_idea(before, mine), find_idea(before, v.best[0])
+        best = await self._told(before, v.best[0])
+        mine = best if best.moves[0] == v.move else await follow(self.room.analyst, before, Line((v.move, *v.reply.moves), v.best[0].cp, v.best[0].mate))
+        idea, there = find_idea(before, mine), find_idea(before, best)
         past = None
         if why := await self._averted(v):
             why = point(before, v.move, self.names) or why
@@ -191,8 +195,10 @@ class Cards(Scene):
             text = " ".join(f.text for f in facts)
             if len(facts) == 1 and not before.is_capture(v.move) and not self.board.is_check():
                 text += f" {self._pick(compose.BEST if v.move == v.best[0].moves[0] else compose.LINES['as_good'])}"
+        elif avoided := await self._avoided(before, v.move):
+            facts, text = (avoided,), avoided.text
         else:
-            calm = there.id == "quiet" or there.gain < 1
+            calm = task.source != "theme" and (there.id == "quiet" or there.gain < 1)
             facts = (Fact("quiet" if calm else "also", "verdict", self._pick(compose.LINES["quiet_solved" if calm else "as_good"]), 4, before.fen()),)
             text = facts[0].text
         if task.source == "own" and clean and task.card and task.card.get("foe"):
@@ -209,6 +215,24 @@ class Cards(Scene):
         was = chess.Board(self.task.fen)
         was.push_uci(c["played"])
         return await answered(self.room.analyst, self.room.rng, self.names, was, chess.Move.from_uci(c["reply"]), self.board, v.win_before - 6)
+
+    async def _told(self, board: chess.Board, best: Line) -> Line:
+        """The engine's line, long enough to explain. If it hides the trick, the solution that came with the position shows it."""
+        best = await follow(self.room.analyst, board, best)
+        answer = tuple(chess.Move.from_uci(u) for u in self.task.answer)
+        if answer and board.fen() == chess.Board(self.task.fen).fen() and answer[0] == best.moves[0] and find_idea(board, best).id == "quiet":
+            return Line(answer, best.cp, best.mate)
+        return best
+
+    async def _avoided(self, before: chess.Board, move: chess.Move) -> Fact | None:
+        """There was nothing to win, but there was something to walk into."""
+        trap = chess.Move.from_uci(self.task.avoid) if self.task.avoid else None
+        if trap in (None, move) or not (v := await judge(self.room.analyst, before, trap)).is_mistake:
+            return None
+        that = words.say(before, trap)
+        That = that[:1].upper() + that[1:] + ("," if ", " in that else "")  # "Queen takes b7, check, would have been a mistake."
+        text = self._pick([t.format(that=that, That=That) for t in compose.AVOIDED])
+        return Fact("avoided", "verdict", text, 4, before.fen(), data={"move": trap.uci(), "proof": [["worse", v.win_before, v.win_after]]})
 
     async def _not_yet(self, v: Verdict, asked: bool = False) -> None:
         """Show what happens after it, and let them look again."""
@@ -293,6 +317,7 @@ class Cards(Scene):
     async def _chance(self) -> list[Fact]:
         """The hint ladder for a position nobody has moved in yet."""
         lines = await self.room.analyst.lines(self.board, 3)
+        lines = (await self._told(self.board, lines[0]), *lines[1:])
         idea = find_idea(self.board, lines[0])
         if idea.id == "quiet" or idea.gain < 1:
             return []
@@ -301,8 +326,8 @@ class Cards(Scene):
         return [f for f in mistake_facts(v, self.names, None) if f.reveals]
 
     async def _show(self) -> None:
-        lines = await self.room.analyst.lines(self.board, 3)
-        steps = line_facts(self.board, lines[0], self.names)
+        best = (await self.room.analyst.lines(self.board, 3))[0]
+        steps = line_facts(self.board, await self._told(self.board, best), self.names)
         self._record(False, None)
         self.done = True
         cues, boards, board = [], [], self.board
@@ -350,6 +375,8 @@ class Cards(Scene):
         if heard.intent == "play_on":
             await self.on_act("next", {})
             return
+        if heard.intent in ("answers", "explains", "chat") and not named and not heard.hearsay and len(text.split()) <= 9 and _POINTS_AT.search(text):  # "the rook on h7?"
+            return await asked.say(self, "play_it", asked.line(self, "play_it"))
         await talk.reply(self, heard)
 
     async def on_act(self, name: str, args: dict) -> bool:

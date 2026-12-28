@@ -21,7 +21,7 @@ import chess
 from luft.board import words
 from luft.board.credit import credit
 from luft.board.facts import mistake_facts, safe_because
-from luft.board.judge import judge
+from luft.board.judge import follow, judge
 from luft.board.model import MATE_GAIN, VALUE, Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
 from luft.board.simplify import library, simplify
@@ -462,7 +462,7 @@ class Moment(Scene):
 
     async def _other(self, move: chess.Move, heard: Heard | None, first: str = "") -> None:
         """They show another move of the opponent. Is it just as strong, does it hurt a little, or not at all?"""
-        line = (await self.room.analyst.lines(self.after, 1, only=(move,)))[0]
+        line = await follow(self.room.analyst, self.after, (await self.room.analyst.lines(self.after, 1, only=(move,)))[0])
         mine = 100 - line.win
         if mine <= self.v.win_after + 5:
             # Not the engine's first choice, but it does the same damage. Then it is a right answer.
@@ -472,7 +472,8 @@ class Moment(Scene):
         harmless = mine >= self.v.win_before - 5
         told = _cap(words.say(self.after, move, self.who))
         why = safe_because(self.after, move.to_square, self.who) if harmless and self.after.is_capture(move) else None
-        says = compose.lines("harmless_because", that=told, why=why.text) if why else compose.lines("harmless" if harmless else "weaker", that=told, he=self.who.he, him=self.who.him, his=self.who.his)
+        subject = told + ("," if ", " in told else "")  # "Rook to e8, check, does not hurt you."
+        says = compose.lines("harmless_because", that=told, why=why.text) if why else compose.lines("harmless" if harmless else "weaker", **{"that": told, "that,": subject}, he=self.who.he, him=self.who.him, his=self.who.his)
         shown = [CLEAR, play(self.after, move), {"do": "wait", "ms": 900}, place(self.after, "game")]
         await self._tell("not_that", "hint", "", by_hand=True, first=first, fallback=says,
                          facts=(Fact("other", "line", f"{told} is possible.", 1, self.after.fen(), data={"move": move.uci(), "win": mine, "harmless": harmless}),),
@@ -701,6 +702,7 @@ class Moment(Scene):
         if there.legal_moves.count() < 3:
             return
         lines = await self.room.analyst.lines(there, 3)
+        lines = (await follow(self.room.analyst, there, lines[0]), *lines[1:])
         idea = find_idea(there, lines[0])
         if lines[0].win - lines[1].win < 7 or idea.id == "quiet" or idea.gain < 1:
             return

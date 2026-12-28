@@ -108,9 +108,9 @@ LINES: dict[str, tuple[str, ...]] = {
         "{That}, and it does not hurt you. Keep looking.",
         "{He} could do that, and you would be fine. There is something else.",
         "If {he} plays that, nothing happens to you. What else could {he} do?",
-        "{That} does not hurt you. Look for a move that does.",
+        "{That,} does not hurt you. Look for a move that does.",
         "{That}, and nothing comes of it. There is another move.",
-        "{That} is nothing to be afraid of. What else is there?",
+        "{That,} is nothing to be afraid of. What else is there?",
         "~{That}, and you are still standing. Look for one that knocks you over.",
         "~You would sleep well after that one. Look for the other.",
     ),
@@ -123,9 +123,9 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "weaker": (
         "{That}, and you would not like it. But {he} has something stronger.",
-        "{That} is a good move for {him}. There is a better one.",
-        "{That} would cost you something. {He} has a move that costs you more.",
-        "{That} hurts, and there is a move that hurts more.",
+        "{That,} is a good move for {him}. There is a better one.",
+        "{That,} would cost you something. {He} has a move that costs you more.",
+        "{That,} hurts, and there is a move that hurts more.",
         "{He} could play that, and {he} can do better still.",
         "~That one stings. There is another one that bites.",
     ),
@@ -751,11 +751,10 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "quiet_solved": (
         "There was no trick here.",
-        "Nothing to find in this one, and you did not invent anything.",
+        "There was nothing to win in this one, and you did not invent anything.",
         "This one was quiet. A sound move is all it wanted.",
-        "Nothing was going on. You left it at that.",
-        "There was nothing here to win, and nothing to fear.",
         "No trick in this one, and your move is fine.",
+        "Nothing to win here. Your move keeps everything in order.",
         "~A quiet position and a quiet move. They exist.",
         "~I put this one in to see whether you would chase ghosts. You did not.",
     ),
@@ -851,6 +850,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "no_better": ("No other move does much better.", "The other moves are not much better.", "And still nothing does much better."),  # it costs something, but so does everything else
     "a_bit_better_there": ("There is something a little better.", "You have something a little better than that."),
     "which_square": ("Where to?", "Which square?", "Where to, exactly?", "Name the square for me.", "Which one, and where to?"),  # "I would push a pawn"
+    "play_it": ("Which move do you have in mind? Play it on the board.", "Show me. Play it.", "And what do you play?", "Try it on the board, then we both see it.", "What would you do about it? Play the move."),
     "as_good": (
         "That is another way, and it is just as good.",
         "That works just as well.",
@@ -1042,11 +1042,11 @@ UNUSED = (
     "That move does little for you. Another one did more.",
     "There was a better way to spend that move.",
     "The position wanted another move.",
-    "~A move is a small thing to own. You could have got more for this one.",
+    "~You had a free move there, and you gave it away.",
 )
 FATAL = (
     "That move loses the game.",
-    "After that move the game is over.",
+    "After that move you can no longer save the game.",
     "If that move stands, the game is over.",
     "That move ends the game, and not in your favour.",
     "You do not survive that move.",
@@ -1091,6 +1091,14 @@ THAT_IS_WHY = (
     "That is where it leads.",
     "That is what it runs into.",
     "~So much for that idea.",
+)
+# A position without a trick for them. One natural move in it would have been a mistake, and they did not play it.
+AVOIDED = (
+    "There was nothing to win here, but one move to stay away from: {that}.",
+    "It was a quiet position, with one thing to avoid: {that}.",
+    "Nothing to win in this one. {That} would have been a mistake.",
+    "No trick here. The move to keep away from was {that}.",
+    "A quiet one. {That} would have cost you something.",
 )
 BEST = (
     "That is the best move here.",

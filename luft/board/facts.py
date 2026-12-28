@@ -206,10 +206,20 @@ def _short(w: dict[str, str], said: str) -> dict[str, str]:
     out = {}
     for key in ("it", "doer", "better_piece", "them"):
         name = w.get(key, "")
-        if name and name.lower() in said.lower():
+        if " on " in name and name.lower() in said.lower():  # "your king" is short enough
             kinds = re.findall(r"\b(king|queen|rook|bishop|knight|pawn)\b", name)
             out[key] = f"that {kinds[0]}" if len(kinds) == 1 else "them"
     return out
+
+
+_NAMED = re.compile(r"\b(?:your|his|her|their|the|(?:The )?[A-Z][\w-]*'s) (queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
+
+
+def _shorter(question: str, said: str) -> str:
+    """The same for a question that is written out already: "that knight" for the only knight the sentence before it names."""
+    named = {m[0].lower(): m[1] for m in _NAMED.finditer(said)}
+    once = {full: kind for full, kind in named.items() if list(named.values()).count(kind) == 1}
+    return _cap(_NAMED.sub(lambda m: f"that {m[1]}" if m[0].lower() in once else m[0], question))
 
 
 def _hints(s: Story) -> list[Fact]:
@@ -653,7 +663,7 @@ def _plain_hints(v: Verdict, plain: plans.Reason, story: Story) -> list[Fact]:
     fen = _after(v.board, v.move).fen() if plain.here else v.board.fen()
     rings = ((), plain.rings, () if plain.id == "which_takes" else (story.moves[0].from_square,))
     return [Fact(id_, kind, plain.says[i], i + 1, fen, rings[i], tone="idea", data={
-                "idea": "quiet", "plain": plain.id, "gain": 0, "ask": _ask(plain.ask[i], set(), {}, fen), "proof": [["worse", v.win_before, v.win_after], *plain.proof[i]]})
+                "idea": "quiet", "plain": plain.id, "gain": 0, "ask": [_shorter(q, plain.says[i]) for q in _ask(plain.ask[i], set(), {}, fen)], "proof": [["worse", v.win_before, v.win_after], *plain.proof[i]]})
             for i, (id_, kind) in enumerate((("idea", "idea"), ("danger", "danger"), ("who", "piece")))]
 
 

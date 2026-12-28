@@ -47,4 +47,4 @@ def quiet(store: Store, rating: int, n: int) -> list[dict]:
     seen = _seen(store)
     pool = sorted((r for r in _load() if r["id"] not in seen and r["even"] == "1"), key=lambda r: abs(r["rating"] - rating))[: 12 * n]
     step = max(1, len(pool) // max(1, n))
-    return [{"id": r["id"], "fen": r["fen"], "rating": r["rating"]} for r in pool[5::step][:n]]
+    return [{"id": r["id"], "fen": r["fen"], "rating": r["rating"], "avoid": r["moves"].split()[0]} for r in pool[5::step][:n]]
