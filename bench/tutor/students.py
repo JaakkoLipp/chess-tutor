@@ -54,6 +54,21 @@ STUDENTS = (
 )
 
 
+NAMES = ("Abel Agnes Aldo Amira Bram Carla Celia Dario Edda Emil Fay Gael Hanna Igor Jana Kofi Lena Malik Nadia Oscar Petra Ravi Selma Timo Ulla Viktor Wanda Yara Zeno Ilse").split()
+
+
+def second_class(seed: int = 20) -> tuple[Student, ...]:
+    """Thirty more, drawn by lot. Nothing was tuned on them; they are for the final count."""
+    rng = random.Random(seed)
+    errors = list(dict.fromkeys(s.error for s in STUDENTS))
+    errors += rng.sample(errors, len(NAMES) - len(errors))
+    manners = list(MANNERS) * 3
+    rng.shuffle(errors)
+    rng.shuffle(manners)
+    return tuple(Student(n, e, m, rng.choice((1, 2, 2, 2, 3, 3, 4)), rng.random() < 0.4, rng.random() < 0.15, rng.choice(("", "", "why_not", "why_not", "trade", "plan", "opening", "count")))
+                 for n, e, m in zip(NAMES, errors, manners, strict=True))
+
+
 def flat(games: list[dict]) -> list[dict]:
     """Every mistake in the library with the moves that led to it."""
     return [m | {"moves": g["moves"][: m["at"]], "game": i} for i, g in enumerate(games) for m in g["mistakes"]]

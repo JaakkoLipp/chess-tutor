@@ -1,6 +1,6 @@
 """The tutor test: thirty simulated students play and talk with the real app.
 
-    python -m bench.tutor.run games.jsonl --out DIR [--part 1/3] [--only Aino,Ben] [--at-once 4]
+    python -m bench.tutor.run --out DIR [--students second] [--part 1/3] [--only Aino,Ben] [--at-once 4]
 
 Each student has a hidden thinking error, a manner and a past. They sit in a real room with a real game in which they make
 a mistake that fits their error, they answer Maren in their own words, take back, ask questions and play on. Everything
@@ -21,7 +21,7 @@ from pathlib import Path
 import chess
 
 from bench.tutor import past
-from bench.tutor.students import STUDENTS, Student, candidates, flat, mind, position, speak
+from bench.tutor.students import STUDENTS, Student, candidates, flat, mind, position, second_class, speak
 from luft.board import words
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
@@ -169,6 +169,10 @@ class Evening:
                     await self.tell("The tutor asks whether you had seen that move before and let it go, or never saw it. Answer truthfully from your note.")
                 case "why":
                     await self.tell(f"You have now found a move that works: {words.say(m.v.board, m.new)}. Say what you looked at this time that you had not looked at before.")
+                case "then":  # the opponent does it anyway; every third student needs a second look
+                    t = m.then
+                    wrong = next((x for x in t.board.legal_moves if x != t.best.moves[0] and not t.board.gives_check(x)), None)
+                    await self.play(wrong if wrong and self.no % 3 == 1 and not t.tries else t.best.moves[0], 9000, t.board)
                 case "simple":
                     small = chess.Board(m.simple.fen)
                     await self.play(m.simple.line.moves[0], 6000, small)
@@ -246,7 +250,8 @@ def markdown(r: dict) -> str:
 
 async def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("games", nargs="+")
+    p.add_argument("games", nargs="*", default=[str(Path(__file__).with_name("games.jsonl"))])
+    p.add_argument("--students", choices=("first", "second"), default="first")
     p.add_argument("--out", required=True)
     p.add_argument("--part", default="1/1")
     p.add_argument("--only", default="")
@@ -255,7 +260,8 @@ async def main() -> None:
     games = [json.loads(line) for f in a.games for line in Path(f).read_text().splitlines()]
     library, used = flat(games), set()
     i, n = map(int, a.part.split("/"))
-    chosen = [(no, s) for no, s in enumerate(STUDENTS) if (not a.only or s.name in a.only.split(",")) and no % n == i - 1]
+    room = STUDENTS if a.students == "first" else second_class()
+    chosen = [(no, s) for no, s in enumerate(room) if (not a.only or s.name in a.only.split(",")) and no % n == i - 1]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     gate = asyncio.Semaphore(a.at_once)
@@ -266,9 +272,10 @@ async def main() -> None:
 
         async def one(no: int, s: Student) -> None:
             async with gate:
-                r = await Evening(s, no, games, library, used, llm, voice, analyst, people).spend()
-            (out / f"{no + 1:02}-{s.name}.json").write_text(json.dumps(r, default=str))
-            (out / f"{no + 1:02}-{s.name}.md").write_text(markdown(r))
+                r = await Evening(s, no + (100 if a.students == "second" else 0), games, library, used, llm, voice, analyst, people).spend()
+            no += 1
+            (out / f"{no:02}-{s.name}.json").write_text(json.dumps(r, default=str))
+            (out / f"{no:02}-{s.name}.md").write_text(markdown(r))
             print(f"{s.name:8} {s.error:22} -> {r.get('found')} {r.get('seconds')} s {r.get('trouble', '')}", flush=True)
 
         await asyncio.gather(*(one(no, s) for no, s in chosen))
