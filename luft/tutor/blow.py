@@ -5,6 +5,7 @@ from __future__ import annotations
 import chess
 
 from luft.board.model import Fact, Names
+from luft.board.motifs import exchange
 
 
 async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move, board: chess.Board, floor: float, targets: tuple[chess.Square, ...] = ()) -> Fact | None:
@@ -40,6 +41,9 @@ async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move,
         there.push(blow)
         answer = line.moves[1:2] or (() if there.is_game_over() else (await analyst.lines(there, 1))[0].moves[:1])  # a line can end with the blow
         back = next((m for m in answer if m.to_square == blow.to_square and there.is_capture(m)), None)
+        if not back and (takes := tuple(m for m in there.legal_moves if m.to_square == blow.to_square)) and exchange(there, blow.to_square, who.you) > 0:
+            best = (await analyst.lines(there, 1, only=takes))[0]  # the best answer is another one, and simply taking it is good, too
+            back = best.moves[0] if best.win >= floor else None
         gone = [t for t in targets if t != blow.to_square and was.color_at(t) == who.you and board.piece_at(t) != was.piece_at(t)]
         if back:
             piece, once = f"your {chess.piece_name(there.piece_type_at(back.from_square))}", does.replace("take", "takes").replace("go", "goes")

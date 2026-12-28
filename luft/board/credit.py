@@ -35,7 +35,7 @@ def credit(v: Verdict, reasons: Iterable[str], names: Names, words: str = "") ->
                     return "credit_guards", {"target": f"{chess.piece_name(after.piece_type_at(s))} on {chess.square_name(s)}"}
             case "attack" | "king":
                 if after.is_check():
-                    return "credit_check", {}
+                    return "credit_check" if not any(after.is_capture(r) and r.to_square == m.to_square for r in after.legal_moves) else "credit_check_only", {}  # who can take the piece does not have to "answer" much
                 spoken = {k for k in chess.PIECE_NAMES[1:] if re.search(rf"\b{k}s?\b", words, re.I)} - {piece}
                 hits = [s for s in after.attacks(m.to_square) if after.color_at(s) == foe and s != striker and (VALUE[after.piece_type_at(s)] > VALUE[after.piece_type_at(m.to_square)] or not after.is_attacked_by(foe, s))]
                 if spoken and not any(chess.piece_name(after.piece_type_at(s)) in spoken for s in hits):

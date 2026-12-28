@@ -82,19 +82,19 @@ IDEA: dict[str, tuple[str, ...]] = {
 
 IDEA_ASK: dict[str, tuple[str, ...]] = {
     "loose": (
-        "alone !pawn|Go round {Vs} pieces one by one. Which of them has no protector?",
+        "alone !pawn|Which of {Vs} pieces has no protector?",
         "now|What could {H} take right now?",
         "!now|What could {H} take two or three moves from now?",
         "alone !pawn|Take {Vs} pieces one by one: if this one goes, who takes back?",
         "now|Which captures are there for {H}, and which of them could {V} not answer?",
         "now lost|Be {foe} for a moment. What do you take?",
-        "now|Find every place where one of {Hs} pieces attacks one of {Vs} pieces. How many are there?",
+        "now lost|What is {foe} attacking at the moment, piece by piece?",
         "now lost played|What does {foe} like about your move?",
         "now lost played|Your move is on the board. What does {foe} take?",
         "now lost|It is {foe}'s turn. Which of your pieces would you worry about?",
-        "now lost|Go round {foe}'s pieces once. What does each of them attack?",
+        "now !lost|What are you attacking at the moment, piece by piece?",
         "now|Which capture would cost {H} nothing?",
-        "alone !pawn|Name the protector of each of {Vs} pieces. Where do you get stuck?",
+        "alone !pawn|Who protects whom on {Vs} side, and who is left out?",
         "!alone cheaper|Where does something small attack something bigger?",
         "!alone outnumbered|Where are there more attackers than protectors?",
         "alone !pawn !lost|Which of {foe}'s pieces has nobody to look after it?",
@@ -114,7 +114,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "What could {H} attack that {V} cannot save in one move?",
         "now lost|After which move of {Hs} would you have to save two things at once?",
         "now !lost|After which of your moves would {foe} have to save two things at once?",
-        "check|Go through {Hs} checks one by one. What else does each of them attack?",
+        "check|{H_} can give check. What else could that check attack?",
         "Which of {Vs} pieces stand so that one enemy piece could look at both?",
     ),
     "pin": (
@@ -236,11 +236,11 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
     "loose": (
         "How many pieces protect {it}, and how many could take it?",
         "Which of {Hs} pieces can reach {sq}?",
-        "Start at {sq} and look outwards along every line. What do you meet?",
+        "What can get to {sq}, from near and from far?",
         "Which lines lead to {sq}, and who stands on them?",
         "Which of {Hs} pieces look at {it}?",
         "Suppose it gets taken on {sq}. What could {V} recapture with?",
-        "Which of {Hs} pieces has {it} in its sights?",
+        "Which of {Hs} pieces can get at {it}?",
     ),
     "fork": (
         "two|From which square could both be attacked at once?",
@@ -379,7 +379,7 @@ STANDING_ASK: tuple[str, ...] = (
 # "some": there are captures. Each of them can be answered by taking back, and none of them wins anything.
 CALM_NOW: tuple[str, ...] = (
     "some|Whatever {he} takes now, you can take back.",
-    "some|{Foe} can take something, and it wins nothing.",
+    "some|{Foe} can take something, but it wins nothing.",
     "some|None of {foe}'s captures wins anything now.",
     "some|If {foe} takes something, you take back.",
     "!some|There is nothing {foe} can take now.",

@@ -132,9 +132,12 @@ def test_the_same_thinking_comes_back_with_their_own_words():
     m = memory.alike(s, "grabbed_material", 99)
     assert m.data["quote"] == "It was just standing there for free" and m.foe == "Rosa" and m.when == "on Tuesday"
     assert memory.alike(s, "grabbed_material", 1) is None and memory.alike(s, "stopped_early", 99) is None  # this very game, and another error
-    for seed in range(8):
-        line = compose.echo(m, random.Random(seed))
+    for seed in range(24):
+        line = compose.echo(m, random.Random(seed), first="queen takes d5" if seed % 2 else "")
         assert "It was just standing there for free" in line and "Rosa" in line and "on tuesday" in line.lower() and memory.check(line, [m]) == []
+        assert ("ueen takes d5" in line) == bool(seed % 2)
+    memory.link(s, m)
+    assert memory.alike(s, "grabbed_material", 99) is None  # she has brought that one up already
 
 
 @pytest.mark.parametrize("words", ["idk", "was that bad?", "I'm so stupid, I just took it", "he said \"take it\" and i did", "well " * 20])

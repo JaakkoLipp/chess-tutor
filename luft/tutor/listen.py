@@ -181,7 +181,7 @@ def had_seen(heard: Heard) -> bool | None:
 
 
 _OWNED_UP = re.compile(r"\b(?:did|had|have|was)(?:n'?t| not| never)\b(?:\W+\w+){0,2}?\W+(?:see|seen|spot\w*|notice\w*|look(?:ed|ing)? at|register\w*|realis\w*|realiz\w*|aware)\b|\bnever (?:even )?(?:saw|looked at|noticed|spotted|registered)\b|\b(?:missed|overlooked|forgot)\b"
-                       r"|\bi (?:\w+ )?not (?:\w+ )?(?:see|look(?:ed)? at|notice|spot|check)\b", re.I)
+                       r"|\bi (?:\w+ )?not (?:\w+ )?(?:see|look(?:ed)? at|notice|spot|check)\b|^\W*only now\b|\bi was (?:(?:only|just|all|so|too|still) )*(?:on (?:the|my|his|her|their|that) \w+|busy\b)|\bonly (?:thinking|looking|watching|staring|focus\w+)\b", re.I)
 
 
 def owned_up(text: str) -> bool:

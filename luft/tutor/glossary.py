@@ -81,7 +81,7 @@ ENTRIES = (
     Entry("no_plan", r"\b(?:what|how)\b.*\b(?:don'?t|do not|no|without|haven'?t|can'?t (?:find|think of|see|make))\b.{0,20}\b(?:plan|idea what to (?:do|play))\b|\bwhat\b.*\b(?:don'?t|do not) know what to (?:do|play)\b", "Then look for your worst piece, the one that does the least, and find it a better square. That is a plan, and a good one most of the time.", ways=(
             "Ask each of your pieces what it is doing. The one without an answer gets a better square. That is a plan.",
             "Then do small useful things: a knight nearer to the middle, a rook on an open file, an escape square for the king. A plan often turns up on the way.",
-            "Look at the board from the other side and ask what they would like to do next. Then make that harder for them. Nobody will call it brilliant, and it works.",
+            "Look at the board from the other side and ask what they would like to do next. Then make that harder for them. Nobody will call it brilliant, but it works.",
             "Find a pawn of theirs that no other pawn protects, and point two pieces at it. Now you have something to do.",
             "Three questions: is my king safe, is every piece in the game, is there an open file for a rook? The first no tells you what to do.",
           ), exact=True),

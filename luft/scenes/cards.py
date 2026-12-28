@@ -263,7 +263,7 @@ class Cards(Scene):
         if v.kind == "allowed" and v.reply.moves:
             start, line, steps, shown = after, v.reply, [], [CLEAR, play(self.board, v.move), {"do": "wait", "ms": 450}]
         else:
-            start, line, steps, shown = self.board, v.best[0], [Fact("more", "verdict", self._pick(compose.MISSED), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
+            start, line, steps, shown = self.board, v.best[0], [Fact("more", "verdict", self._pick(compose.filled(compose.MISSED, foe=self.names.foe)), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
         told = [f for f in line_facts(start, line, self.names, since=self.board) if not (f.kind == "count" and ("nobody" in f.text or "ends the game" in f.text))]
         steps += told if len(told) <= 3 else [told[0], *(f for f in told[1:] if f.kind == "count")]
         cues, board = [], start

@@ -622,3 +622,74 @@ async def test_a_pawn_yes_but_which_one(analyst):
     assert d.written in {line.format(piece="pawn") for line in compose.LINES["which_of_them"]}
     await d.say("the one on b6")
     assert "b6" in d.last or "pawn" in d.last
+
+
+@pytest.mark.parametrize("words", ["maybe he just takes my knight on c3?", "oh, his knight takes my knight, check", "wait, he can take on c3"])
+async def test_an_answer_before_the_first_hint_is_an_answer(analyst, words):
+    """The blow is there only since their move. Whoever says it while she is still asking for their thinking has found it."""
+    d = Desk(analyst)
+    await _talk_about(d, "r1b1kb1r/pp1pqppp/n7/8/4nQ2/8/PPPP1PPP/RNB1KBNR w KQkq - 0 6", "b1c3", "I attack his knight on e4 again, and it develops my knight", once=True)
+    assert d.room.top.stage in ("probe", "hint") and "hint1" not in d.acts
+    await d.say(words)
+    assert "found" in d.acts and "hint1" not in d.acts, d.last
+
+
+QXG6 = ("2k1qr2/ppp1nNp1/3p2r1/2nPp2Q/2P1P3/1PN5/P4PPP/R4RK1 w - - 1 17", "h5g6")  # the rook has a protector: the knight
+BG4 = ("rnbqkb1r/ppp2ppp/3p1n2/3Pp1B1/4P3/8/PPP2PPP/RN1QKBNR b KQkq - 2 4", "c8g4")  # Bxf6, and after the recapture Qxg4
+
+
+async def test_the_reason_for_the_first_move_is_no_reason_for_the_second(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, *QXG6, "I counted the attackers and defenders on g6, we have enough there")
+    await d.say("knight takes g6")
+    await d.move("f7g5")
+    assert d.room.top.stage == "why", d.last
+    await d.say("Counted who's attacking g6 and who's defending it, seemed like I had enough there.")
+    assert "ueen takes g6" in d.written and "Counted, and not guessed" not in d.written
+
+
+async def test_a_piece_that_can_be_recaptured_does_not_hang(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, *BG4, "I wanted to attack her queen")
+    await d.say("if the bishop takes on f6, I don't think I have anything to take back with. Did I leave the knight just hanging there?")
+    assert "found" in d.acts and "though" in d.last and "can take back, and then" in d.last, d.last
+
+
+async def test_who_sees_the_move_and_misses_the_protector_hears_both(analyst):
+    """"With nobody guarding it": the bishop on g7 does."""
+    d = Desk(analyst)
+    await _talk_about(d, "r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 16", "e5e2", "I was just looking at my queen")
+    await d.say("Oh... her bishop can take on f6, can't it? And my knight's just sitting there with nobody guarding it anymore.")
+    assert "bishop" in d.last and re.search(r"protect|defend", d.last) and "g7" in d.last, d.last
+
+
+async def test_two_pieces_named_shyly_are_both_right(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2", "g7g6", "I was worried about his knight on b1, so I pushed the pawn to head it off")
+    assert "hint1" in d.acts
+    await d.say("Can't say I see it. If it's one square hitting two of mine, my first instinct is the king and the rook, but that's just pattern-matching.")
+    assert "king" in d.last and "rook on h8" in d.last and re.search(r"\b(?:right|yes)\b", d.last, re.I) and "I mean" not in d.last, d.last
+
+
+async def test_a_loose_pawn_is_loose_and_still_not_what_she_means(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "8/R6p/4k3/8/3r4/6K1/PPP3PP/5r2 b - - 0 27", "e6f5", "I was looking where my king can go after")
+    await d.say("I not see it. Maybe the pawn on the side? He is alone there, I think.")
+    assert "pawn" in d.last and re.search("bigger|not what I mean", d.last), d.last
+
+
+async def test_the_right_question_is_called_one(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, *QXG6, "I counted the attackers and defenders on g6, we have enough there")
+    await d.say("If it doesn't work, then somebody I counted as defending isn't actually doing it. Which piece am I overrating?")
+    assert "question" in d.last or "looking for" in d.last or "finding out" in d.last, d.last
+
+
+async def test_a_queen_that_is_taken_with_check_is_not_much_of_a_check(analyst):
+    from luft.board.credit import credit
+    from luft.board.judge import judge
+    from luft.board.model import Names
+
+    b = chess.Board("r2qk2r/ppp2ppp/8/8/2B5/8/PPP2PPP/R2QK2R b KQkq - 0 1")
+    v = await judge(analyst, b, chess.Move.from_uci("d8d1"))
+    assert credit(v, ["king"], Names(b.turn, "Rosa"))[0] == "credit_check_only"

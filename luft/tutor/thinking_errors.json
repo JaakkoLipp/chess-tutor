@@ -31,12 +31,12 @@
      ],
      "about_you": [
       "idea|You were busy with your own idea and did not ask what the other side could do.",
-      "You were looking at your own move, and not at the answer to it.",
+      "You were looking at your own move, not at the answer to it.",
       "You saw what you could do. What could be done to you did not come up.",
       "Your eyes were on your own half of the story.",
-      "You thought about your own move, and the other side did not come up.",
-      "You asked what your {mover} could do, and not what {foe} could do then.",
-      "hit idea|Your own idea was on your mind, and {foe}'s {striker} was not.",
+      "You thought about your own move, but not about the other side's.",
+      "You asked what your {mover} could do, but not what {foe} could do then.",
+      "hit idea|Your own idea was on your mind, but {foe}'s {striker} was not.",
       "victim idea|While you were looking at your own idea, {foe}'s {striker} was looking at your {victim}."
      ]
     },
@@ -71,8 +71,8 @@
       "The move before yours had changed something, and you went past it.",
       "You did not stop to ask what the last move had done.",
       "You went on with your own plan, and {foe}'s last move got no answer.",
-      "{Foe} had just moved, and you did not ask what it was for.",
-      "made|What hit you was only possible since {foe}'s last move, and you did not ask what that move had changed."
+      "{Foe} had just moved, but you did not ask what for.",
+      "made|What hit you was only possible since {foe}'s last move, but you did not ask what that move had changed."
      ]
     },
     {
@@ -105,8 +105,8 @@
       "The piece had a job where it stood, and you took it away without noticing.",
       "You saw the new square and forgot the old one.",
       "The piece was holding something, and you moved it away.",
-      "left|Your {mover} was protecting the {victim} on {land}, and you only looked at where it was going.",
-      "left_square|Your {mover} was covering {land}, and you only looked at where it was going.",
+      "left|Your {mover} was protecting the {victim} on {land}, but you only looked at where it was going.",
+      "left_square|Your {mover} was covering {land}, but you only looked at where it was going.",
       "The {mover} was busy on {start}, and you gave it something else to do."
      ]
     },
@@ -136,12 +136,12 @@
      ],
      "about_you": [
       "The piece that hit you stood far away, and you did not look that far.",
-      "You checked what was close by, and the trouble came from the other end of the line.",
-      "You looked at the pieces nearby, and it came from far away.",
+      "You checked what was close by, but the trouble came from the other end of the line.",
+      "You looked at the pieces nearby, but it came from far away.",
       "A piece at the other end of the board did it, and you had not looked there.",
       "hit|{Foe}'s {striker} did it from {by}, and you had not followed the line that far.",
-      "hit|You had looked around your own pieces, and the {striker} stood on {by}.",
-      "The line was long, and you looked at the near end of it."
+      "hit|You had looked around your own pieces, but the {striker} stood on {by}.",
+      "The line was long, but you only looked at the near end of it."
      ]
     },
     {
@@ -174,7 +174,7 @@
       "You were worried about the wrong thing.",
       "You were looking at one threat, and another one hit you.",
       "hit|You dealt with one danger, and {foe}'s {striker} was the other one.",
-      "You answered the first threat you saw, and not the worst one.",
+      "You answered the first threat you saw, not the worst one.",
       "What you were afraid of was not what happened."
      ]
     }
@@ -209,13 +209,13 @@
       "A line is finished when nobody can take or give check any more, and not before."
      ],
      "about_you": [
-      "You followed the line, and stopped one move too early.",
-      "You looked ahead, and the looking ended one move before the trouble began.",
+      "You followed the line, but you stopped one move too early.",
+      "You did look ahead, but only as far as the move before the trouble.",
       "The line in your head was one move too short.",
-      "You saw the first moves of the line, and not the one that mattered.",
+      "You saw the first moves of the line, but not the one that mattered.",
       "You stopped at the point where it looked good for you.",
       "hit|Your line ended before {foe}'s {striker} had its turn.",
-      "You had the beginning right, and the end was missing."
+      "You had the beginning right, but the end was missing."
      ]
     },
     {
@@ -243,13 +243,13 @@
       "When you catch yourself thinking that they have to do something, check whether they really do."
      ],
      "about_you": [
-      "You counted on one particular reply, and there was another.",
-      "You had an answer in mind for them, and nobody has to give the answer you want.",
+      "You counted on one particular reply, but there was another.",
+      "You had an answer in mind for them, but nobody has to give the answer you want.",
       "You planned for the reply you were hoping for.",
-      "You were sure of the answer you would get, and there was another one.",
-      "You had prepared for one answer, and {foe} had another.",
-      "You played {foe}'s move for {him}, and {he} had a different one.",
-      "You looked at the answer you expected, and it was not the only one."
+      "You were sure of the answer you would get, but there was another one.",
+      "You had prepared for one answer, but {foe} had another.",
+      "You played {foe}'s move for {him}, but {he} had a different one.",
+      "You looked at the answer you expected, but it was not the only one."
      ]
     },
     {
@@ -278,12 +278,12 @@
       "Do not forget the piece that stands behind another one on the same line. It counts, too."
      ],
      "about_you": [
-      "You counted who takes what, and the count was off.",
-      "You did the counting, and it did not come out right.",
-      "You trusted the count, and the count was wrong.",
+      "You counted who takes what, but the count was off.",
+      "You did count, but it did not come out right.",
+      "You trusted the count, but the count was wrong.",
       "You went into the exchange before the counting was finished.",
-      "Counting was the right idea, and the sum came out wrong.",
-      "victim|On {land} the numbers were against you, and your count said something else."
+      "Counting was the right idea, but the sum came out wrong.",
+      "victim|On {land} the numbers were against you, but your count said something else."
      ]
     },
     {
@@ -342,11 +342,11 @@
       "An exchange can be interrupted. Ask after each capture who could stop and do something else."
      ],
      "about_you": [
-      "You expected them to take back, and there was something better in between.",
+      "You expected them to take back, but there was something better in between.",
       "You took it for granted that they had to take back.",
-      "You were sure they would take back, and they did something else first.",
+      "You were sure they would take back, but there was something else first.",
       "You took something, and in your head it had already been taken back.",
-      "You had the recapture in mind, and {foe} was not obliged to play it.",
+      "You had the recapture in mind, but {foe} was not obliged to play it.",
       "hit|{Foe}'s {striker} had something better to do than to take back."
      ]
     }
@@ -382,13 +382,13 @@
       "Before you threaten something, find their simplest answer. If that answer helps them, look for another move."
      ],
      "about_you": [
-      "You made a threat, and once it is answered the piece stands no better than before.",
+      "You made a threat, but once it is answered the piece stands no better than before.",
       "You made a threat and did not ask what comes after the answer to it.",
       "You wanted the threat, and the square came second.",
       "You made a threat that could simply be answered.",
-      "Your {mover} went there for the threat, and a threat can be answered.",
-      "You asked what the move attacks, and not what it does once {foe} has answered.",
-      "The threat was the whole point of the move, and {foe} could deal with it."
+      "Your {mover} went there for the threat, but a threat can be answered.",
+      "You asked what the move attacks, but not what it does once {foe} has answered.",
+      "The threat was the whole point of the move, but {foe} could deal with it."
      ]
     },
     {
@@ -418,9 +418,9 @@
      "about_you": [
       "You attacked with too few pieces.",
       "You went in before the others were ready to help.",
-      "You went in, and nobody came along.",
-      "You attacked with one piece, and one piece was not enough.",
-      "You sent the {mover} ahead, and the rest did not follow.",
+      "You went in, but nobody came along.",
+      "You attacked with one piece, but one piece was not enough.",
+      "You sent the {mover} ahead, but the rest did not follow.",
       "The attack was one piece strong.",
       "You started the attack before the pieces for it were there."
      ]
@@ -452,12 +452,12 @@
      ],
      "about_you": [
       "You traded without asking who would be happier afterwards.",
-      "You swapped because you could, and not because it did something for you.",
-      "You traded, and did not ask what the trade would leave you with.",
+      "You swapped because you could, not because it did something for you.",
+      "You traded without asking what would be left.",
       "The trade was there, so you took it.",
-      "You swapped pieces, and what was left did not get a look.",
+      "You swapped pieces without a look at what would be left.",
       "The trade was possible, and that was the only reason for it.",
-      "You gave and took, and did not ask which of the two pieces was the better one."
+      "You gave and took without asking which of the two pieces was the better one."
      ]
     },
     {
@@ -489,9 +489,9 @@
       "You moved because it was your turn.",
       "There was no idea behind the move, and that happens to everybody.",
       "You had no plan there, so the move had none either.",
-      "You looked for a move, and not for something to do.",
-      "The move did not want anything, and so it did not get anything.",
-      "You played a move that was possible, and did not ask what it was for."
+      "You looked for a move, not for something to do.",
+      "The move did not want anything, so it did not get anything.",
+      "You played a move that was possible, without asking what it was for."
      ]
     },
     {
@@ -523,7 +523,7 @@
       "The pawn you pushed was covering your king.",
       "That pawn was part of the shelter around your king.",
       "pawn|The pawn from {start} cannot go back, and your king had been glad of it.",
-      "You looked at what the move does in front, and not at what it opens behind it.",
+      "You looked at what the move does in front, but not at what it opens behind it.",
       "Your king lost some of its cover with that move."
      ]
     }
@@ -563,7 +563,7 @@
       "You took back before you had looked at anything else.",
       "{Foe} took, you took back, and the rest of the board did not get a look.",
       "The recapture was the first move you saw, and the last one you looked at.",
-      "You took back out of habit, and there was time to look."
+      "You took back out of habit, but there was time to look."
      ]
     },
     {
@@ -590,12 +590,12 @@
       "When something is free, look twice: once at the thing, once at everything that looks at it."
      ],
      "about_you": [
-      "You took something because it was free, and did not ask why it was free.",
-      "You saw it lying there and took it, and did not ask who had left it there.",
-      "You took what was free, and the question why it was free did not come up.",
-      "took|The {taken} looked free, and you did not ask what it would cost.",
-      "took|You saw a {taken} to take, and not what {foe} would get for it.",
-      "into_guard|The {taken} on {land} had a protector, and you did not look for one."
+      "You took something because it was free, without asking why it was free.",
+      "You saw it lying there and took it, without asking who had left it there.",
+      "It was there, so you took it. Why it was there did not come up.",
+      "took|The {taken} looked free, but you did not ask what it would cost.",
+      "took|You saw a {taken} to take, but not what {foe} would get for it.",
+      "into_guard|The {taken} on {land} had a protector, but you did not look for one."
      ]
     },
     {
@@ -658,8 +658,8 @@
       "The game felt won, and you looked away for a moment.",
       "You were winning, and it felt finished.",
       "You were ahead, and the looking got shorter.",
-      "You were ahead, and did not ask any more what {foe} could still do.",
-      "The lead was there, and the last check was missing."
+      "You were ahead, so you stopped asking what {foe} could still do.",
+      "The lead was there, but the last look was missing."
      ]
     },
     {

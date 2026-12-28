@@ -10,10 +10,11 @@ from dataclasses import dataclass
 import chess
 
 from luft.board.motifs import exchange
+from luft.board.words import say
 
 _SLIDERS = (chess.BISHOP, chess.ROOK, chess.QUEEN)
 
-# {mover}: the piece the student moved. {striker}: the one that hits. {victim}: what it takes on {land}. {foe} and {he} are the opponent.
+# {mover}: the piece the student moved. {striker}: the one that hits. {victim}: what it takes on {land}. {last}: the opponent's move before that.
 SAYS: dict[str, tuple[str, ...]] = {
     "left": (
         "Your {mover} had been protecting your {victim} on {land}.",
@@ -47,9 +48,11 @@ SAYS: dict[str, tuple[str, ...]] = {
         "So the {taken} on {land} was not alone: the {striker} was protecting it.",
     ),
     "made": (
-        "{Foe}'s last move had made that possible.",
-        "Before {foe}'s last move that was not possible.",
-        "It became possible with {foe}'s last move.",
+        "{Last} had made that possible.",
+        "Before {last} that was not possible.",
+        "It had only been there since {last}.",
+        "{Foe}'s last move was {last}. Since then it had been possible.",
+        "That came with {foe}'s last move, {last}.",
     ),
     "before": (
         "That was possible before your move, too.",
@@ -111,6 +114,8 @@ def cause(board: chess.Board, move: chess.Move, blow: chess.Move, targets: tuple
         earlier = board.copy()
         earlier.pop()
         if blow not in earlier.legal_moves or earlier.piece_at(land) != board.piece_at(land):
+            last = board.move_stack[-1]
+            words["last"] = "castling" if earlier.is_castling(last) else say(earlier, last).split(",")[0]
             return found("made", ("standing", board.fen(), blow.uci()), ("not_before", earlier.fen(), blow.uci()))
     return found("before", ("standing", board.fen(), blow.uci()))
 

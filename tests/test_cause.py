@@ -71,14 +71,15 @@ def test_what_she_says_about_the_old_game_was_so(row):
     after.push_uci(move)
     seen = set()
     for seed in range(60):
-        for late in (False, True):
-            text = compose.same_way(m, random.Random(seed), late=late)
+        for first in ("", "rook to e1"):
+            text = compose.same_way(m, random.Random(seed), first=first)
             seen.add(text)
             assert "Rosa" in text and re.search("saturday", text, re.I), text
             assert memory.check(text, [m]) == [], text
             for whose, piece in re.findall(r"\b(your|Rosa's) (king|queen|rook|bishop|knight|pawn)\b", text):
                 there = [b.pieces(chess.PIECE_NAMES.index(piece), was.turn if whose == "your" else foe) for b in (was, after)]
                 assert any(there), (text, fen)
-            for square in re.findall(r"\b[a-h][1-8]\b", text):
+            assert not first or "ook to e1" in text
+            for square in re.findall(r"\b[a-h][1-8]\b", re.sub("[Rr]ook to e1", "", text)):
                 assert square == blow[2:], text
     assert len(seen) >= 4

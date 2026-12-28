@@ -528,7 +528,7 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
         for fresh in king_steps(after, you) - king_steps(v.board, you):
             return (f"It gives your king a square on {_name(fresh)}.", f"Now your king has a way out on {_name(fresh)}."), [], [["king_can", _name(fresh)]]
     landing = blow.to_square
-    if landing in after.attacks(to) and not after.piece_at(landing) and piece:
+    if landing in after.attacks(to) and not after.piece_at(landing) and piece and landing != v.move.to_square:  # their own piece was all it wanted there
         return ((f"It covers {_name(landing)}, the square {piece} wants.", f"It covers {_name(landing)}, where {piece} wanted to go."), [(to, landing)],
                 [["covers", _name(to), _name(landing)]])
     return rest
@@ -542,7 +542,8 @@ def _does(board: chess.Board, move: chess.Move, after: chess.Board, names: Names
     before = None if board.is_check() else _passed(board)
     if after.is_check():
         if after.checkers() == chess.SquareSet.from_square(to) and not any(m.to_square == to for m in after.legal_moves):
-            return (f"It is check, and nothing can take your {name} there.", f"It gives check, and {names.foe} cannot take your {name}."), [], [["check"], ["no_retake", _name(to)]]
+            return ((f"It is check, and nothing can take your {name} there.", f"It gives check, and {names.foe} cannot take your {name}.", f"It gives check from a square where your {name} is safe.",
+                     f"It is check, and {names.foe} has nothing that takes on {_name(to)}."), [], [["check"], ["no_retake", _name(to)]])
         return (f"It is check, so {names.foe} has to answer that first.", f"With a check, {names.foe} has to deal with your move first."), [], [["check"]]
     if board.is_capture(move):
         if not (taken := board.piece_type_at(to)):
@@ -571,7 +572,7 @@ def _does(board: chess.Board, move: chess.Move, after: chess.Board, names: Names
         return None
     ways, proof = found
     if lost and nothing_free(after):  # what it does, and that nothing goes wrong this time
-        ways = tuple(f"{w.removesuffix('.')}, and {end}." for w in ways for end in (f"{names.foe} has nothing to take for free", "nothing of yours can simply be taken", "nothing of yours hangs", f"{names.foe} cannot win anything by taking"))
+        ways = tuple(f"{w.removesuffix('.')}, and {end}." for w in ways for end in ("nothing of yours can simply be taken", "nothing of yours hangs", f"{names.foe} cannot win anything by taking", "leaves nothing hanging"))
         proof = [*proof, ["nothing_free"]]
     return ways, [], proof
 

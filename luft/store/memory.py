@@ -146,7 +146,7 @@ def same_way(store: Store, idea: str, kind: str, not_game: int | None = None) ->
     was not protected well enough says nothing yet: then the way it came about (`kind`, luft/board/cause.py) has to be the same."""
     for m in similar(store, idea, not_game, 12):
         old = m.data["cause"]
-        if m.foe and (idea not in ("loose", "quiet") or old and old.kind == {"made": "before"}.get(kind, kind)):
+        if m.foe and m.refs[0] not in linked(store) and (idea not in ("loose", "quiet") or old and old.kind == {"made": "before"}.get(kind, kind)):
             return m
     return None
 
@@ -164,10 +164,19 @@ def alike(store: Store, error: str, not_game: int | None = None) -> Memory | Non
     (`data["quote"]`). Only talks in which it was clear what the error was."""
     rows = store.rows("select m.*, g.foe from mistakes m join games g on g.id = m.game where m.error = ? and m.sure = 1 and m.words <> '' and m.game is not ? order by m.at desc limit 5", error, not_game)
     for r in rows:
-        if quote := _quotable(r["words"]):
+        if r["id"] not in linked(store) and (quote := _quotable(r["words"])):
             m = _mistake(store, r)
             return replace(m, text=f"{m.text[:-1]}. You said: \"{quote}\"", data=m.data | {"quote": quote})
     return None
+
+
+def linked(store: Store) -> list[int]:
+    """The old mistakes she has brought up lately. Nobody wants to hear about the same one twice."""
+    return store.get("linked", [])
+
+
+def link(store: Store, m: Memory) -> None:
+    store.put("linked", [*linked(store), *m.refs][-20:])
 
 
 def _quotable(said: str) -> str:

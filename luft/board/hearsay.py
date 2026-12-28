@@ -39,6 +39,8 @@ _AIMS = re.compile(r"^(?:(?:i (?:think|guess|suppose|bet|believe)|maybe|perhaps|
                    r"(?:wants?|after|going for|goes after|aiming (?:at|for)|eyeing|has (?:his|her|their) eye on|threatens?|threatening|looking at)(?: to (?:take|win|get|attack|capture|have))? (my .+)$", re.I)
 # "Nothing's actually pointing at my rook": the same as "nothing attacks it".
 _NOBODY_LOOKS = re.compile(r"^(?:there(?:'s| is) )?(nothing|nobody|no one|no piece)(?:'s| is)? (?:\w+ ){0,2}?(?:pointing|looking|aiming|aimed|staring|eyeing)(?: at)? ", re.I)
+# "My knight's just sitting there with nobody guarding it."
+_WITH_NOBODY = re.compile(r"^((?:my|his|her|their|the) (?:king|queen|rook|bishop|knight|pawn)(?: on [a-h][1-8])?)(?:'s| is)? (?:\w+ ){0,4}?(?:with|and) (?:nobody|no one|nothing) (?:is |there )?(?:guard|protect|defend|cover|look|watch)ing (?:after |over )?(?:it|him|her)\b.*$", re.I)
 _NAMES_ONE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn)\b", re.I)
 _PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
 
@@ -85,6 +87,7 @@ def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str
             if (aim := _AIMS.match(said)) and _NAMES_ONE.search(aim[2]):
                 said = f"{aim[1]} attacks {aim[2]}"
             said = _NOBODY_LOOKS.sub(r"\1 attacks ", said)
+            said = _WITH_NOBODY.sub(r"nothing protects \1", said)
             if ghost := (None if _LATER.search(_COULD_TAKE.sub("can", said)) else _ghost(said, boards, names)) or _gone(said, boards, names) or _never_pinned(said, boards, names):
                 yield replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
                 continue

@@ -64,6 +64,11 @@ class Diagnosis:
         return first[1] - second[1]
 
     @property
+    def theirs(self) -> bool:
+        """Have they named the error in so many words? Then the finding is theirs, and not mine."""
+        return any(WITNESS[kind].get(self.error, 0) >= 2.8 for kind in self.heard)
+
+    @property
     def clear(self) -> bool:
         """Is it worth deciding yet? A close race is not clear, and neither is a wish that nothing on the board backs up."""
         return self.lead >= UNSURE and (self.thought or self.error in self.signs) and (self.error in self.signs or self.error not in CHECKABLE)
