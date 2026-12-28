@@ -334,3 +334,18 @@ def test_facts_about_a_position_are_proven(ladders):
 def test_material_is_told_in_pieces_not_in_points(fen, text):
     facts = position_facts(chess.Board(fen), NAMES[chess.WHITE])
     assert next(f.text for f in facts if f.id == "material") == text
+
+
+@pytest.mark.parametrize(("fen", "a", "b", "text"), [
+    ("rn2kbnr/pp2q1pp/8/2ppB3/3Q4/2N2P1P/PPP2PP1/R3KB1R w KQkq - 0 10", "e5", "g7", "Your bishop stands between your king and Rosa's queen on e7. It may not leave that line."),
+    ("rn2kbnr/pp2q1pp/8/2ppB3/3Q4/2N2P1P/PPP2PP1/R3KB1R w KQkq - 0 10", "e1", "g1", "Something still stands between your king and that rook."),
+    ("rnbqk1nr/pppp1ppp/8/4p3/1b1P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 0 3", "h2", "h3", "You are in check from Rosa's bishop on b4. That move does not stop it."),
+    ("4k3/8/8/2b5/8/8/8/4K2R w K - 0 1", "e1", "f2", "Your king may not go to f2: Rosa's bishop on c5 looks at that square."),
+    ("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e2", "e5", None),
+])
+def test_why_a_piece_may_not_go_there(fen, a, b, text):
+    from luft.board.facts import refused
+
+    board = chess.Board(fen)
+    f = refused(board, chess.parse_square(a), chess.parse_square(b), Names(board.turn, "Rosa", "she", "her", "her"))
+    assert (f and f.text) == text

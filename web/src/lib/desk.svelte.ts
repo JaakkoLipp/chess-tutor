@@ -157,6 +157,11 @@ export class Desk {
     this.wire?.send({ t: 'move', uci, ms, board: this.room?.board.id ?? 0 });
   }
 
+  /** A piece was dropped where it may not go. If there is a reason worth knowing, she says it. */
+  refused(from: string, to: string) {
+    if (!this.away) this.wire?.send({ t: 'refused', from, to, board: this.room?.board.id ?? 0 });
+  }
+
   say(text: string, via: 'text' | 'voice') {
     const words = text.trim();
     if (!words) return;
@@ -323,9 +328,10 @@ export class Desk {
         this.drawn = [];
         return 120;
       case 'play': {
-        const from = this.demo ?? this.board;
+        const frame = (this.demo ?? this.board)?.frame ?? 'game';
         this.looking = null;
-        this.demo = { fen: cue.fen, last: squares(cue.uci), frame: from?.frame ?? 'game', caption: from?.caption ?? null, scene: false };
+        // The caption of the position that comes next belongs to that position, not to the line she is showing now.
+        this.demo = { fen: cue.fen, last: squares(cue.uci), frame, caption: this.demo?.caption ?? null, scene: false };
         return 660;
       }
       case 'set':

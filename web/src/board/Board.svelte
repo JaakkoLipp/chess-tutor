@@ -28,10 +28,12 @@
     /** The student's own arrows and rings. */
     mine?: Mark[];
     onmove?: (uci: string, ms: number) => void;
+    /** They dropped one of their pieces on a square where it may not go. */
+    onrefused?: (from: Square, to: Square) => void;
     ontouch?: () => void;
     onlanded?: (what: Landing, inMs: number) => void;
   }
-  let { board, marks = [], overlay, mine = $bindable([]), onmove, ontouch, onlanded }: Props = $props();
+  let { board, marks = [], overlay, mine = $bindable([]), onmove, onrefused, ontouch, onlanded }: Props = $props();
 
   usePieces();
 
@@ -146,6 +148,20 @@
     report(from + to + letter);
   }
 
+  let lifted: Square | null = null;
+  function lift(e: PointerEvent) {
+    ontouch?.();
+    const at = e.button === 0 ? (cg?.getKeyAtDomPos([e.clientX, e.clientY]) as Square | undefined) : undefined;
+    const piece = at && cg?.state.pieces.get(at as Key);
+    lifted = piece && board?.movable.color === piece.color ? at : null;
+  }
+
+  function drop(e: PointerEvent) {
+    const [from, to] = [lifted, cg?.getKeyAtDomPos([e.clientX, e.clientY]) as Square | undefined];
+    lifted = null;
+    if (from && to && from !== to && board && !destsOf(board).get(from as Key)?.includes(to as Key)) onrefused?.(from, to);
+  }
+
   function report(uci: string) {
     onmove?.(uci, Math.max(0, Math.round(performance.now() - since)));
   }
@@ -176,12 +192,12 @@
   };
 </script>
 
-<svelte:document {onvisibilitychange} />
+<svelte:document {onvisibilitychange} onpointerup={drop} />
 
 <div class={['board', { waiting: !board }]} bind:this={box} bind:clientWidth={width} style:--square="calc(var(---cg-width, {width}px) / 8)">
   <div class="squares"><div class="engraving"></div></div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="ground" aria-hidden="true" bind:this={ground} onpointerdown={() => ontouch?.()}></div>
+  <div class="ground" aria-hidden="true" bind:this={ground} onpointerdown={lift}></div>
   {#if overlay}
     <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="below" quiet />
     <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="above" quiet />

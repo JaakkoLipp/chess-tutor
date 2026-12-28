@@ -91,6 +91,8 @@ export interface ClubPerson {
   /** Visitors only: the name of the skill they test. */
   attacks: string | null;
   record: { won: number; lost: number; drawn: number } | null;
+  /** You have sat across from each other before, if only in a lesson or for half a game. */
+  met: boolean;
 }
 export interface People {
   regulars: ClubPerson[];

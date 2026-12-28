@@ -159,7 +159,7 @@
     </div>
 
     <Frame kind={frame.kind} label={frame.label}>
-      <Board {board} {marks} {overlay} bind:mine={desk.mine} onmove={(uci, ms) => desk.move(uci, ms)} ontouch={() => (touches++, desk.touched())} onlanded={(what, inMs) => desk.landed(what, inMs)} />
+      <Board {board} {marks} {overlay} bind:mine={desk.mine} onmove={(uci, ms) => desk.move(uci, ms)} onrefused={(from, to) => desk.refused(from, to)} ontouch={() => (touches++, desk.touched())} onlanded={(what, inMs) => desk.landed(what, inMs)} />
     </Frame>
 
     <div class={['bottom', { aside: !review }]}>

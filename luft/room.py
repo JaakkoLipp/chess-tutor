@@ -45,6 +45,7 @@ class Room:
         self.mood, self.face, self.busy = "calm", "calm", False
         self.recalled: set[int | None] = set()  # the games in which she has already brought up an old mistake
         self.greeting = False
+        self.refused: tuple | None = None  # the last move that was not allowed and has been explained
         self.board_id = 0
         self._shown = ""
         self.noted = 0
@@ -137,6 +138,9 @@ class Room:
                 except ValueError:
                     return await self.show()
                 await self.top.on_move(move, int(msg.get("ms") or 0))
+            case "refused":
+                if msg.get("board") in (None, self.board_id):
+                    await self.top.on_refused(chess.parse_square(msg["from"]), chess.parse_square(msg["to"]))
             case "say":
                 if text := " ".join(str(msg.get("text", "")).split())[:600]:
                     self.store.said("you", text, None, self.top.name, self.top.game_id)

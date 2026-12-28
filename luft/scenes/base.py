@@ -52,6 +52,18 @@ class Scene:
     def view(self) -> View:
         return View(chess.Board(), chess.WHITE)
 
+    async def on_refused(self, a: chess.Square, b: chess.Square) -> None:
+        """They tried to put a piece where it may not go. If there is a reason, say it: a pin is worth knowing about."""
+        from luft.board.facts import refused
+        from luft.tutor.speak import Brief
+
+        board = self.view().board
+        why = refused(board, a, b, self.names)
+        if why and self.room.refused != (key := (board.fen(), a, b)):
+            self.room.refused = key
+            await self.room.tell(Brief(act="refused", job="", by_hand=True, facts=(why,), names=self.names, now=board, fallback=(why.text,)))
+            await self.room.show()
+
     def buttons(self) -> list[Button]:
         return []
 

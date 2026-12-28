@@ -146,6 +146,7 @@ export type ServerMessage =
 export type ClientMessage =
   | { t: 'hello' }
   | { t: 'move'; uci: string; ms: number; board: number }
+  | { t: 'refused'; from: string; to: string; board: number }
   | { t: 'say'; text: string; via: 'text' | 'voice' }
   | { t: 'act'; name: string; args?: Record<string, unknown> }
   | { t: 'heard'; id: string; beat: number; cut: boolean }

@@ -1,13 +1,17 @@
-"""Did the student find it? Code looks at the moves and pieces they name. Only when that does not settle it, the language
-model compares their words with the true statement. It compares two sentences; it does not look at the position."""
+"""Did the student find it? Code looks at the moves, pieces and squares they name: who strikes, and what is hit. Only when
+that does not settle it, the language model compares their words with the true statement. It compares two sentences; it does
+not look at the position."""
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 import chess
 
-from luft.board.model import Fact, Verdict
+from luft.board import words
+from luft.board.facts import refused
+from luft.board.model import MATE_GAIN, Fact, Names, Verdict
 from luft.tutor.listen import Heard
 from luft.tutor.llm import LLM
 
@@ -17,56 +21,120 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["their_a
 SYSTEM = """A chess student was asked to find something on the board. You get the TRUE ANSWER and what the student said.
 same = the student names the essential thing: the opponent's move, or the piece that gets lost together with how, or the mate.
 part = the student is on the right track but only names a part: only the piece in danger, only the attacking piece, or only one of two targets.
-different = the student names something else.
+different = the student names something else, or says that it cannot happen.
 no_answer = the student does not give an answer (asks, complains, does not know).
 Judge only whether the two mean the same thing. Casual or misspelled words are fine."""
 
+_DENIES = re.compile(r"\b(?:can ?not|\w+n'?t|not|never|no ?body|nothing|no one|protect\w*|defend\w*|cover\w*|guard\w*|safe)\b", re.I)
+_FALLS = re.compile(r"\b(?:hang\w*|undefended|unprotected|free|en prise|los(?:e|es|ing|t)|gone|drops?|falls?|tak(?:e|es|en|ing)|captur\w+|eats?|grabs?|wins?)\b", re.I)
+_BOTH = re.compile(r"\b(?:fork\w*|both|two (?:pieces|things)|double|at (?:the same time|once))\b", re.I)
+_MATE = re.compile(r"\b(?:check)?mat(?:e|es|ed|ing)\b", re.I)
+_NAMED = {"pin": r"\bpin\w*", "skewer": r"\bskewer\w*|\bbehind\b|\bx-?ray", "discovered": r"\bdiscover\w*|\bbehind\b|\bopens?\b", "promotion": r"\bpromot\w*|\bqueens?\b", "trapped": r"\btrap\w*|\bnowhere\b|\bstuck\b|\bescape"}
 
-def by_move(v: Verdict, heard: Heard) -> str | None:
-    """Settle it by the moves the student names, if they name one clearly."""
-    blow = v.reply.moves[0] if v.reply.moves else None
+
+@dataclass(frozen=True)
+class Parts:
+    """The parts of the answer that are in their words."""
+
+    targets: frozenset[chess.Square] = frozenset()  # what is hit
+    striker: bool = False  # the piece that strikes
+    others: tuple[chess.PieceType, ...] = ()  # other pieces of the side that strikes
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What the student said, measured against the truth."""
+
+    verdict: str  # "found", "partly", "other" or "none"
+    targets: frozenset[chess.Square] = frozenset()  # the pieces in danger they have named
+    striker: bool = False  # they have named the piece that does it
+    barred: Fact | None = None  # why a piece they name as well may not do it
+
+
+def scene(v: Verdict) -> tuple[chess.Board, chess.Move | None]:
+    """The position the question is about, and the move that is looked for."""
+    if v.kind == "missed":
+        return v.board, v.best[0].moves[0]
+    after = v.board.copy()
+    after.push(v.move)
+    return after, v.reply.moves[0] if v.reply.moves else None
+
+
+def by_move(v: Verdict, heard: Heard) -> bool:
+    """They name the move, or another way to take on the same square."""
+    board, blow = scene(v)
     if blow is None:
+        return False
+    named = []
+    for x in heard.mentions:
+        can = [m for m in dict.fromkeys(x.own_moves + x.foe_moves) if m in board.legal_moves]
+        if len(can) <= 3:  # "The pawn" can mean a dozen moves. Only words that leave two or three of them name one.
+            named += can
+    return blow in named or bool(named) and all(m.to_square == blow.to_square for m in named)
+
+
+def parts(v: Verdict, text: str) -> Parts:
+    board, blow = scene(v)
+    if blow is None:
+        return Parts()
+    hit = set(v.idea.targets) | ({blow.to_square} if board.is_capture(blow) else set())
+    squares, spoken = set(words.read_squares(text)), words.read_pieces(text, board, v.board.turn)
+    targets, striker, others = squares & hit, blow.from_square in squares, []
+    for p in spoken:
+        aim = hit & set(p.squares)
+        if aim and not (aim <= targets and blow.from_square in p.squares):
+            targets |= aim
+        elif blow.from_square in p.squares:
+            striker = True
+        elif not aim and any(board.color_at(s) == board.turn for s in p.squares):
+            others.append(p.kind)
+    return Parts(frozenset(targets), striker, tuple(others))
+
+
+def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
+    """Is that the whole answer? `shown`: she has already told them which piece it is about."""
+    board, blow = scene(v)
+    if blow is None:
+        return False
+    if v.idea.gain >= MATE_GAIN:
+        return bool(_MATE.search(text)) and (got.striker or blow.to_square in words.read_squares(text) or v.idea.id == "backrank" and "back" in text.lower())
+    if set(v.idea.targets) <= {blow.to_square} and board.is_capture(blow):  # something is simply taken
+        return bool(got.targets) and (got.striker or not got.others and bool(_FALLS.search(text))) or shown and got.striker
+    if v.idea.id == "fork":
+        return got.striker and (len(got.targets) >= 2 or bool(_BOTH.search(text)))
+    return got.striker and bool(got.targets) and bool(re.search(_NAMED.get(v.idea.id, r"(?!)"), text, re.I))
+
+
+def _barred(v: Verdict, kinds: tuple[chess.PieceType, ...], names: Names | None) -> Fact | None:
+    """A piece they name looks at the right square, but may not leave its place."""
+    board, blow = scene(v)
+    if blow is None or names is None:
         return None
-    # "The pawn" can mean a dozen moves. Only words that leave two or three of them name one.
-    theirs = [m for x in heard.mentions if len(getattr(x, "foe_moves", ())) <= 3 for m in x.foe_moves]
-    if blow in theirs:
-        return "found"
-    if theirs and all(m.to_square == blow.to_square for m in theirs):
-        return "found"
+    for square in board.attackers(board.turn, blow.to_square):
+        if board.piece_type_at(square) in kinds and square != blow.from_square and (why := refused(board, square, blow.to_square, names)):
+            return why
     return None
 
 
-_MOTIF = re.compile(r"\b(mates?|checkmate|check|fork\w*|pin\w*|skewer\w*|both|back rank|trapped|promot\w*|for free|undefended|unprotected|hang\w*)\b", re.I)
-
-
-def names_it(v: Verdict, text: str) -> bool:
-    """Do their words touch the answer at all: the piece that strikes or its square, and the piece that is hit or the kind of blow?"""
-    after = v.board.copy()
-    after.push(v.move)
-    board = after if v.kind == "allowed" else v.board
-    line = v.reply if v.kind == "allowed" else v.best[0]
-    if not line.moves:
-        return False
-    low, blow = text.lower(), line.moves[0]
-    striker = chess.piece_name(board.piece_type_at(blow.from_square) or chess.PAWN) in low or chess.square_name(blow.from_square) in low or chess.square_name(blow.to_square) in low
-    hit = {board.piece_type_at(s) for s in (*v.idea.targets, blow.to_square)} - {None}
-    return striker and (any(chess.piece_name(k) in low for k in hit) or chess.square_name(blow.to_square) in low or bool(_MOTIF.search(low)))
-
-
-async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], strict: bool = False) -> str:
-    """'found', 'partly', 'other' or 'none'. `strict`: nobody has asked them yet, so only a clear answer counts."""
-    if settled := by_move(v, heard):
-        return settled
+async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], *, strict: bool = False, shown: bool = False, names: Names | None = None) -> Answer:
+    """`strict`: nobody has asked them yet, so only a clear answer counts. `shown`: she has told them which piece it is about."""
+    got, denies = parts(v, heard.text), bool(_DENIES.search(heard.text))
+    barred = None if denies else _barred(v, got.others, names)
+    done = lambda verdict: Answer(verdict, got.targets, got.striker, barred)  # noqa: E731
+    if not denies and (by_move(v, heard) or complete(v, heard.text, got, shown)):
+        return done("found")
     if heard.intent in ("no_idea", "hint", "tell_me", "simpler", "feeling") and not heard.problem:
-        return "none"
+        return done("none")
+    touched = bool(got.targets or got.striker) and not denies
     answer = await llm.json(SYSTEM, "TRUE ANSWER: " + " ".join(f.text for f in truth[:3]) + f"\nTHE STUDENT SAID: {heard.text}", SCHEMA, max_tokens=80)
     if answer is None:
-        named = {s for m in heard.mentions for s in getattr(m, "squares", ())}
-        return "partly" if named & set(v.idea.targets) else "none"
-    result = {"same": "found", "part": "partly", "different": "other", "no_answer": "none"}[answer["match"]]
-    return "partly" if result == "found" and strict and not names_it(v, heard.text) else result
+        return done("partly" if touched else "none")
+    result = {"same": "found", "part": "partly", "different": "partly" if touched else "other", "no_answer": "none"}[answer["match"]]
+    if result == "found" and strict and not (got.striker and (got.targets or _MATE.search(heard.text) or _BOTH.search(heard.text))):
+        result = "partly"
+    return done(result)
 
 
 def by_board(v: Verdict, move: chess.Move) -> bool:
-    """The student showed the reply on the board. The same blow with another piece on the same square counts too."""
+    """The student showed the reply on the board."""
     return bool(v.reply.moves) and move.to_square == v.reply.moves[0].to_square and move.from_square == v.reply.moves[0].from_square

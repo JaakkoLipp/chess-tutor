@@ -23,12 +23,13 @@ def _room(request: Request):
 async def people(request: Request) -> dict:
     s = _room(request).store
     level = _room(request).rating
+    met = {r["foe"] for r in s.rows("select distinct foe from games where moves != '[]'")}
     weak = set(plan.weak_points(s, 3))  # a visitor comes to town when their subject is a weak spot
 
     def one(p) -> dict:
         score = memory.record(s, p.id)
         return {"id": p.id, "name": p.name, "rating": p.rating or max(600, level + 60), "job": p.job, "line": p.line, "visitor": p.visitor, "attacks": skills.NAMES.get(p.attacks) if p.attacks else None, "in_town": p.attacks in weak if p.attacks else None,
-                "record": {k: score.data[k] for k in ("won", "lost", "drawn")} if score else None}
+                "record": {k: score.data[k] for k in ("won", "lost", "drawn")} if score else None, "met": p.id in met}
 
     return {"regulars": [one(p) for p in REGULARS], "visitors": [one(p) for p in VISITORS], "level": level}
 

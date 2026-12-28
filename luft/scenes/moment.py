@@ -62,6 +62,7 @@ class Moment(Scene):
         diagnosis.from_board(self.diagnosis, verdict, ms, usual_ms, setback)
         self.stage, self.level, self.hints, self.tries = "ask", 0, 0, 0
         self.probed = self.told = self.solved = self.simple_done = False
+        self.halves: set[str] = set()  # the parts of the answer they have found and been told are right
         self.words = ""  # how the student explained the move, in their own words
         self.simple = None
         self.second: Verdict | None = None  # the latest second try that did not work
@@ -143,14 +144,12 @@ class Moment(Scene):
         await self.room.show()
         return said
 
-    def _lines(self, kind: str) -> tuple[str, ...]:
+    def _lines(self, kind: str, **more: str) -> tuple[str, ...]:
         b, m = self.v.board, self.v.move
-        return compose.lines(kind, move=words.say(b, m), piece=chess.piece_name(b.piece_type_at(m.from_square)), foe=self.who.foe, he=self.who.he, him=self.who.him, his=self.who.his)
+        return compose.lines(kind, **{"move": words.say(b, m), "piece": chess.piece_name(b.piece_type_at(m.from_square)), "foe": self.who.foe, "he": self.who.he, "him": self.who.him, "his": self.who.his} | more)
 
-    def _fresh_line(self, kind: str) -> str:
-        recent = set(self.room.store.recent(n=40))
-        options = [x for x in self._lines(kind) if x not in recent] or list(self._lines(kind))
-        return self.room.rng.choice(options)
+    def _fresh_line(self, kind: str, **more: str) -> str:
+        return compose.pick(self._lines(kind, **more), self.room.store.recent(n=60), self.room.rng)
 
     def _shuffled(self, kind: str) -> list[str]:
         return self.room.rng.sample(options := self._lines(kind), len(options))
@@ -213,8 +212,10 @@ class Moment(Scene):
         diagnosis.from_words(self.diagnosis, heard, self.v)
         self._save()
         # Perhaps they have seen it themselves while they were talking.
-        if not self.missed and (heard.problem or self._foe_move(heard)) and await answers.assess(self.room.llm, self.v, heard, self._truth(), strict=True) == "found":
-            return await self._found(heard, alone=True)
+        if not self.missed and (heard.problem or self._foe_move(heard)):
+            seen = await answers.assess(self.room.llm, self.v, heard, self._truth(), strict=True, names=self.who)
+            if seen.verdict == "found":
+                return await self._found(heard, alone=True, barred=seen.barred)
         if not self.probed and not self.diagnosis.clear and heard.mood not in ("frustrated", "tired") and heard.intent != "tell_me":
             self.probed = True
             known, secret = ladder(self.facts, 0)
@@ -273,14 +274,48 @@ class Moment(Scene):
 
     async def _answer(self, heard: Heard) -> None:
         """They say what the opponent can do, or what they walked past."""
-        verdict = await answers.assess(self.room.llm, self.v, heard, self._truth())
-        if verdict == "found":
-            return await self._found(heard)
-        if verdict == "partly" and self.level < 3:
+        a = await answers.assess(self.room.llm, self.v, heard, self._truth(), shown=self.level >= 2, names=self.who)
+        if a.verdict == "found":
+            return await self._found(heard, barred=a.barred)
+        if a.barred and not self.missed:
+            return await self._barred(a.barred)
+        if a.verdict == "partly" and await self._half(a):
+            return
+        if a.verdict == "partly" and self.level < 3:
             return await self._hint(heard, part=True)
         if (theirs := self._foe_move(heard)) and not self.missed:
             return await self._other(theirs, heard)
         await self._hint(heard)
+
+    async def _barred(self, why: Fact) -> None:
+        """The piece they name is pinned, or its king is in check. That is worth knowing, and it is no reason for the next hint."""
+        piece = chess.piece_name(self.after.piece_type_at(chess.parse_square(why.data["from"])))
+        text = f"{self._fresh_line('barred', piece=piece, because=why.data['because'])} {self._fresh_line('who_else')}"
+        await self._tell("barred", "hint", "", by_hand=True, facts=(why,), fallback=(text,), cues=[[CLEAR, *draw((why,))], []], stage="hint")
+
+    async def _half(self, a: answers.Answer) -> bool:
+        """They have a part of the answer. Say that it is right, and ask for the other part."""
+        board, blow = answers.scene(self.v)
+        takes, pair = board.is_capture(blow), len(self.v.idea.targets) >= 2
+        new = {chess.square_name(s) for s in a.targets} - self.halves
+        if new and (self.level < 2 or pair):
+            square = chess.parse_square(sorted(new)[0])
+            piece = f"{chess.piece_name(board.piece_type_at(square))} on {chess.square_name(square)}"
+            yes = self._fresh_line("half_pair" if pair else "half_target", piece=piece)
+            more = self._fresh_line("what_else" if pair and a.striker else "who_takes" if takes and square == blow.to_square else "which_move")
+            self.halves |= new
+            cues = [[CLEAR, {"do": "ring", "squares": [chess.square_name(square)], "tone": "danger"}], []]
+            if not pair:
+                self.level = max(self.level, 2)  # they know by themselves now what the second hint would say
+        elif a.striker and "striker" not in self.halves:
+            self.halves.add("striker")
+            piece = chess.piece_name(board.piece_type_at(blow.from_square))
+            yes, more = self._fresh_line("half_striker", piece=piece), self._fresh_line("where_to")
+            cues = [[CLEAR, {"do": "ring", "squares": [chess.square_name(blow.from_square)], "tone": "danger"}], []]
+        else:
+            return False
+        await self._tell("half", "hint", "", by_hand=True, facts=tuple(ladder(self.facts, self.level)[0]), fallback=(f"{yes} {more}",), now=self.scene_board, cues=cues, stage="hint")
+        return True
 
     async def on_move(self, move: chess.Move, ms: int) -> None:
         if self.stage == "simple":
@@ -308,7 +343,7 @@ class Moment(Scene):
 
     # -- found, or shown --------------------------------------------------------------------------------------------------
 
-    async def _found(self, heard: Heard | None, alone: bool = False) -> None:
+    async def _found(self, heard: Heard | None, alone: bool = False, barred: Fact | None = None) -> None:
         """They have seen it. Confirm it; if it is still unclear how the move came about, ask the best question there is."""
         blow = [f for f in self.facts if f.reveals == 4 and "move" in f.data][:1]
         if self.missed:
@@ -318,6 +353,8 @@ class Moment(Scene):
         last, past = self._fresh_line("split" if unclear else "again"), self._reminds()
         if past:
             last = f"{compose.connect(past, self.room.rng, self.room.store.recent(n=80))} {last}"
+        if barred:
+            last = f"{self._fresh_line('barred_too', piece=chess.piece_name(self.after.piece_type_at(chess.parse_square(barred.data['from']))), because=barred.data['because'])} {last}"
         shown = heard is None and not alone  # they played it on the board: that needs no more than a nod
         await self._tell("found", "found", "They have found it. Confirm it in a few plain words with the fact.", by_hand=shown, facts=tuple(blow), known=tuple(self.facts), recall=past, heard=heard.text if heard else "", ask=False,
                          praise="they saw it without any help" if alone else "", words=20, last=last, fallback=tuple(f"{yes} {blow[0].text}" if blow else yes for yes in self._shuffled("found")),

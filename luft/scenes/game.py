@@ -32,6 +32,7 @@ ENDS = {
 
 
 FULL, GONE = 750, 1250  # how well they see threats: overlays are at full strength below the first number and gone above the second
+BOOK = 8  # moves that may be played quickly: nobody needs a minute for the first ones
 
 
 class Game(Scene):
@@ -208,7 +209,7 @@ class Game(Scene):
                 await self.room.note()
             elif await self._good(v):
                 await self.room.note()
-            if moments.hurried(self.times, self.easy) and not self.paced:
+            if len(self.times) >= BOOK and moments.hurried(self.times, self.easy) and not self.paced:
                 await self._pace()
             self.watched += 1
             if self.board.outcome(claim_draw=True):
@@ -310,8 +311,15 @@ class Game(Scene):
                 await self._help(heard.text)
             case "resign":
                 await self.on_act("resign", {})
+            case "explains" | "answers" | "chat" if not self.result and self.board.turn == self.you and self._aloud(heard):
+                # They think aloud before they move. She asks the same thing whether the idea is good or bad.
+                await self.room.tell(Brief(act="aloud", job="", by_hand=True, names=self.who, now=self.board, fallback=compose.lines("aloud", foe=self.foe.name, he=self.who.he, his=self.who.his)))
+                await self.room.show()
             case _:
                 await talk.reply(self, heard)
+
+    def _aloud(self, heard) -> bool:
+        return "line" in heard.reasons or any(0 < len([m for m in x.own_moves if m in self.board.legal_moves or m in self.board.pseudo_legal_moves]) <= 4 for x in heard.mentions)
 
     async def _help(self, heard: str = "") -> None:
         """Help to think, not a move: what matters in this position, as a question."""

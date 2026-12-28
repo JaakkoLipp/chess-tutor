@@ -210,6 +210,46 @@ LINES: dict[str, tuple[str, ...]] = {
         "Borrow this one for a week. {Habit}",
         "I will write one down for you, in pencil. {Habit}",
     ),
+    # They have a part of the answer. She says which part is right, and asks for the rest.
+    "half_target": (
+        "Your {piece}, yes.", "Yes, it is about the {piece}.", "The {piece} is the right place to look.", "The {piece}, that is the one I am looking at too.",
+        "You are looking at the right piece.", "Right, the {piece}.", "The {piece} it is.", "Yes. Your {piece}.",
+    ),
+    "half_striker": (
+        "The {piece}, yes.", "The {piece} is the one to watch.", "Right piece.", "Yes, {foe}'s {piece}.", "That is the piece that does it.", "The {piece} it is.",
+    ),
+    "half_pair": (
+        "The {piece} is one half of it.", "Your {piece}, yes, and it is not alone.", "That is one of them.", "The {piece}, and something else besides.", "One target found, your {piece}.",
+    ),
+    "who_takes": (
+        "Who gets to it?", "Which of {his} pieces can reach it?", "Now find the one that takes it.", "Who is looking at it from the other side?", "How does {he} get at it?", "And who takes it?", "What does {foe} take it with?",
+    ),
+    "which_move": (
+        "What does {foe} play?", "Which move gets at it?", "How does {he} get there?", "Now the move itself.", "What would you play if you were {foe}?",
+    ),
+    "where_to": (
+        "Where does it go?", "What is it after?", "And what does it want?", "What can it reach from there?", "Now find its square.", "What does it do next?",
+    ),
+    "what_else": (
+        "What else does the same move touch?", "And the other one?", "What stands on the other end?", "Which of your pieces is in it as well?", "What is the second thing?",
+    ),
+    "barred": (
+        "The {piece} looks at it, but it may not go there: {because}.", "The {piece} would like to, but it may not: {because}.", "It looks as if the {piece} could. It may not: {because}.", "Not the {piece}: {because}.",
+    ),
+    "barred_too": (
+        "Not the {piece}, by the way: {because}.", "The {piece} could not have done it: {because}.", "The {piece} is out of it, though: {because}.", "As for the {piece}: {because}, so it may not.",
+    ),
+    "who_else": ("Who else is there?", "So who does it?", "Look for another one.", "Who has no such trouble?", "Then it must be another piece. Which one?"),
+    "aloud": (  # they tell her a plan before they play it; the answer never says whether it is good
+        "And then? What does {foe} play?",
+        "Follow it one move further. What does {he} do?",
+        "Keep thinking out loud. Whose turn is it after that, and what would {he} do with it?",
+        "That is your half of the story. What is {foe}'s half?",
+        "Go on to the next move, {his} one.",
+        "Before you play it: what can {foe} do at once?",
+        "Look at the whole board once more with that move already played. What do you see?",
+        "And if {he} does not go along with it?",
+    ),
     "insists": (
         "The same one. What do you see in it that I do not?",
         "You trust it, then. What is your answer to the best reply {foe} has?",

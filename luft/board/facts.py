@@ -287,7 +287,7 @@ def _why(s: Story, ply: int) -> tuple[str, list[tuple[int, int]], list[int], lis
         if any(m.to_square == move.to_square for m in after.legal_moves):
             return "", [(move.from_square, move.to_square)], [], []
         who = "you" if s.hunter != n.you else n.foe
-        text = "" if after.is_checkmate() else f"{_cap(who)} cannot take back."
+        text = "" if after.is_checkmate() else f"{_cap(who)} cannot recapture."
         return text, [(move.from_square, move.to_square)], [], [["no_retake", _name(move.to_square)]]
     if i.id == "defender" and ply == i.ply + 1:
         guard, falls = i.targets
@@ -452,7 +452,7 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
         if chance.id == "loose" and chance.ply == 0:
             took = f"{names.owner(foe)} {chess.piece_name(v.board.piece_type_at(to))}"
             if proof:
-                return f"It takes {took}, and nobody can take back.", [], proof
+                return f"It takes {took}, and nobody can recapture.", [], proof
             if material(own.boards[own.end + 1], you) > material(v.board, you):
                 return f"It takes {took}, and that pays off.", [], [["line_wins", [m.uci() for m in best.moves[: own.end + 1]]]]
             return _calm(after, names)
@@ -634,6 +634,58 @@ def _material(board: chess.Board, names: Names) -> tuple[str, list]:
     else:
         text = "Both sides have the same material."
     return text, ["extra", chess.COLOR_NAMES[you], *({chess.piece_name(k): n for k, n in c.items()} for c in (mine, theirs))]
+
+
+def refused(board: chess.Board, a: chess.Square, b: chess.Square, names: Names) -> Fact | None:
+    """Why a piece that moves that way may not go there: a pin, a check, a guarded square, a castling rule. None if it is
+    simply no move. `data["because"]` is the reason alone, for the middle of a sentence."""
+    piece = board.piece_at(a)
+    if not piece or piece.color != board.turn or a == b:
+        return None
+    me, king, to, mine = board.turn, board.king(board.turn), _name(b), board.turn == names.you
+    his, he = ("your", "you") if mine else (names.his, names.he)
+    who, owner = f"{_cap(names.owner(me))} {chess.piece_name(piece.piece_type)}", names.owner(me)
+    watched = lambda s, on: next(iter(chess.SquareSet(on.attackers_mask(not me, s))), None)  # noqa: E731
+    lifted = board.copy(stack=False)
+    lifted.remove_piece_at(king)
+    text, because, squares, arrows = "", "", (b,), ()
+    if piece.piece_type == chess.KING:
+        rank = chess.square_rank(a)
+        if a == chess.square(4, rank) and rank == (0 if me else 7) and chess.square_rank(b) == rank and abs(chess.square_file(b) - 4) == 2:
+            short = chess.square_file(b) == 6
+            way = [chess.square(f, rank) for f in ((5, 6) if short else (3, 2))]
+            between = [chess.square(f, rank) for f in ((5, 6) if short else (1, 2, 3))]
+            if board.is_check():
+                because = "nobody may castle out of a check"
+                text = "You may not castle out of a check."
+            elif not (board.has_kingside_castling_rights(me) if short else board.has_queenside_castling_rights(me)):
+                because = f"{his} king or that rook has moved before"
+                text = f"{_cap(because)}, so {he} may not castle on that side any more."
+            elif blocked := [s for s in between if board.piece_at(s)]:
+                because, squares = f"something still stands between {his} king and that rook", tuple(blocked)
+                text = f"{_cap(because)}."
+            elif (s := next((s for s in way if watched(s, board) is not None), None)) is not None:
+                spy = watched(s, board)
+                because = f"{his} king would {'land on' if s == b else 'cross'} {_name(s)}, and {_piece(board, spy, names)} looks at that square"
+                text, squares, arrows = f"{_cap(because)}. So no castling, for now.", (s,), ((spy, s),)
+        elif b in board.attacks(a) and not (board.occupied_co[me] >> b) & 1 and (spy := watched(b, lifted)) is not None:
+            because, arrows = f"{_piece(board, spy, names)} looks at that square", ((spy, b),)
+            text = f"{who} may not go to {to}: {because}."
+    else:
+        move = chess.Move(a, b, chess.QUEEN if piece.piece_type == chess.PAWN and chess.square_rank(b) in (0, 7) else None)
+        if move in board.pseudo_legal_moves and move not in board.legal_moves:
+            if board.is_check():
+                spy = next(iter(board.checkers()))
+                because = "you are in check, and that does not stop it" if mine else f"{owner} king is in check, and that does not stop it"
+                text = f"You are in check from {_piece(board, spy, names)}. That move does not stop it." if mine else f"{_cap(because)}."
+                squares, arrows = (king,), ((spy, king),)
+            else:
+                after = board.copy(stack=False)
+                after.push(move)
+                spy = next(iter(after.attackers(not me, king)))
+                because = f"it stands between {his} king and {_piece(board, spy, names)}"
+                text, squares, arrows = f"{who} stands between {his} king and {_piece(board, spy, names)}. It may not leave that line.", (a,), ((spy, king),)
+    return Fact("refused", "rule", text, 0, board.fen(), squares, arrows, "danger", {"from": chess.square_name(a), "to": chess.square_name(b), "because": because}) if text else None
 
 
 def position_facts(board: chess.Board, names: Names) -> list[Fact]:
