@@ -131,3 +131,43 @@ async def test_when_they_leave_the_choice_to_her(analyst):  # noqa: F811
     await d.say("i dont know, you pick")
     said = next(m for m in d.got if m["t"] == "tutor" and m["act"] == "review_answer")["beats"][0]["text"]
     assert said in compose.LINES["mine_then"] and d.room.top.name == "moment"
+
+
+async def test_a_moment_that_is_behind_them_is_not_new(analyst):  # noqa: F811
+    """They name a mistake that was solved during the game. She says so and offers one that is still open; whoever insists gets it again."""
+    d = Desk(analyst)
+    s = d.room.store
+    id = s.add("games", started=s.stamp(), ended=s.stamp(), foe="tomasz", foe_rating=830, you="white", moves=GAME, result="lost", reason="checkmate", curve=[50] * 29 + [8] * 12)
+    for ply, played, better, idea, solved in ((28, "c2c4", "e2e7", "pin", 1), (24, "c4d5", "c4b3", "loose", 0)):
+        b = chess.Board()
+        for u in GAME[:ply]:
+            b.push_uci(u)
+        s.add("mistakes", game=id, ply=ply, at=s.stamp(), source="game", fen=b.fen(), played=played, reply="d5e5", better=better, idea=idea, kind="allowed", win_before=50, win_after=8, ms=1500, hints=0,
+              solved=solved, told=solved, words="i wanted to hit his rook" if solved else None, pieces="[]")
+    await d.room.push(Lobby(d.room))
+    await d.room.go(Review(d.room, id))
+    await d.quiet()
+    await d.say("when i lost my queen")
+    assert d.acts[-1] == "been_through" and "I wanted to hit his rook" in d.last
+    await d.say("no, that one again please")
+    assert d.room.top.name == "moment" and d.room.top.v.move == chess.Move.from_uci("c2c4")
+
+
+@pytest.mark.parametrize("text, uci", [("when he took my knight", "h2h3"), ("i lost my queen", "c2c4"), ("he got my bishop", "c4d5")])
+async def test_what_they_lost_names_the_move(text, uci):
+    moves = [chess.Move.from_uci(u) for u in GAME]
+    curve = {i: 50 if i <= 28 else 8 for i in range(len(moves) + 1)} | {13: 41, 25: 23}
+    i = named(text, chess.Board(), moves, Names(chess.WHITE, "Tomasz", "he", "him", "his"), curve)
+    assert i is not None and moves[i].uci() == uci
+
+
+async def test_it_is_clear_which_move_she_speaks_of():
+    assert all("{That}" in t or "{He}" in t or "{he}" in t or t.startswith("~") for k in ("harmless", "weaker") for t in compose.LINES[k])
+
+
+@pytest.mark.parametrize("text, id", [
+    ("how do i stop blundering?", "blunder"), ("is it good to trade pieces when i'm ahead?", "trade"), ("what should i do when i'm behind?", "behind"), ("should i resign?", "resigning"), ("what is the fried liver?", "fried_liver"),
+    ("how do i attack the king?", "attacking"), ("what is the kingside?", "wings"),
+])
+async def test_everyday_questions_have_an_answer(text, id):
+    assert glossary.find(text, 1)[0].id == id

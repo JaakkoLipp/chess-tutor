@@ -33,7 +33,8 @@ STANDS = ((88, "winning"), (70, "better"), (57, "bit_better"), (43, "level"), (3
 
 _NTH = re.compile(r"\bmove (?:number |no\.? ?|nr\.? ?)?(\d{1,3}|[a-z]+)\b|\b(\d{1,3})(?:st|nd|rd|th) move\b", re.I)
 _SWAP = re.compile(r"\b(?:exchang|trad|swap|captur|tak|took|recaptur)\w*\b[^.?!]{0,30}?\bon ([a-h][1-8])\b", re.I)
-_GONE = re.compile(r"\b(?:lost|losing|dropp?(?:ed|ing)?|hung|hanging|blunder(?:ed|ing)?|gave (?:away|up)|giving (?:away|up)) (?:my |the |a )?(queen|rook|bishop|knight|horse|pawn)\b", re.I)
+_GONE = re.compile(r"\b(?:lost|losing|dropp?(?:ed|ing)?|hung|hanging|blunder(?:ed|ing)?|gave (?:away|up)|giving (?:away|up)) (?:my |the |a |both )*(queen|rook|bishop|knight|horse|pawn)s?\b"
+                   r"|\b(?!i\b)\w+ (?:just |simply |suddenly |then )?(?:took|takes|won|wins|captured|captures|grabbed|got|gets|picked up|picks up|ate|snatched|stole) (?:my |both my )(queen|rook|bishop|knight|horse|pawn)s?\b", re.I)
 # "When he got a rook on the second rank", "when his queen came to h2": a piece that arrives somewhere.
 _CAME = re.compile(r"\b(?:(my|his|her|their|\w+'s) |(i|he|she|they|\w+) (?:\w+ )?(?:got|get|had|put|brought|moved|played) (?:the |a |my |his |her |their )?)(queen|rook|bishop|knight|horse|pawn|king)\b[^.?!]{0,30}?"
                    r"\b(?:on|to|into|at|onto) (?:the |my |his |her |their )?(?:([a-h][1-8])\b|(first|second|seventh|eighth|back|last|[1278](?:st|nd|th)?) (?:rank|row)|([a-h])[- ]?file)", re.I)
@@ -52,13 +53,14 @@ def named(text: str, start: chess.Board, moves: Sequence[chess.Move], names: Nam
     if not nth and not gone and (i := _arrival(text, start, moves, names)) is not None:
         return i
     count = next((g for g in nth.groups() if g), "") if nth else ""
+    lost = next(g for g in gone.groups() if g).lower().replace("horse", "knight") if gone else ""
     fits: list[int] = []
     b = start.copy()
     for i, move in enumerate(moves):
         mine = b.turn == names.you
         if count and mine != theirs and count.lower() in (str(b.fullmove_number), words.number(b.fullmove_number)):
             return i
-        if gone and not mine and i and (b.piece_type_at(move.to_square) and chess.piece_name(b.piece_type_at(move.to_square))) == gone.group(1).lower().replace("horse", "knight"):
+        if gone and not mine and i and (b.piece_type_at(move.to_square) and chess.piece_name(b.piece_type_at(move.to_square))) == lost:
             fits += [k for k in (i - 1, i - 3) if k >= 0]  # often it was lost a move before it was taken
         elif swap and b.is_capture(move) and chess.square_name(move.to_square) == swap.group(1).lower() or not swap and not gone and any(len(x.own_moves if mine else x.foe_moves) <= 2 and move in (x.own_moves if mine else x.foe_moves) for x in words.read_moves(text, b, names)):
             fits.append(i)
@@ -130,8 +132,7 @@ def worth(scene: Scene, v: Verdict, came_off: str = "", over: bool = False) -> s
     text = f"{line(scene, 'swapped', what=came_off)} " if came_off and not came_off.startswith("nothing") else ""
     if v.drop < 5:
         return text + line(scene, "move_best" if v.label == "best" and v.best[0].moves[0] == v.move else "move_fine")
-    text += line(scene, "move_little")
-    return f"{text} {line(scene, 'a_bit_better', better=words.say(v.board, v.best[0].moves[0]))}" if over else text
+    return text + (line(scene, "little_and_better", better=words.say(v.board, v.best[0].moves[0])) if over else line(scene, "move_little"))
 
 
 # -- who is better? --------------------------------------------------------------------------------------------------------

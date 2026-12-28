@@ -10,6 +10,7 @@ import chess
 from luft.board import words
 from luft.board.judge import judge
 from luft.board.model import Fact, Names
+from luft.lessons import skills
 from luft.opponents.roster import EVERYONE
 from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, place
@@ -23,6 +24,7 @@ MOST = 3
 LOST = 20  # a chance to win below which a game counts as decided
 _FINE = re.compile(r"\bopening\b[^.?!]{0,30}\b(?:fine|good|ok|okay|well|alright|great|comfortable|level|equal|nice)\b|\b(?:fine|good|ok|okay|comfortable|at home|happy|liked)\b[^.?!]{0,30}\bopening\b", re.I)
 _SPOT = re.compile(r"\b(?:when|where|after|before|opening|end ?game|middle ?game|(?:first|last|\d+(?:th|st|nd|rd)?) moves?|move \w+|lost|took|takes?|attack\w*|check\w*|mat(?:e|ed|ing)|trad\w*|castl\w*|blunder\w*|mistake)\b", re.I)
+_THAT_ONE = re.compile(r"\b(?:again|once more|this one|that one|the same)\b", re.I)
 _NOT_FINE = re.compile(r"\b(?:not|n't|never|bad|badly|lost|wrong|worse)\b[^.?!]{0,20}\bopening\b|\bopening\b[^.?!]{0,20}\b(?:not|n't|bad|badly|lost|wrong|worse)\b", re.I)
 
 
@@ -45,6 +47,7 @@ class Review(Scene):
         self.all = rows
         self.good = next((x for x in reversed(s.get("good", [])) if x["game"] == game), None)
         self.at, self.ply, self.over = -1, len(self.moves), False
+        self.old: dict | None = None  # a solved moment they have just named
 
     # -- what the student sees ------------------------------------------------------------------------------------------
 
@@ -99,9 +102,12 @@ class Review(Scene):
         text = "" if self.straight else compose.moments(n, number(n), self.room.store.recent(n=compose.FAR), self.room.rng)
         await self._tell("review", f"{text}\n{self._line('where_turned')}".strip(), (Fact("count", "moment", text, 0),) if text else ())
 
-    def _theirs(self, text: str) -> dict | None:
-        """The moment they have in mind, if it is one of hers: by its number, or by the move they name."""
-        for r in self.moments:
+    def _theirs(self, text: str, rows: list[dict] | None = None) -> dict | None:
+        """The moment they have in mind, if it is one of hers: by its number, by the move they name, or by what happened there ("when he forked me")."""
+        idea = skills.named(text)
+        for r in self.moments if rows is None else rows:
+            if idea and idea == r["idea"]:
+                return r
             before = chess.Board(r["fen"])
             n = before.fullmove_number
             if re.search(rf"\bmove (?:number )?(?:{n}|{number(n)})\b", text, re.I):
@@ -148,12 +154,32 @@ class Review(Scene):
                 self.at = min(self.at, len(self.moments) - 1)
             await self._tell("review_answer", self._line("mine_too" if row else "had_let_go"))
             return await self.room.push(Moment(self.room, v, self.who, ms=row["ms"] if row else None, game=self.g["id"], source="review", row=row["id"] if row else None))
-        text = asked.worth(self, v, asked.swapped(before, self.moves[i:]), over=True)
+        whose = "" if before.turn == self.you else f"{self.who.owner(before.turn)} "
+        text = f"{self._line('here_is', n=words.number(before.fullmove_number), move=whose + words.say(before, move))} {asked.worth(self, v, asked.swapped(before, self.moves[i:]), over=True)}"
         if self.moments and self.at < 0:
             text += f"\n{self._line('mine_elsewhere')}"
         after = self.board_at(self.ply)
         await self._tell("review_answer", text, (Fact("worth", "move", text.split("\n")[0], 0, after.fen(), data={"move": move.uci(), "drop": round(v.drop)}),),
                          [[CLEAR, place(after, "game"), {"do": "arrow", "from": chess.square_name(move.from_square), "to": chess.square_name(move.to_square), "tone": "you" if before.turn == self.you else "idea"}]], after)
+
+    async def _been_through(self, row: dict) -> None:
+        """They name a moment that has been talked through and solved. She says so, with their own words of that day, and offers one that is
+        still open. Whoever insists gets it once more."""
+        if self.room.store.last_act() == "been_through":
+            return await self._open(row)
+        self.old, self.ply = row, row["ply"] - self.board_at(0).ply() + 1
+        said = (row["words"] or "").strip(" .\"")
+        text = self._line("been_through") + (f" {self._line('you_said', words=said[:1].upper() + said[1:])}" if said else "")
+        more = self.at + 1 < len(self.moments)
+        self.room.offer = ("next", {}) if more else ("moment", {"id": row["id"]})
+        await self._tell("been_through", f"{text}\n{self._line('open_one' if more else 'once_more')}")
+
+    async def _open(self, row: dict) -> None:
+        """The talk about one moment."""
+        self.ply = row["ply"] - self.board_at(0).ply() + 1
+        await self.room.show()
+        v = await judge(self.room.analyst, chess.Board(row["fen"]), chess.Move.from_uci(row["played"]))
+        await self.room.push(Moment(self.room, v, self.who, ms=row["ms"], game=self.g["id"], source="review", row=row["id"]))
 
     async def _tally(self) -> None:
         """"How did I play?" A number that can be looked up: how many of their moves gave nothing away."""
@@ -202,6 +228,8 @@ class Review(Scene):
         await self.room.show()
 
     async def on_say(self, text: str) -> None:
+        if self.old and self.room.store.last_act() == "been_through" and _THAT_ONE.search(text):
+            return await self._open(self.old)
         heard = await self.room.hear(text, "They are talking about a finished game with their tutor.", self.board_at(self.ply))
         if heard.intent == "question" and glossary.find(text) and not asked.points(text):  # "how do I count a trade?" is about chess, and not about a move of this game
             return await talk.reply(self, heard)
@@ -220,6 +248,9 @@ class Review(Scene):
                     self.moments.insert(0, row)
                 await self._tell("review_answer", f"{fine} {earlier or self._line('others')}".strip())
                 return await self._go_on()
+        solved = [r for r in self.all if r["told"] and r["solved"]]
+        if (old := (self._theirs(text, solved) if i is None else next((r for r in solved if r["fen"] == self.board_at(i).fen()), None))) and not self._theirs(text) and heard.intent not in ("quiet", "goal", "progress", "standing", "play_on"):
+            return await self._been_through(old)
         if i is not None and not (self.at < 0 and self._theirs(text)):
             return await self._about(i)
         if self.at < 0 and self.moments and heard.intent not in ("question", "quiet", "goal", "why_not", "threat", "standing", "progress"):
@@ -242,6 +273,9 @@ class Review(Scene):
             case "goto":
                 self.ply = max(0, min(len(self.moves), int(args.get("ply", 0))))
                 await self.room.show()
+            case "moment":
+                if self.room.top is self and (row := next((r for r in self.all if r["id"] == args.get("id")), None)):
+                    await self._open(row)
             case "rematch":
                 from luft.scenes.game import Game
 

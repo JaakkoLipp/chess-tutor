@@ -198,27 +198,37 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
 # ---------------------------------------------------------------- step 2: what is in danger
 
 DANGER: dict[str, tuple[str, ...]] = {
-    "loose": ("It is about {it}.", "lost|What is in danger is {it}.", "!lost|The piece to look at is {it}."),
-    "fork": ("two|The two things are {them}.", "!two|What gets hit is {them}."),
+    "loose": (
+        "It is about {it}.", "Look at {it}.", "The piece I mean is {it}.",
+        "lost|The one to worry about is {it}.", "lost|Keep an eye on {it}.", "lost|{It} is the one that needs help.",
+        "!lost|The piece to look at is {it}.", "!lost|Have a look at {it}.",
+    ),
+    "fork": ("two|The two things are {them}.", "two|It is about {them}, both at once.", "two|I mean {them}.", "!two|What gets hit is {them}.", "!two|It is about {them}, all at once."),
     "pin": (
         "standing|{It} may not leave its line, because {Vs} king stands behind it.",
+        "standing|{It} cannot step off its line: {Vs} king stands behind it.",
         "!standing now|{It} and {Vs} king stand on one line.",
+        "!standing now|One line goes through {it} and {Vs} king.",
         "!standing !now|It is about {it} and {Vs} king.",
     ),
-    "skewer": ("now|{Them} stand on one line.", "!now|It is about {them}."),
+    "skewer": ("now|{Them} stand on one line.", "now|One line goes through {them}.", "!now|It is about {them}.", "!now|I mean {them}."),
     "backrank": (
         "shut_in|{Vs_} king on {king} cannot step forward: every square in front of it is taken by its own pieces.",
+        "shut_in|In front of {Vs} king on {king} there is no free square, only its own pieces.",
         "!shut_in|It is about {Vs} king, and it happens at the edge of the board.",
+        "!shut_in|Look at {Vs} king and at the edge of the board.",
     ),
     "mate": (
         "stuck|{Vs_} king on {king} has no square it could go to.",
+        "stuck|There is no square left for {Vs} king on {king}.",
         "!stuck|{Vs_} king on {king} has {n_squares} it could go to.",
+        "!stuck|{Vs_} king on {king} can still go to {n_squares}.",
     ),
-    "discovered": ("What gets hit is {them}.",),
-    "trapped": ("It is about {it}.",),
-    "defender": ("What falls in the end is {it}.",),
-    "promotion": ("It happens {area}.",),
-    "quiet": ("There was a better move {area}.",),
+    "discovered": ("What gets hit is {them}.", "It is about {them}.", "Look at {them}."),
+    "trapped": ("It is about {it}.", "The piece I mean is {it}.", "Look at {it}."),
+    "defender": ("What falls in the end is {it}.", "It ends with {it}.", "In the end it is about {it}."),
+    "promotion": ("It happens {area}.", "Look {area}."),
+    "quiet": ("There was a better move {area}.", "The better move was {area}."),
 }
 
 DANGER_ASK: dict[str, tuple[str, ...]] = {
@@ -305,7 +315,10 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
 WHO: tuple[str, ...] = (
     "now|It is {doer} that does it.",
     "now|The piece to watch is {doer}.",
+    "now|Watch {doer}.",
+    "now|The move belongs to {doer}.",
     "!now|It starts with {doer}.",
+    "!now|{Doer} begins.",
 )
 # The square was already named, so naming the piece too would give the whole move away.
 WHO_HIDDEN: tuple[str, ...] = (

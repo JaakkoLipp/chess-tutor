@@ -89,6 +89,7 @@ class Moment(Scene):
         self.begged = False  # they asked what the move was worth, and she asked them to go first
         self.words = ""  # how the student explained the move, in their own words
         self.asking = ""  # the question of the latest hint
+        self.plain = False  # she has said that the move fails
         self.reasons: dict[str, str] = {}  # and the reasons in it, the most important first
         self.simple = None
         self.then: Then | None = None
@@ -315,7 +316,10 @@ class Moment(Scene):
         return [f for f in self.facts if f.reveals == 4 and "move" in f.data][:1] + [f for f in self.facts if f.reveals in (2, 3)]
 
     def _plainly(self) -> str:
-        """That the move fails is said straight away, and what was right about the idea. Why, and what instead, is theirs to find."""
+        """That the move fails is said straight away and only once, with what was right about the idea. Why, and what instead, is theirs to find."""
+        if self.plain:
+            return ""
+        self.plain = True
         quiet = self.v.idea.id == "quiet"
         text = self.room.pick(compose.UNUSED if quiet and self.missed else compose.UNEASY if quiet else compose.MISSED if self.missed else compose.FATAL if self.v.idea.gain >= MATE_GAIN else compose.COST)
         if right := credit(self.v, self.reasons, self.who, self.words):  # they have been heard, and then comes the trouble
@@ -356,7 +360,7 @@ class Moment(Scene):
             right = credit(self.v, self.reasons, self.who, self.words)
             text = f"{self._fresh_line(right[0], **right[1])} {fact.text} {question}" if right else f"{fact.text} {question}"
         else:
-            first, text = f"{first} {self._plainly()}".strip(), question
+            first, text = f"{first} {self._plainly()}".strip(), question  # nothing in front of it when she has said it already
         rings = draw((fact,)) if self.level >= 2 else []
         await self._tell(f"hint{self.level}", "hint", "", by_hand=True, facts=(fact,), known=known, secret=secret, now=self.scene_board, fallback=(f"{first}\n{text}" if first else text,),
                          cues=[[CLEAR, *back], rings] if first else [[CLEAR, *back, *rings]], stage="hint")

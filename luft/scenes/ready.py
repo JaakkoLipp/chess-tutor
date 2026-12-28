@@ -47,7 +47,7 @@ def _re(pattern: str) -> re.Pattern:
 
 
 _YES = _re(r"^\W*(?:(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please(?: do)?|do it|go(?: ahead| on)?|let's (?:go|do (?:it|that|this)|play|start)|why not|sounds (?:good|fun|great)|alright|all right|fine|gladly|of course|absolutely|i'd (?:like|love) (?:that|to)|ready)\b[\s,.!]*(?:please|maren|then|thanks|thank you)?[\s,.!]*)+$")
-_NO = _re(r"^\W*(?:no|nope|nah|not (?:now|today|really|yet)|rather not|maybe later|later|another time|something else)\b[^?]{0,40}$")
+_NO = _re(r"^\W*(?:no|nope|nah|not (?:now|today|really|yet)|rather not|maybe later|later|another time|something else)\b(?:[\s,.!]*(?:thanks|thank you|maren|please|not (?:now|today|really|yet)|maybe later|later|another time|i'd rather not|something else|i(?:'m| am) (?:fine|good|tired)|that's fine|it's fine|leave it))*[\s,.!]*$")
 
 
 # -- how she speaks --------------------------------------------------------------------------------------------------------
@@ -258,6 +258,11 @@ _WORTH = _re(rf"\bhow (?:much|many points) (?:is|are|does|do) (?:a |an |the |my 
 _POINTS = {"queen": "nine pawns", "rook": "five pawns", "bishop": "three pawns", "knight": "three pawns", "pawn": "one point, and everything else is measured in it"}
 
 
+# "What is a fork?" The definition is written by hand. "What is a good plan here?" is another matter.
+_WHAT_IS = _re(r"^\W*(?:(?:and|so|ok|okay|but|maren|sorry|hey|please|wait|hm+|um+)\W+)*(?:what(?:'s| is| are| does| do)|explain|define|can you explain|what do you mean by|what is meant by)\b[\w' -]{2,40}\W*$")
+_HERE = _re(r"\b(?:here|now|my|his|her|their|your|this|that|best|good|better|next|right|i|he|she|you|we|it)\b")
+
+
 async def _look(scene: Scene, said: str) -> bool:
     """A question that a look at the board settles. What they are to find by themselves is not told."""
     if not scene.on_board or len(said.split()) > 14:
@@ -295,7 +300,7 @@ async def _rule(scene: Scene, said: str) -> bool:
         n = _POINTS[next(g for g in m.groups() if g).lower().replace("horse", "knight")]
         return await _say(scene, "piece_worth", "answer", n=n)
     entry = next(iter(glossary.find(said, 1)), None)
-    if entry and entry.exact and not words.read_squares(said):
+    if entry and (entry.exact or _WHAT_IS.search(said) and not _HERE.search(said) and not entry.more) and not words.read_squares(said):
         await asked.say(scene, "answer", entry.text)
         return True
     return False
