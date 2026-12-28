@@ -198,16 +198,44 @@ _KEYS = (
 )
 
 
+_THEY = r"(?:he|she|they|you|it|(?!the |my |a |i )\w+)"
+_THEIR = r"(?:his|her|their|the)"
+_REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {
+    "count": r"\bcount\w*|\b(?:attackers?|defenders?)\b|\btakes? takes?\b",
+    "guard": r"\b(?:was|were|been|still|it's|is) (?:\w+ )?(?:guard|protect|defend|cover|hold)ing\b|\bforgot\b.*\b(?:guard|protect|defend|cover|hold)\w*|\bnot think about my \w+ on\b",
+    "lost_track": r"\blost track\b|\bstill (?:had|saw|thought)\b.*\bin my head\b|\bin my head\b.*\bstill\b|\bthought (?:my|the|his|her|their) \w+ was (?:still )?(?:on|there)\b",
+    "upset": r"\bstill (?:\w+ ){0,2}(?:annoyed|angry|mad|upset|fuming|stuck on|thinking about (?:losing|that|the last))\b|\bafter (?:i )?los(?:t|ing)\b|\btilt\w*",
+    "winning": r"\b(?:was|am|i'm|were) (?:just |already |totally |way )?(?:winning|ahead|up)\b|\balready won\b|\bgame was (?:over|won)\b",
+    "expected": rf"\b(?:thought|figured|assum\w+|expect\w*|sure|hop(?:ed|ing)|waiting for|thinking) (?:that )?(?:{_THEY}(?:'d| would| will| had to| have to| has to| must| play| takes?| go)|them to|\w+ will)\b",
+    "took_back": r"\b(?:took|take|taking) (?:it |that )?back\b|\brecaptur\w+",
+    "trade": r"\btrad(?:e|ed|ing)\b|\bswap\w*|\bexchang\w+",
+    "in_between": rf"\b(?:something|anything) else first\b|\bin between\b|\bdidn'?t have to take\b|\b{_THEY} (?:had|has) to take back\b",
+    "alone": r"\b(?:could|can|might) (?:have )?(?:join|help)\w*|\b(?:on (?:its|her|his) own|alone|by itself|who else was coming)\b",
+    "carried_on": r"\balready (?:decided|made|had|planned|picked)\b|\bi'd already \w+\b|\b(?:went|go|going) (?:ahead|on) with (?:the|my) plan\b|\bbefore (?:your|his|her|their|that) (?:last )?move\b",
+    "free": r"\bfor free\b|\bfree (?:pawn|piece|knight|bishop|rook|queen)\b|\b(?:was|is|looked) free\b|\bhang(?:s|ing)\b|\bjust (?:took|grabbed)\b|\bsaw the \w+ and took\b|\bfor nothing\b|\bunprotected\b|\bundefended\b",
+    "line": rf"\band then\b|\bif {_THEY} takes?\b|\bthen (?:he|she|they)\b|\b(?:a few|two|three|some) moves ahead\b|\bstopped (?:looking|there|calculating)\b|\band stopped\b|\bjust takes it\b",
+    "fear": rf"\b(?:afraid|scared|worried|nervous)\b|\b{_THEY} (?:was|is|were) (?:going to|threatening|attacking)\b|\bto (?:stop|block|avoid)\b",
+    "had_to": r"\b(?:only (?:move|square)|had to|no (?:other )?choice|forced)\b",
+    "unseen": r"\b(?:didn'?t|did not|never) (?:even )?(?:see|saw|notice\w*|register|spot\w*)\b|\bmissed\b|\boverlooked\b|\bblanked\b|\bcross\w* my mind\b",
+    "king": rf"\b(?:near|after|at|attack\w*|on) (?:{_THEIR}|your) king\b|\b(?:check)?mate\b|\bgive check\b",
+    "attack": r"\b(?:attack|threat|hit|chas|pressur|trap)\w*|\b(?:go(?:ing)? after|get at)\b|\b(?:wanted|want|going) to (?:win|take|get) (?:his|her|their|the|on)\b|\bwhat (?:i|can i|could i)\b.*\bdo to it\b|^(?:\w+ )?was (?:just )?looking at (?:his|her|their) \w+ on\b",
+    "own_side": rf"\b(?:didn'?t|did not|never|wasn'?t|not sure i) (?:\w+ ){{0,3}}(?:look|think|check|consider|ask|take stock|picture)\w* (?:\w+ ){{0,4}}(?:{_THEIR}|her|them|that|{_THEY} (?:could|can|would|might|do)|back)\b|\b(?:only|just) (?:\w+ ){{0,2}}(?:my own|mine|my|looking at|staring at)\b|\bweren'?t (?:really )?part of it\b",
+    "aimless": r"\bdidn'?t (?:really )?know what\b|\bno (?:real )?(?:idea|plan)\b|\bnothing (?:else |better )?to do\b|\bjust (?:make|made) a move\b",
+    "first_look": r"\bfirst (?:thing|move|idea|one)\b|\b(?:right|straight) away\b|\bquick\w*|\b(?:didn'?t|wasn'?t) (?:really )?(?:think\w*$|thinking\b|look at anything|compare)|\bwent with it\b|\bjust (?:kind of |sort of )?(?:moved|played|threw)\b|\bautopilot\b|\breflex\b|\bno reason\b",
+    "plan": r"\bdevelop\w*|\bspace\b|\bopen (?:up )?(?:the|a)\b|\bcent(?:er|re)\b|\bcastl\w*|\bbetter square\b|\bin mind\b|\bwanted my \w+ on\b|\b(?:had|following) (?:a|the) plan\b|\bpush(?:ed|ing)? (?:it|my|the)\b",
+    "vague": r"\blook(?:ed|s)? (?:ok|okay|good|fine|natural|safe|normal)\b|\bseemed\b|\bfelt\b",
+}.items()}
+
+
 def _by_keywords(text: str) -> Heard:
+    """Rougher than the model, but she still understands the usual reasons. The quotes are the student's words, as always."""
     low = text.lower().replace("’", "'")
-    intent = next((name for name, keys in _KEYS if any(k in low for k in keys)), "explains")
-    h = Heard(text, intent=intent)
-    if any(k in low for k in ("just moved", "just played", "quick", "didn't think", "didnt think", "no reason", "autopilot", "reflex")):
-        h.reasons["first_look"] = text
-    if any(k in low for k in ("didn't see", "didnt see", "missed", "forgot", "didn't look", "didnt look")):
-        h.reasons["unseen"] = text
-    if any(k in low for k in ("then he", "then she", "then i", "i take", "takes back", "if he", "if she")):
-        h.reasons["line"] = text
+    h = Heard(text, intent=next((name for name, keys in _KEYS if any(k in low for k in keys)), "explains"))
+    for clause in re.split(r"(?<=[.!?;])\s+|,\s+(?=(?:so|but|and i|i )\b)", text.replace("’", "'")):
+        for kind, pattern in _REASONS.items():
+            if len(h.reasons) < 3 and kind not in h.reasons and pattern.search(clause):
+                h.reasons[kind] = clause.strip(" .,")
+                break  # one reason for each clause, the most telling one
     if any(k in low for k in ("ugh", "stupid", "hate", "frustrat", "annoy")):
         h.mood = "frustrated"
     return h

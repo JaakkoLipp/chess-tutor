@@ -18,6 +18,8 @@ NAMES = {
 }
 # Where evidence about an idea or a thinking error belongs.
 BELONGS = {"trapped": "loose", "defender": "calculation", "promotion": "endgame", "quiet": "planning",
+           "chased": "threats", "mate_threat": "threats", "hunted": "threats", "at_home": "opening", "castle": "opening", "centre": "opening", "cannot_castle": "opening",
+           "king_joins": "endgame", "free_pawn": "endgame", "their_free_pawn": "endgame", **dict.fromkeys(("strong_square", "traded_behind", "trade_when_ahead", "queens_off", "which_takes", "their_king", "their_piece"), "planning"),
            "missed_threat": "threats", "wrong_calculation": "calculation", "bad_plan": "planning", "rushed_move": "patience"}
 
 

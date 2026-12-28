@@ -128,7 +128,10 @@ class Review(Scene):
             tens = round(self.good["share"] / 10)
             text += " " + ("Not one in ten at your level plays it there." if tens < 1 else f"About {number(tens)} in ten at your level {'plays' if tens == 1 else 'play'} it there.")
             return await self._tell("review_end", text, (Fact("good", "move", text, 0, now.fen(), data=self.good),), [[CLEAR, place(now, "game")]], now)
-        keep = self.room.store.row("select n.text from notes n join mistakes m on n.source = 'mistake ' || m.id where n.kind = 'takeaway' and m.game = ? order by n.id desc limit 1", self.g["id"])
+        # What they have only just said does not have to be read back to them.
+        rows = self.room.store.rows("select n.id, n.text from notes n join mistakes m on n.source = 'mistake ' || m.id where n.kind = 'takeaway' and m.game = ? order by n.id desc", self.g["id"])
+        newest = self.room.store.value("select max(id) from notes where kind = 'takeaway'")
+        keep = next((r for r in rows if r["id"] != newest), None)
         await self._tell("review_end", self._line("takeaway", words=keep["text"].rstrip(".")) if keep else self._line("review_end"), cues=[[CLEAR]])
 
     async def resume(self, result: dict) -> None:

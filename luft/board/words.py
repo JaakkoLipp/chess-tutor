@@ -401,6 +401,12 @@ def read_pieces(text: str, board: chess.Board, you: chess.Color) -> list[Spoken]
     return out
 
 
+def invented(text: str, boards: list[chess.Board], you: chess.Color) -> bool:
+    """Does it name a piece that stands on none of these boards? "The knight on d4", and there is no knight on d4."""
+    seen = [read_pieces(text, b, you) for b in boards]
+    return any(not any(p.squares for p in same) for same in zip(*seen, strict=True))
+
+
 # ---------------------------------------------------------------- moves the student talks about
 
 

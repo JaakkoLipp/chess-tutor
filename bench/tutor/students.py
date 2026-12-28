@@ -71,7 +71,7 @@ def second_class(seed: int = 20) -> tuple[Student, ...]:
 
 def flat(games: list[dict]) -> list[dict]:
     """Every mistake in the library with the moves that led to it."""
-    return [m | {"moves": g["moves"][: m["at"]], "game": i} for i, g in enumerate(games) for m in g["mistakes"]]
+    return [m | {"moves": g["moves"][: m["at"]], "curve": [x if m["you"] == "white" else 100 - x for x in g["curve"][: m["at"] + 1]], "game": i} for i, g in enumerate(games) for m in g["mistakes"]]
 
 
 def fits(error: str, x: dict) -> bool:

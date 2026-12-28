@@ -67,3 +67,12 @@ def test_the_reason_is_seen_from_the_students_side():
     assert m.illegal == "that would leave your king in check from Tomasz's queen on e7"
     queen = words.moves_in("why not queen takes d7?", (after, before), names)
     assert not any(m.illegal for m in queen) and all(chess.Move.from_uci("a4d7") in m.own_moves + m.foe_moves for m in queen)
+
+
+def test_a_piece_that_is_not_there():
+    from luft.board.words import invented
+
+    b = chess.Board()
+    assert invented("I looked at whether the knight on d4 was protected", [b], chess.WHITE)
+    assert not invented("I looked at whether the knight on g1 was protected", [b], chess.WHITE)
+    assert not invented("my bishop needs a better square", [b], chess.WHITE)

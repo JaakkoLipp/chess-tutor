@@ -91,6 +91,7 @@ class Verdict:
     idea: Idea  # what the opponent gets (kind "allowed") or what the mover walked past (kind "missed")
     kind: str = "allowed"
     standing: Idea | None = None  # the threat was already there before the move, and the move ignored it
+    plain: str = ""  # for a mistake without a tactic: which plain reason there is (luft/board/plans.py)
 
     @property
     def drop(self) -> float:

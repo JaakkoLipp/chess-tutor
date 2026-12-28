@@ -9,7 +9,7 @@ import chess
 import pytest
 import replay
 
-from luft.board.facts import line_facts, mistake_facts, position_facts, safe_because
+from luft.board.facts import line_facts, mistake_facts, point, position_facts, safe_because
 from luft.board.model import VALUE, Fact, Line, Names
 
 NAMES = {chess.WHITE: Names(chess.WHITE, "Rosa", "she", "her", "her"), chess.BLACK: Names(chess.BLACK)}
@@ -19,8 +19,9 @@ COLOURS = {"white": chess.WHITE, "black": chess.BLACK}
 
 @pytest.fixture(scope="module")
 def ladders():
+    """Puzzles with a tactic, and mistakes from whole games in which nothing falls."""
     out = []
-    for i, v in enumerate(replay.verdicts()):
+    for i, v in enumerate([*replay.verdicts(), *replay.verdicts(replay.quiet())]):
         you = v.board.turn
         names = NAMES[you] if i % 3 else Names.colours(you)
         out.append((v, names, mistake_facts(v, names, 700 * (i % 200))))
@@ -108,6 +109,8 @@ def holds(fact: Fact, claim: list) -> bool:
         case "cheaper":
             m = chess.Move.from_uci(args[0])
             return VALUE[board.piece_type_at(m.from_square)] < VALUE[board.piece_type_at(m.to_square)]
+        case "lesser":
+            return VALUE[board.piece_type_at(sq[0])] < VALUE[board.piece_type_at(sq[1])]
         case "outnumbered":
             side = board.color_at(sq[0])
             return len(board.attackers(not side, sq[0])) > len(board.attackers(side, sq[0]))
@@ -177,7 +180,77 @@ def holds(fact: Fact, claim: list) -> bool:
         case "extra":
             mine, theirs = counts(board, COLOURS[args[0]]), counts(board, not COLOURS[args[0]])
             return args[1:] == [{k: a[k] - b[k] for k in a if a[k] > b[k]} for a, b in ((mine, theirs), (theirs, mine))]
+        # -- plain reasons (luft/board/plans.py)
+        case "castling":
+            return any(c in board.castling_xfen() for c in ("KQ" if args[0] == "white" else "kq"))
+        case "cannot_castle":
+            return not any(c in board.castling_xfen() for c in ("KQ" if args[0] == "white" else "kq"))
+        case "costs_castling":
+            return holds_costs(chess.Board(fact.data["before"]), args[0])
+        case "checks":
+            n = 0
+            for i, uci in enumerate(args[0]):
+                board = played(board, [uci])
+                n += i % 2 == 0 and board.is_check()
+            return n == args[1] >= 2
+        case "out_of_reach":
+            side = board.color_at(sq[0])
+            for pawn in board.pieces(chess.PAWN, not side):  # walk every enemy pawn down its own file and see what it could take
+                step = 8 if board.color_at(pawn) else -8
+                while 0 <= pawn < 64:
+                    if sq[0] in chess.SquareSet(chess.BB_PAWN_ATTACKS[not side][pawn]):
+                        return False
+                    pawn += step
+            return True
+        case "passed":
+            side, step = board.color_at(sq[0]), 8 if board.color_at(sq[0]) else -8
+            guarded = chess.SquareSet()
+            for pawn in board.pieces(chess.PAWN, not side):
+                while 0 <= pawn < 64:
+                    guarded |= chess.SquareSet(chess.BB_PAWN_ATTACKS[not side][pawn]) | chess.SquareSet([pawn])
+                    pawn -= step
+            way = [s for s in range(sq[0] + step, 64 if side else -1, step)]
+            return board.piece_type_at(sq[0]) == chess.PAWN and not guarded & chess.SquareSet(way)
+        case "steps":
+            return board.piece_type_at(sq[0]) == chess.PAWN and args[1] == (8 - int(args[0][1]) if board.color_at(sq[0]) else int(args[0][1]) - 1)
+        case "behind_by":
+            return -balance(board, COLOURS[args[0]]) == args[1] >= 2
+        case "even_since":
+            old = chess.Board(args[0])
+            assert old.fullmove_number <= board.fullmove_number
+            return balance(old, chess.WHITE) == balance(board, chess.WHITE)
+        case "home":
+            return args[1] == sum(board.piece_at(s) == chess.Board().piece_at(s) for s in (range(64)) if chess.Board().piece_type_at(s) in (chess.KNIGHT, chess.BISHOP) and chess.Board().color_at(s) == COLOURS[args[0]])
+        case "at_home":
+            return board.piece_at(sq[0]) == chess.Board().piece_at(sq[0]) is not None
+        case "could_mate":
+            turned = with_turn(board, not board.turn)
+            return played(turned, [args[0]]).is_checkmate()
+        case "to_middle":
+            return args[0][2:4] in ("d4", "e4", "d5", "e5")
+        case "few":
+            return not board.queens and all(balance_without_pawns(board, c) <= args[0] for c in chess.COLORS)
+        case "closer":
+            return near_middle(sq[1]) < near_middle(sq[0])
+        case "doubled":
+            old = chess.Board(fact.data["before"]) if "before" in fact.data else board
+            after = played(old, [args[0]])
+            return sum(1 for p in after.pieces(chess.PAWN, old.turn) if chess.square_name(p)[0] == args[1]) >= 2
     raise AssertionError(f"no second opinion on {name}")
+
+
+def balance_without_pawns(board: chess.Board, colour: chess.Color) -> int:
+    n = counts(board, colour)
+    return 3 * n["knight"] + 3 * n["bishop"] + 5 * n["rook"] + 9 * n["queen"]
+
+
+def near_middle(square: int) -> int:
+    return min(chess.square_distance(square, chess.parse_square(s)) for s in ("d4", "e4", "d5", "e5"))
+
+
+def holds_costs(old: chess.Board, uci: str) -> bool:
+    letters = "KQ" if old.turn else "kq"
+    return any(c in old.castling_xfen() for c in letters) and not any(c in played(old, [uci]).castling_xfen() for c in letters)
 
 
 def material_change(old: chess.Board, new: chess.Board, you: chess.Color) -> list[dict[str, int]]:
@@ -283,6 +356,13 @@ def test_every_step_comes_with_good_questions(ladders):
                 assert all(well_formed(q) and q.endswith("?") for q in ask), ask
 
 
+def test_most_quiet_mistakes_have_a_plain_reason(ladders):
+    quiet = [v for v, *_ in ladders if v.idea.id == "quiet"]
+    assert len(quiet) >= 60
+    assert sum(bool(v.plain) for v in quiet) >= 0.7 * len(quiet)
+    assert len({v.plain for v in quiet}) >= 10
+
+
 def test_the_wording_changes_from_mistake_to_mistake(ladders):
     first = [next(f.text for f in facts if f.reveals == 1) for v, _, facts in ladders if v.idea.id == "loose"]
     assert len(set(first)) >= 3
@@ -366,6 +446,15 @@ def test_why_a_piece_is_safe():
     assert safe_because(b, chess.B1, n).text == "Nothing of Ines's looks at your knight on b1."
     assert safe_because(b, chess.E4, n) is None  # it hangs
     assert safe_because(b, chess.H4, n) is None  # not theirs
+
+
+def test_the_point_of_a_move():
+    n = Names(chess.WHITE, "Tomasz", "he", "him", "his")
+    b = chess.Board("r1bqkb1r/1pp2ppp/p1np1n2/4p3/2B1P3/P1N2N2/1PPP1PPP/R1BQK2R w KQkq - 0 6")
+    f = point(b, chess.Move.from_uci("f3g5"), n)
+    assert f.text == "Your knight to g5. It attacks Tomasz's pawn on f7 together with your bishop on c4, and only his king protects it."
+    assert all(holds(f, claim) for claim in f.data["proof"])
+    assert point(b, chess.Move.from_uci("d2d3"), n) is None
 
 
 def test_the_pieces_of_a_mistake_are_remembered():

@@ -251,9 +251,15 @@ def _pins(w: Walk) -> Iterator[Found]:
         for pin in held:
             yield _found(w, 1.3, payoff, "pin", ply, pin.by, (pin.pinned, pin.king))
         for pin in pins(after, foe):
-            # The pinned piece itself falls, or gives itself up for the piece that pins it.
-            if pin not in held and exchange(after, pin.pinned, w.me) > 0 and (falls := w.falls(pin.pinned, ply)) is not None:
+            # The pinned piece itself falls, or gives itself up for the piece that pins it. If it takes that one and only falls
+            # later, the pin was not what hurt.
+            if pin not in held and exchange(after, pin.pinned, w.me) > 0 and (falls := w.falls(pin.pinned, ply)) is not None and not _frees_itself(w, pin, ply, falls):
                 yield _found(w, 1.1, falls, "pin", ply, pin.by, (pin.pinned, pin.king), later=True)
+
+
+def _frees_itself(w: Walk, pin: Pin, ply: int, falls: int) -> bool:
+    answer = w.moves[ply + 1]
+    return answer.from_square == pin.pinned and answer.to_square == pin.by and falls > ply + 2
 
 
 def _loose(w: Walk) -> Iterator[Found]:
@@ -344,10 +350,11 @@ def _queening(w: Walk) -> Iterator[Found]:
 
 
 def _falling(w: Walk) -> Iterator[Found]:
-    """Nothing special: in the course of the line a piece turns out to have too little protection."""
+    """Nothing special: in the course of the line a piece turns out to have too little protection. Or it is taken at once,
+    and taking back would only make things worse."""
     for ply in w.profit:
         move = w.moves[ply]
-        if ply and w.boards[ply].piece_type_at(move.to_square):
+        if w.boards[ply].piece_type_at(move.to_square) and (ply or exchange(w.boards[0], move.to_square, w.me, first=move.from_square) <= 0):
             yield _found(w, 0.3, ply, "loose", ply, move.to_square, (move.to_square,))
 
 
@@ -396,8 +403,9 @@ def explanations(board: chess.Board, line: Line) -> list[Found]:
     if w.mated and (len(w.moves) + 1) // 2 <= LONGEST_MATE:
         return sorted(_mates(w), key=lambda f: -f.weight)
     finders = (_loose, _skewers, _pins, _forks, _discovered, _trapped, _defender, _promotion, _falling)
-    # A pawn that falls three moves later explains nothing.
-    found = [f for find in finders for f in find(w) if f.idea.gain >= 2 or f.payoff <= 2] or list(_queening(w))
+    everything = [f for find in finders for f in find(w)]
+    # A pawn that falls three moves later explains little, but it is better than nothing.
+    found = [f for f in everything if f.idea.gain >= 2 or f.payoff <= 2] or list(_queening(w)) or [f for f in everything if f.payoff <= 4]
     return sorted(found, key=lambda f: -f.weight * min(f.credit, VALUE[chess.QUEEN]) * 0.75 ** (f.idea.ply // 2))
 
 

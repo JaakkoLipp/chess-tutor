@@ -6,10 +6,12 @@ The engine gives numbers and lines, `motifs` gives them a meaning, this module p
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 
 import chess
 
-from luft.board.model import MATE_GAIN, VALUE, Idea, Line, Verdict
+from luft.board import plans
+from luft.board.model import MATE_GAIN, VALUE, Idea, Line, Names, Verdict
 from luft.board.motifs import HORIZON, LONGEST_MATE, exchange, explanations, find_idea
 
 # Win chance given away, in points of 0-100. The same lines Lichess draws.
@@ -124,14 +126,24 @@ async def judge(analyst, board: chess.Board, move: chess.Move, nodes: int | None
             here = board.copy(stack=False)
             own = await plain(analyst, here, best[0], nodes)
             chance = find_idea(here, own)
-            # What the move did take is not something they walked past.
-            if chance.ply < HORIZON and chance.gain - VALUE.get(board.piece_type_at(move.to_square), 0) > idea.gain:
+            # What the move did win is not something they walked past.
+            if chance.ply < HORIZON and chance.gain - _took(board, move, reply) > idea.gain:
                 idea, kind, best[0] = chance, "missed", own
         if kind == "allowed" and idea.gain >= 1:
             threat = await standing_threat(analyst, board, nodes)
             if threat and _same_blow(after, reply, idea, *threat):
                 standing = threat[1]
-    return Verdict(board, move, before, played.win, name, tuple(best), reply, idea, kind, standing)
+    v = Verdict(board, move, before, played.win, name, tuple(best), reply, idea, kind, standing)
+    if idea.id == "quiet" and name not in ("best", "good") and (why := plans.reason(v, Names(board.turn))):
+        # Nothing falls. Then it is about what the opponent gets done, or about what the student could have done instead.
+        v = replace(v, plain=why.id, kind="allowed" if why.here else "missed")
+    return v
+
+
+def _took(board: chess.Board, move: chess.Move, reply: Line) -> int:
+    """What the move has won, when the answer is not to take back."""
+    prey = VALUE.get(board.piece_type_at(move.to_square), 0)
+    return max(0, prey - VALUE[board.piece_type_at(move.from_square)]) if prey and reply.moves[0].to_square == move.to_square else prey
 
 
 def _same_blow(after: chess.Board, reply: Line, idea: Idea, threat: Line, before: Idea) -> bool:

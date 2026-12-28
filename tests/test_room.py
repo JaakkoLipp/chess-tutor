@@ -9,7 +9,9 @@ import pytest
 import pytest_asyncio
 
 from luft.engine.stockfish import Analyst
+from luft.lessons.cards import due
 from luft.room import Room
+from luft.scenes.cards import Cards, own
 from luft.scenes.game import Game
 from luft.scenes.lobby import Lobby
 from luft.store.db import Store
@@ -144,3 +146,107 @@ async def test_after_the_game_she_asks_before_she_shows(analyst):
     assert d.room.top.name == "moment" and "review_answer" in d.acts
     await d.press("play_on")
     assert d.room.top.name == "review" and d.acts[-1] == "review_end"
+
+
+CARD = "r1bqkb1r/1pp2ppp/p1np1n2/4p3/2B1P3/P1N2N2/1PPP1PPP/R1BQK2R w KQkq - 0 6"  # they played Nd5, and Tomasz could take on e4
+
+
+async def cards(analyst) -> Desk:
+    """One old mistake of their own is due today."""
+    desk = Desk(analyst)
+    s = desk.room.store
+    game = s.add("games", started=s.stamp(days=-1), foe="tomasz", foe_rating=830, you="white", moves=[], result="won")
+    mistake = s.add("mistakes", game=game, at=s.stamp(days=-1), source="game", fen=CARD, played="c3d5", reply="f6e4", better="f3g5", idea="loose", kind="allowed", win_before=59, win_after=48)
+    s.add("cards", mistake=mistake, fen=CARD, idea="loose", answer="f3g5", due=s.stamp(), created=s.stamp(days=-1))
+    await desk.room.push(Lobby(desk.room))
+    await desk.room.go(Cards(desk.room, [own(s, c) for c in due(s)]))
+    await desk.quiet()
+    return desk
+
+
+async def test_an_old_mistake_is_right_when_the_blow_is_gone(analyst):
+    desk = await cards(analyst)
+    await desk.move("d2d3")  # not the sharpest move, but it protects the pawn
+    assert desk.acts[-1] == "solved"
+    assert "Tomasz's knight" in desk.last
+    assert desk.room.store.row("select stage from cards")["stage"] == 1
+
+
+async def test_a_question_about_a_move_is_an_answer_and_costs_nothing(analyst):
+    desk = await cards(analyst)
+    await desk.say("what about bishop takes f7?")
+    assert desk.acts[-1] == "not_yet" and desk.room.top.wrong == 0
+    await desk.say("what about knight to g5?")
+    assert desk.acts[-1] == "solved" and "f7" in desk.last
+
+
+async def _talk_about(d: Desk, fen: str, played: str, words: str) -> None:
+    """Straight into the conversation about one move, as in the talk after a game."""
+    import chess
+
+    from luft.board.judge import judge
+    from luft.board.model import Names
+    from luft.scenes.moment import Moment
+
+    await d.room.push(Lobby(d.room))
+    board = chess.Board(fen)
+    v = await judge(d.room.analyst, board, chess.Move.from_uci(played))
+    await d.room.push(Moment(d.room, v, Names(board.turn, "Tomasz", "he", "him", "his"), ms=9000, source="review"))
+    await d.quiet()
+    while d.room.top.stage in ("ask", "probe"):
+        await d.say(words)
+
+
+async def test_a_quiet_mistake_gets_a_plain_reason(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "rnbk1b1r/ppp1q1pp/8/4Q3/3P4/8/PPP2PPP/RNB2RK1 b - - 2 10", "b8c6", "i didnt know what to do so i developed the knight")
+    top = d.room.top
+    assert (top.v.idea.id, top.v.kind, top.v.plain) == ("quiet", "missed", "queens_off")
+    assert "e5" not in d.last and "queen" not in d.last  # the first hint is general
+    assert top.view().board.fen() == top.v.board.fen()  # it is about their own move, one move earlier
+    await d.say("i could trade queens")
+    assert top.solved and d.acts[-1] == "why"
+    assert d.room.store.value("select plain from mistakes") == "queens_off"
+
+
+async def _queen_lost_for_nothing(d: Desk):
+    """Queen to g4, and the knight takes it. They see it, and play something else."""
+    await _talk_about(d, "rnbqkb1r/pppp1ppp/5n2/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3", "d1g4", "i only looked at my own attack, i wanted to take on g7")
+    await d.say("his knight takes my queen")
+    moment = d.room.top
+    if moment.stage == "split":
+        await d.say("no, i did not see it")
+    await d.move("b1c3")
+    assert moment.stage == "why" and moment.diagnosis.clear
+    return moment
+
+
+async def test_their_own_explanation_is_kept_and_the_thinking_error_gets_a_name(analyst):
+    from luft.tutor.diagnosis import ERRORS
+
+    d = Desk(analyst)
+    moment = await _queen_lost_for_nothing(d)
+    await d.say("um, honestly? i looked at what his knight could take before i moved")
+    assert d.acts[-1] == "kept"
+    assert d.room.store.value("select text from notes where kind='takeaway'") == "I looked at what his knight could take before i moved"
+    assert any(t.rstrip(".").lower() in d.last.lower() for t in ERRORS[moment.diagnosis.error]["about_you"]), d.last
+
+
+async def test_a_sentence_about_a_piece_that_is_not_there_is_not_kept(analyst):
+    d = Desk(analyst)
+    await _queen_lost_for_nothing(d)
+    await d.say("i looked at whether the knight on h5 was protected")
+    assert d.acts[-1] == "close"
+    assert not d.room.store.value("select count(*) from notes where kind='takeaway'")
+
+
+async def test_she_does_not_claim_an_empty_notebook_after_a_talk(analyst):
+    from luft.tutor import compose
+
+    d = Desk(analyst)
+    game = await d.game(["e2e4", "e7e5"])
+    d.room.store.add("mistakes", game=game.id, ply=1, at=d.room.store.stamp(), source="game", fen=game.board.fen(), played="g1f3", better="b1c3", idea="loose", kind="allowed", win_before=60, win_after=30, solved=1, told=1)
+    for m in ("g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6", "e1g1", "f8e7"):
+        game.board.push_uci(m)
+    await d.press("resign")
+    assert not any(line in d.last for line in compose.lines("no_notes")), d.last

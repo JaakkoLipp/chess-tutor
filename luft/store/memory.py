@@ -35,6 +35,24 @@ HAPPENED = {
     "defender": ("the piece that protected your {a} was pulled away", "the piece that held your position together was pulled away"),
     "promotion": ("you let a pawn run through", "a pawn ran away from you"),
     "quiet": ("your plan did not fit the position",),
+    # mistakes without a tactic, by their plain reason (luft/board/plans.py)
+    "chased": ("one of your pieces was chased around", "you spent your moves running with one piece"),
+    "mate_threat": ("you let a threat of mate in",),
+    "cannot_castle": ("your king had to move and could not castle any more", "a check took castling away from you"),
+    "hunted": ("your king was chased from check to check",),
+    "strong_square": ("a knight settled down on your side of the board",),
+    "their_free_pawn": ("a free pawn started to walk, and nobody stood in its way",),
+    "traded_behind": ("you traded although you had less on the board",),
+    "trade_when_ahead": ("you were ahead and went past a trade", "you had more on the board and kept everything on it"),
+    "queens_off": ("your king stood in the open and you kept the queens on",),
+    "which_takes": ("you had two ways to take back and chose the other one",),
+    "their_king": ("you had a check that would have shaken the other king",),
+    "their_piece": ("you could have made a threat and played something else",),
+    "castle": ("your king stayed in the middle", "you put off castling"),
+    "at_home": ("half of your pieces were still at home", "you moved something else while your pieces were still at home"),
+    "centre": ("you left the middle of the board alone",),
+    "free_pawn": ("you had a free pawn and left it standing",),
+    "king_joins": ("your king stayed away from the fight",),
 }
 
 
@@ -103,7 +121,7 @@ def foe_name(foe: str | None) -> str:
 def _mistake(store: Store, row: dict) -> Memory:
     w, foe = when(row["at"], store.now()), foe_name(row["foe"])
     against = f", against {foe}," if foe else ","
-    what = happened(row["idea"], json.loads(row.get("pieces") or "[]"))
+    what = happened(row.get("plain") or row["idea"], json.loads(row.get("pieces") or "[]"))
     text = f"{_cap(w)}{against} {what[0]}."
     board = chess.Board(row["fen"])
     move = chess.Move.from_uci(row["played"])
@@ -113,10 +131,10 @@ def _mistake(store: Store, row: dict) -> Memory:
 
 
 def similar(store: Store, idea: str, not_game: int | None = None, limit: int = 1) -> list[Memory]:
-    """Earlier mistakes with the same idea, newest first, from other games than the one on the board."""
+    """Earlier mistakes with the same idea, or the same plain reason, newest first, from other games than the one on the board."""
     rows = store.rows(
         """select m.*, g.foe from mistakes m left join games g on g.id = m.game
-           where m.idea = ? and m.kind = 'allowed' and (m.game is null or m.game is not ?) order by m.at desc limit ?""", idea, not_game, limit)
+           where (m.idea = ? and m.idea <> 'quiet' and m.kind = 'allowed' or m.plain = ?) and (m.game is null or m.game is not ?) order by m.at desc limit ?""", idea, idea, not_game, limit)
     return [_mistake(store, r) for r in rows]
 
 
@@ -140,7 +158,7 @@ def note(store: Store, v: Verdict, source: str, game: int | None, ms: int | None
     from luft.board.facts import victims
 
     return store.add("mistakes", game=game, ply=v.board.ply(), at=store.stamp(), source=source, fen=v.board.fen(), played=v.move.uci(), reply=v.reply.moves[0].uci() if v.reply.moves else None,
-                     better=v.best[0].moves[0].uci(), idea=v.idea.id, kind=v.kind, win_before=v.win_before, win_after=v.win_after, ms=ms, pieces=victims(v))
+                     better=v.best[0].moves[0].uci(), idea=v.idea.id, kind=v.kind, win_before=v.win_before, win_after=v.win_after, ms=ms, pieces=victims(v), plain=v.plain or None)
 
 
 def moments(store: Store, game: int) -> list[dict]:

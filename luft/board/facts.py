@@ -12,7 +12,7 @@ from collections import Counter
 
 import chess
 
-from luft.board import hints, words
+from luft.board import hints, plans, words
 from luft.board.model import MATE_GAIN, VALUE, Fact, Idea, Line, Names, Verdict
 from luft.board.motifs import exchange, explanations, find_idea, material, payoff, pins, takers
 
@@ -353,8 +353,8 @@ def _reply(board: chess.Board, move: chess.Move, names: Names, taken_on: chess.S
     return f"{_cap(words.say(board, move, names))}."
 
 
-def _steps(s: Story, kind: str = "answer") -> list[Fact]:
-    """One fact for every move of the line that matters."""
+def _steps(s: Story, kind: str = "answer", plain: plans.Reason | None = None) -> list[Fact]:
+    """One fact for every move of the line that matters. `plain`: why it is strong although nothing falls."""
     out: list[Fact] = []
     for ply in range(s.end + 1):
         board, after, move = s.boards[ply], s.boards[ply + 1], s.moves[ply]
@@ -365,8 +365,10 @@ def _steps(s: Story, kind: str = "answer") -> list[Fact]:
             last = s.moves[ply - 1]
             text = _reply(board, move, s.names, last.to_square if s.boards[ply - 1].is_capture(last) else None)
         if s.idea.id == "quiet" and ply == 0 and kind == "answer":
-            text = f"{_cap(s.names.owner(s.hunter))} best answer is {words.say(board, move)}."
+            text = f"{_cap(s.names.owner(s.hunter))} best answer is {_noun(board, move)}." if s.lost else f"There was {_noun(board, move)}."
         why, arrows, rings, proof = _why(s, ply)
+        if plain and ply == 0:
+            why, arrows, rings, proof = (plain.why, plain.arrows, plain.rings, plain.why_proof) if plain.here else (plain.better, plain.arrows, (), plain.better_proof)
         tone = ("danger" if s.lost else "good") if hunting else ("you" if s.lost else "idea")
         data = {"move": move.uci(), "before": board.fen(), "idea": s.idea.id, "proof": [["before", "legal", move.uci()], *_end_proof(after), *proof]}
         if ply == 0:
@@ -374,6 +376,11 @@ def _steps(s: Story, kind: str = "answer") -> list[Fact]:
         out.append(Fact(kind if ply == 0 else f"line{ply}", kind if ply == 0 else "line", f"{text} {why}".strip(), 4, after.fen(),
                         tuple(rings), tuple(arrows), tone, data))
     return out
+
+
+def _noun(board: chess.Board, move: chess.Move) -> str:
+    """The move as a thing: "castling kingside", "knight to f3"."""
+    return words.say(board, move).replace("castles", "castling")
 
 
 def _end_proof(after: chess.Board) -> list[list]:
@@ -423,15 +430,15 @@ def _count(before: chess.Board, s: Story) -> Fact:
 # ---------------------------------------------------------------- the better move
 
 
-def _better(v: Verdict, names: Names, story: Story | None) -> list[Fact]:
+def _better(v: Verdict, names: Names, story: Story | None, plain: plans.Reason | None = None) -> list[Fact]:
     """The better move and one reason that can be checked on the board. Nothing if there was no better move."""
     board, best = v.board, v.best[0]
     move = best.moves[0]
     if move == v.move:
         return []
     after = _after(board, move)
-    reason, arrows, proof = _reason(v, names, story, after, move)
-    said = words.say(board, move).replace("castles", "castling")
+    reason, arrows, proof = (plain.better, plain.arrows, plain.better_proof) if plain and plain.better else _reason(v, names, story, after, move)
+    said = _noun(board, move)
     text = f"Better was {said}." if v.kind == "allowed" else f"You could have played {said}."
     return [Fact("better", "better", f"{text} {reason}".strip(), 4, after.fen(), arrows=((move.from_square, move.to_square), *arrows), tone="good", data={
         "move": move.uci(), "before": board.fen(), "win": round(v.win_before), "win_played": round(v.win_after),
@@ -457,11 +464,13 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
                 return f"It takes {took}, and nobody can recapture.", [], proof
             if material(own.boards[own.end + 1], you) > material(v.board, you):
                 return f"It takes {took}, and that pays off.", [], [["line_wins", [m.uci() for m in best.moves[: own.end + 1]]]]
-            return _calm(after, names)
+            return "", [], []
         if why:
             return why, arrows, proof
+    # That nothing can be taken now is only worth a word when something was taken.
+    rest = _pressure(after, to, names) or (_calm(after, names) if story and story.idea.id != "quiet" and v.kind == "allowed" else ("", [], []))
     if story is None or story.idea.id == "quiet" or v.kind != "allowed":
-        return _calm(after, names)
+        return rest
     # 2. The blow is gone, or it has lost its force.
     blow, hit = story.moves[0], story.hit()
     piece = _piece(v.board, blow.from_square, names) if v.board.color_at(blow.from_square) == foe else ""
@@ -480,7 +489,40 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
     landing = blow.to_square
     if landing in after.attacks(to) and not after.piece_at(landing) and piece:
         return f"It covers {_name(landing)}, the square {_piece(v.board, blow.from_square, names)} wants.", [(to, landing)], [["covers", _name(to), _name(landing)]]
-    return _calm(after, names)
+    return rest
+
+
+def _pressure(after: chess.Board, to: chess.Square, names: Names) -> tuple[str, list[tuple[int, int]], list[list]] | None:
+    """The piece that has just moved makes a threat: something could now be taken at a profit."""
+    you, foe = not after.turn, after.turn
+    hits = [s for s in after.attacks(to) & after.occupied_co[foe] if after.piece_type_at(s) != chess.KING and exchange(after, s, you) > 0]
+    if not hits:
+        return None
+    s = max(hits, key=lambda s: exchange(after, s, you))
+    own, guards, it = after.attackers(you, s), after.attackers(foe, s), _piece(after, s, names)
+    look, arrows = ["attacks", _name(to), _name(s)], [(a, s) for a in own]
+    if not guards:
+        return f"It attacks {it}, and nothing protects it.", [(to, s)], [look, ["no_guard", _name(s)]]
+    if VALUE[after.piece_type_at(to)] < VALUE[after.piece_type_at(s)]:
+        return f"It attacks {it}, which is worth more.", [(to, s)], [look, ["lesser", _name(to), _name(s)]]
+    if len(own) == 2 and len(guards) == 1:
+        other, guard = next(a for a in own if a != to), _piece(after, next(iter(guards)), names)
+        if foe != names.you:
+            guard = guard.replace(names.owner(foe), names.his, 1)  # the name has just been said
+        return f"It attacks {it} together with {_piece(after, other, names)}, and only {guard} protects it.", arrows, [look, ["attacks", _name(other), _name(s)], ["outnumbered", _name(s)]]
+    if len(own) > len(guards):
+        return f"It attacks {it}, and that is one attacker more than it has protectors." if len(own) == len(guards) + 1 else f"It attacks {it}, and too little protects it.", arrows, [look, ["outnumbered", _name(s)]]
+    return None
+
+
+def point(board: chess.Board, move: chess.Move, names: Names) -> Fact | None:
+    """The student's move and the threat it makes, if it makes one."""
+    after = _after(board, move)
+    found = None if after.is_game_over() else _pressure(after, move.to_square, names)
+    if not found:
+        return None
+    why, arrows, proof = found
+    return Fact("point", "line", f"{_cap(_says(board, move, names))}. {why}", 4, after.fen(), arrows=tuple(arrows), tone="you", data={"move": move.uci(), "before": board.fen(), "proof": proof})
 
 
 def _calm(after: chess.Board, names: Names) -> tuple[str, list[tuple[int, int]], list[list]]:
@@ -566,23 +608,35 @@ def mistake_facts(verdict: Verdict, names: Names, ms: int | None = None) -> list
         story = Story(after, v.reply, v.idea, names)
     else:
         return [*out, *_over(v, names), *_better(v, names, None)]
-    if v.idea.id == "quiet":
+    plain = plans.reason(v, names) if v.idea.id == "quiet" else None
+    if plain:
+        out += _plain_hints(v, plain, story)
+    elif v.idea.id == "quiet":
         out += _quiet_hints(v, names, story)
     else:
         out += _hints(story)
     if v.standing and v.reply.moves[0] in _passed(v.board).legal_moves:
         out.append(Fact("standing", "threat", "It was already possible before your move.", 1, after.fen(), data={
             "idea": v.standing.id, "ask": _ask(hints.STANDING_ASK, set(), {"foe": names.foe}, after.fen()), "proof": [["standing", v.board.fen(), v.reply.moves[0].uci()]]}))
-    out += _steps(story)
+    out += _steps(story, plain=plain)
     if v.idea.id != "quiet":
         out.append(_count(v.board, story))
-    return [*out, *_better(v, names, story)]
+    return [*out, *_better(v, names, story, plain)]
 
 
 def _passed(board: chess.Board) -> chess.Board:
     passed = board.copy(stack=False)
     passed.push(chess.Move.null())
     return passed
+
+
+def _plain_hints(v: Verdict, plain: plans.Reason, story: Story) -> list[Fact]:
+    """No tactic, but a plain reason: the first three steps come from luft/board/plans.py."""
+    fen = _after(v.board, v.move).fen() if plain.here else v.board.fen()
+    rings = ((), plain.rings, () if plain.id == "which_takes" else (story.moves[0].from_square,))
+    return [Fact(id_, kind, plain.says[i], i + 1, fen, rings[i], tone="idea", data={
+                "idea": "quiet", "plain": plain.id, "gain": 0, "ask": _ask(plain.ask[i], set(), {}, fen), "proof": [["worse", v.win_before, v.win_after], *plain.proof[i]]})
+            for i, (id_, kind) in enumerate((("idea", "idea"), ("danger", "danger"), ("who", "piece")))]
 
 
 def _quiet_hints(v: Verdict, names: Names, story: Story) -> list[Fact]:

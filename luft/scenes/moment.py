@@ -34,7 +34,9 @@ from luft.tutor.listen import Heard, had_seen
 from luft.tutor.speak import Brief
 
 # In the question about their thinking: nothing that tells them what she thinks of the move, and no answer that has not been played yet.
-GIVES_IT_AWAY = r"\bwhat did (?:she|he|they|[A-Z]\w+) (?:do|play|answer|reply|say)\b|\b(mistakes?|wrong|blunders?|bad|careful|trouble|danger\w*|problems?|unfortunate\w*|are you sure|oops|regret|threat\w*|miss(?:ed|ing)?|overlook\w*|costs? you|los(?:e|es|ing|t))\b"
+GIVES_IT_AWAY = (r"\bwhat did (?:she|he|they|[A-Z]\w+) (?:do|play|answer|reply|say)\b|\b(mistakes?|wrong|blunders?|bad|careful|trouble|danger\w*|problems?|unfortunate\w*|are you sure|oops|regret|threat\w*|miss(?:ed|ing)?|overlook\w*|costs? you|los(?:e|es|ing|t))\b", "it tells them what you think of the move")
+# When they have found it: she hands the position back herself, in the next sentence.
+HANDS_OVER = (r"\b(?:your (?:move|turn)|try (?:it |that )?again|have another (?:go|look|try)|what (?:now|next|instead)|what (?:would|will|do|could) you play|go on|play on)\b", "do not hand the move back to them yet, only confirm what they found")
 
 
 LOOKED = re.compile(r"\b(whether|safe|unsafe|protect\w*|defend\w*|guard\w*|count\w*|threat\w*|reply|answer|(?:can|could|would|will|might) (?:he|she|they|it|\w+ (?:take|capture|check|hit))|"
@@ -173,6 +175,9 @@ class Moment(Scene):
     def _fresh_line(self, kind: str, **more: str) -> str:
         return compose.pick(self._lines(kind, **more), self.room.store.recent(n=60), self.room.rng)
 
+    def _pick(self, options) -> str:
+        return compose.pick(options, self.room.store.recent(n=80), self.room.rng)
+
     def _shuffled(self, kind: str) -> list[str]:
         return self.room.rng.sample(options := self._lines(kind), len(options))
 
@@ -258,7 +263,8 @@ class Moment(Scene):
     def _plainly(self) -> tuple[str, Memory | None]:
         """That the move fails is said straight away, and what it reminds her of. Why, and what instead, is theirs to find."""
         rng, recent = self.room.rng, self.room.store.recent(n=80)
-        text = compose.pick(compose.MISSED if self.missed else compose.FATAL if self.v.idea.gain >= MATE_GAIN else compose.COST, recent, rng)
+        quiet = self.v.idea.id == "quiet"
+        text = compose.pick(compose.UNUSED if quiet and self.missed else compose.UNEASY if quiet else compose.MISSED if self.missed else compose.FATAL if self.v.idea.gain >= MATE_GAIN else compose.COST, recent, rng)
         if past := self._reminds():
             return f"{text} {compose.connect(past, rng, recent)}", past
         if self.share and self.share >= 30 and rng.random() < 0.5:
@@ -268,9 +274,9 @@ class Moment(Scene):
 
     def _reminds(self) -> Memory | None:
         """An old mistake of the same kind, from another game. Once a game is enough; a tutor who says it every time is a nag."""
-        if self.v.kind != "allowed" or self.v.idea.id == "quiet" or self.game in self.room.recalled:
+        if (self.v.kind != "allowed" or self.v.idea.id == "quiet") and not self.v.plain or self.game in self.room.recalled:
             return None
-        past = next((m for m in memory.similar(self.room.store, self.v.idea.id, self.game) if m.foe), None)
+        past = next((m for m in memory.similar(self.room.store, self.v.plain or self.v.idea.id, self.game) if m.foe), None)
         if past:
             self.room.recalled.add(self.game)
         return past
@@ -390,7 +396,7 @@ class Moment(Scene):
         if barred:
             last = f"{self._fresh_line('barred_too', piece=chess.piece_name(self.after.piece_type_at(chess.parse_square(barred.data['from']))), because=barred.data['because'])} {last}"
         shown = heard is None and not alone  # they played it on the board: that needs no more than a nod
-        await self._tell("found", "found", "They have found it. Confirm it in a few plain words with the fact.", by_hand=shown, facts=tuple(blow), known=tuple(self.facts), recall=past, heard=heard.text if heard else "", ask=False,
+        await self._tell("found", "found", "They have found it. Confirm it in a few plain words with the fact.", by_hand=shown, forbid=HANDS_OVER, facts=tuple(blow), known=tuple(self.facts), recall=past, heard=heard.text if heard else "", ask=False,
                          praise="they saw it without any help" if alone else "", words=20, last=last, fallback=tuple(f"{yes} {blow[0].text}" if blow else yes for yes in self._shuffled("found")),
                          cues=[[CLEAR, play(self.after, self.v.reply.moves[0]), *draw(blow)], [] if unclear else [CLEAR, place(self.v.board, "game")]], stage="split" if unclear else "retry")
 
@@ -487,18 +493,36 @@ class Moment(Scene):
             return await self._close()
         if heard.intent in ("question", "why_not"):
             return await talk.reply(self, heard)
-        if "?" in heard.text or len(heard.text.split()) > 45:  # they are still thinking aloud: that is no sentence to keep
+        sentence = compose.essence(heard.text, LOOKED)
+        if not sentence or words.invented(sentence, self._boards(), self.who.you):  # still thinking aloud, or about a piece that is not there: nothing to keep
             return await self._close(heard=heard)
         s = self.room.store
+        how = diagnosis.fact(self.diagnosis, self._pick)
         if self._same_again(heard):
-            habit = diagnosis.fact(self.diagnosis).data["habit"]
+            habit = how.data["habit"]
             s.add("notes", at=s.stamp(), kind="habit", text=habit, source=f"mistake {self.row}")
             await self._tell("close", "close", "", by_hand=True, fallback=compose.lines("still", habit=habit), cues=[[CLEAR]])
             return await self._done()
-        s.add("notes", at=s.stamp(), kind="takeaway", text=heard.text, source=f"mistake {self.row}")
+        s.add("notes", at=s.stamp(), kind="takeaway", text=sentence, source=f"mistake {self.row}")
         self._save()
-        await self._tell("kept", "close", "", by_hand=True, fallback=self._lines("kept"), cues=[[CLEAR]])
+        kept = self._fresh_line("kept")
+        if how.data["clear"]:  # their sentence says how it is done; the other half is what went wrong the first time
+            about = how.data["about"]
+            kept += "\n" + self._fresh_line("named", about=about[:1].lower() + about[1:], family=compose.FAMILY[how.data["family"]])
+        await self._tell("kept", "close", "", by_hand=True, facts=(how,), fallback=(kept,), cues=[[CLEAR]])
         await self._done()
+
+    def _boards(self) -> list[chess.Board]:
+        """Every position this talk can be about."""
+        out = [self.v.board, self.after]
+        for start, moves in ((self.after, self.v.reply.moves[:4]), (self.v.board, (self.new, *self.v.reply.moves[:1]) if self.new else ())):
+            board = start.copy(stack=False)
+            for m in moves:
+                if m not in board.legal_moves:
+                    break
+                board.push(m)
+                out.append(board.copy(stack=False))
+        return out
 
     @staticmethod
     def _same_again(heard: Heard) -> bool:
@@ -507,7 +531,7 @@ class Moment(Scene):
 
     async def _close(self, solved: Fact | None = None, heard: Heard | None = None) -> None:
         """One thought to keep, then the game goes on."""
-        habit = diagnosis.fact(self.diagnosis)
+        habit = diagnosis.fact(self.diagnosis, self._pick)
         self._save()
         s = self.room.store
         s.add("notes", at=s.stamp(), kind="habit", text=habit.data["habit"], source=f"mistake {self.row}")

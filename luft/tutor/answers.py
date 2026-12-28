@@ -31,6 +31,12 @@ _BOTH = re.compile(r"\b(?:fork\w*|both|two (?:pieces|things)|double|at (?:the sa
 _MATE = re.compile(r"\b(?:check)?mat(?:e|es|ed|ing)\b", re.I)
 _NAMED = {"pin": r"\bpin\w*", "skewer": r"\bskewer\w*|\bbehind\b|\bx-?ray", "discovered": r"\bdiscover\w*|\bbehind\b|\bopens?\b", "promotion": r"\bpromot\w*|\bqueens?\b", "trapped": r"\btrap\w*|\bnowhere\b|\bstuck\b|\bescape"}
 
+# What a student says who has seen the plain reason (luft/board/plans.py).
+_PLAIN = {k: re.compile(v, re.I) for k, v in {
+    "castle": r"\bcastl\w*", "trade_when_ahead": r"\b(?:trad|swap|exchang)\w*", "queens_off": r"\b(?:trad|swap|exchang)\w*|\bqueens? off\b|\btake (?:the|her|his|their) queen\b", "traded_behind": r"\b(?:trad|swap|exchang)\w*",
+    "at_home": r"\bdevelop\w*|\bbring\w* (?:\w+ ){0,3}out\b|\bstill (?:at home|on (?:its|their))\b|\bget (?:\w+ ){0,3}(?:out|into the game)\b", "centre": r"\bcent(?:er|re)\b|\bmiddle\b", "mate_threat": r"\bmat(?:e|es|ing)\b",
+    "king_joins": r"\bking\b.*\b(?:active|middle|cent(?:er|re)|closer|up|help|walk|come)\b", "free_pawn": r"\bpass(?:ed)? pawn\b|\b(?:push|run|advance)\w*\b.*\bpawn\b|\bpawn\b.*\b(?:push|run|walk|promot|advance|queen)\w*"}.items()}
+
 
 @dataclass(frozen=True)
 class Parts:
@@ -108,6 +114,8 @@ def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
     board, blow = scene(v)
     if blow is None:
         return False
+    if v.plain:
+        return v.plain in _PLAIN and bool(_PLAIN[v.plain].search(text))
     if v.idea.gain >= MATE_GAIN:
         return bool(_MATE.search(text)) and (got.striker or blow.to_square in words.read_squares(text) or v.idea.id == "backrank" and "back" in text.lower())
     if set(v.idea.targets) <= {blow.to_square} and board.is_capture(blow):  # something is simply taken

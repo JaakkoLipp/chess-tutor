@@ -8,7 +8,7 @@ from __future__ import annotations
 import chess
 
 from luft.board import words
-from luft.board.facts import line_facts
+from luft.board.facts import line_facts, point
 from luft.board.judge import judge
 from luft.board.model import Fact, Names, Verdict
 from luft.scenes import talk
@@ -56,6 +56,8 @@ class Explore(Scene):
         foe_too = self.start.turn != self.who.you
         own = words.say(self.start, move, self.who if foe_too else None)
         first = Fact("idea", "line", f"{own[:1].upper()}{own[1:]}." if foe_too else f"You play {own}.", 0, after.fen(), data={"move": move.uci()})
+        if not foe_too and not v.is_mistake and (aim := point(self.start, move, self.who)):
+            first = Fact("idea", "line", f"{first.text} {aim.text.split('. ', 1)[1]}", 0, after.fen(), arrows=aim.arrows, tone="you", data=first.data)
         steps = line_facts(after, v.reply, self.who) if v.reply.moves else []
         count = steps[-1] if steps and steps[-1].kind == "count" else None
         hurts = v.is_mistake and count is not None and (bool(count.data["lost"]) or "mate" in str(count.data["proof"]) or "ends the game" in count.text)
@@ -78,9 +80,9 @@ class Explore(Scene):
     async def _harmless(self, v: Verdict, first: Fact, reply: list[Fact], after: chess.Board, heard: str) -> None:
         """Nothing falls: one likely answer and a plain word are enough."""
         verdict = Fact("verdict", "verdict", self._verdict(v), 0, data={"drop": v.drop})
-        cue = [CLEAR, play(self.start, v.move)]
+        cue = [CLEAR, play(self.start, v.move), *draw([first])]
         if reply:
-            cue += [{"do": "wait", "ms": 500}, play(after, v.reply.moves[0]), *draw(reply)]
+            cue += [{"do": "wait", "ms": 1400 if first.arrows else 500}, CLEAR, play(after, v.reply.moves[0]), *draw(reply)]
         told = f"{first.text} {reply[0].text}" if reply else first.text
         await self.room.tell(Brief(act="explore", job="", by_hand=True, facts=(first, *reply, verdict), names=self.who, now=self.start, before=self.start, after=(after,), fallback=(f"{told}\n{verdict.text}",)),
                              cues=[cue, [{"do": "wait", "ms": 700}, CLEAR, place(self.start, "whatif")]])

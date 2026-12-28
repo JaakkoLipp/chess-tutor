@@ -58,3 +58,38 @@ def test_looking_ahead_needs_a_fact(text):
 @pytest.mark.parametrize("text", ["If the queen takes on e5, it is check.", "After that you have a bishop less.", "What would his queen do then?", "Then it is your turn to look.", "His queen takes on e5."])
 def test_facts_and_questions_may_look_ahead(text):
     assert not beyond_the_board(text, FACTS)
+
+
+@pytest.mark.parametrize("text, kept", [
+    ("So before, I saw him go king to b6 and I just sort of stopped there, like okay, that's fine for me. This time I actually kept going past that, what does he do after.", "This time I actually kept going past that, what does he do after."),
+    ("Um, I checked who could take it first", "I checked who could take it first"),
+    ("Honestly? No idea. I looked at what his bishop could do before I moved.", "I looked at what his bishop could do before I moved."),
+    ("hm not sure", ""),
+    ("what do you mean by that?", ""),
+])
+def test_the_sentence_worth_keeping(text, kept):
+    from luft.scenes.moment import LOOKED
+    from luft.tutor.compose import essence
+
+    assert essence(text, LOOKED) == kept
+    assert not kept or kept.lower() in " ".join(text.split()).lower()  # word for word
+
+
+def test_every_thinking_error_can_be_said_in_more_than_one_way():
+    from luft.tutor.diagnosis import ERRORS
+
+    for e in ERRORS.values():
+        assert len(set(e["about_you"])) >= 2 and len(set(e["habit"])) >= 3, e["id"]
+        assert all(t[0].isupper() and t.endswith((".", "?")) for t in (*e["about_you"], *e["habit"]))
+
+
+@pytest.mark.parametrize("text, sounds", [
+    ("Take Leila's rook on f6. Which squares can it reach in one move from where it sits?", True),
+    ("Stuck, as you say. So take the rook on a5 first: which squares can Kwame's rook reach?", True),
+    ("Look at Leila's rook on f6. Which squares can it reach?", False),
+    ("What could take your rook on f6?", False),
+])
+def test_take_is_a_capture_and_nothing_else(text, sounds):
+    from luft.tutor import style
+
+    assert any("sounds like a capture" in p for p in style.check(text, [])) == sounds

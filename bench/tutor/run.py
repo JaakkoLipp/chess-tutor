@@ -68,7 +68,7 @@ class Evening:
         await self.room.push(Lobby(self.room))
         foe = self.rng.choice([p for p in REGULARS[:5]])
         self.foe = foe.name
-        id = store.add("games", started=store.stamp(minutes=-9), foe=foe.id, foe_rating=foe.rating, you=x["you"], moves=x["moves"])
+        id = store.add("games", started=store.stamp(minutes=-9), foe=foe.id, foe_rating=foe.rating, you=x["you"], moves=x["moves"], curve=x["curve"])
         self.game = Game.again(self.room, id)
         await self.room.push(self.game)
 

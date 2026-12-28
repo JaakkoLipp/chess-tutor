@@ -5,6 +5,10 @@ The others are used when there is no model, when it is slow, or when what it wro
 have to sound like her too. Placeholders: {Move} and {move} in words, {piece}, {foe}, {he}, {him}, {his}.
 """
 
+from __future__ import annotations
+
+import re
+
 LINES: dict[str, tuple[str, ...]] = {
     "ask": (
         "{Move}. What did you want from it?",
@@ -256,6 +260,10 @@ LINES: dict[str, tuple[str, ...]] = {
     "drawn": ("A draw: {how}.", "{How}. Half a point each.", "Nobody won this one: {how}.", "It ends in {how}. A draw.", "{How}, and you share the point."),
     "shall_we": ("Shall we look at {them}?", "Sit with me for a few minutes?", "Shall I show you?", "Do you want to go back to {them} now?", "Shall we, while it is fresh?", "Have you got a few minutes for {them}?", "Now, or after a cup of coffee?", "Come, before you forget what you were thinking.", "Are you still fresh enough for {them}?", "It will not take long. Shall we?"),
     "no_notes": ("My pencil stayed on the table.", "I have no notes on this one.", "Nothing in it that I would have stopped you for.", "I wrote nothing down. That is rare."),
+    "talked": (  # the only moment in it has been talked about while they played
+        "What there was to say about it, we have said.", "We have talked about the one thing that mattered.", "There is nothing left on my list. We did that while you played.", "The rest of it I can leave alone.",
+        "We have been through the moment that counted.", "Nothing else in it that I would stop for.",
+    ),
     "where_turned": (
         "Before I show you mine: where did it turn, as you saw it?",
         "Which of your moves would you like to have back?",
@@ -325,6 +333,14 @@ LINES: dict[str, tuple[str, ...]] = {
         "Had that move been in your head at all?",
         "When you let go of the piece, did you know about that reply?",
     ),
+    "named": (  # what went wrong in their head the first time, after they have explained the better move
+        "The first time, {about}",
+        "And the first move? {About}",
+        "The first one I call {family}: {about}",
+        "And the first one? {Family}. {About}",
+        "And how the other one came about: {about}",
+        "Next to the first move I wrote: {family}. {About}",
+    ),
     "still": (  # what they looked at the second time is what they looked at the first time
         "That is where you looked the first time as well. {Habit}",
         "Those are still your own plans talking. {Habit}",
@@ -381,6 +397,11 @@ COST = ("That move costs you something.", "That move has a price.", "That one gi
         "There is a price on that move, and it is not small.", "That move has a leak.", "I would not let that one stand.", "That one does not survive a second look.")
 MISSED = ("You had something better than that.", "You walked past something there.", "There was more in that position than you took.", "The position had more to offer you.", "Something was lying there for you.",
           "You left something on the table.", "There was a better move there, and it was yours.", "That was not all you had.", "The board had a present for you, and you stepped over it.")
+# Nothing falls: a mistake without a tactic. What the opponent gets out of it, or what the student could have done instead.
+UNEASY = ("Your position is worse after that move than before it.", "That move gives something away, and it is not a piece.", "Look at what that move allows.", "That one makes your life harder than it has to be.", "The board was kinder to you one move ago.",
+          "That move has a price, though you cannot count it in pieces.", "It is legal and it is not a disaster. It still costs you something.")
+UNUSED = ("There was a better way to spend that move.", "That was a move you could have used for something else.", "You had one move, and there was more to be had for it.", "That move does little for you. Another one did more.",
+          "Your position asked for something else.", "A move is a small thing to own. You could have got more for this one.")
 FATAL = ("That move loses the game.", "After that move the game is over.", "That one ends the game, and not in your favour.", "You do not survive that move.", "That is the end of the game, if it stands.", "After that one there is no next move.")
 AS_WELL = ("This one has a hole too.", "That does not hold either.", "Another hole, in another place.", "This one fails as well.", "Same trouble, different move.", "That one has a price of its own.")
 SHARE = ("{Share} of the players at your level choose it too.", "You are in company: {share} of the players at your level play the same.", "{Share} of the players at your level would have done the same.")
@@ -414,6 +435,7 @@ REDEEMED = (
     "I can put a line through that one in the notebook.",
     "{When} it cost you something, against {foe}. Now it did not.",
 )
+FAMILY = {"missed_threat": "a missed threat", "wrong_calculation": "a slip in the calculation", "bad_plan": "a plan that did not fit", "rushed_move": "a rushed move"}
 MOMENTS = ("{n} from this game {is_are} in the notebook.", "I wrote down {n} while you played.", "{n} in it {is_are} worth a second look.", "There {is_are} {n} I would like to go back to.", "{n} made me pick up the pencil.",
            "I have {n} on my list.", "There {is_are} {n} in it that you can learn from.", "{n} stayed with me.", "I put a cross next to {n}.", "{n} {is_are} still on my mind.", "I would like to ask you about {n}.")
 
@@ -437,6 +459,20 @@ def connect(m, rng, last: list[str] = ()) -> str:
     options = [t.format(when=m.when, When=m.when[:1].upper() + m.when[1:], foe=m.foe, what=what) for t in CONNECT]
     heard = " ".join(last)
     return rng.choice([o for o in options if o.split(",")[0].split(".")[0] not in heard] or options)
+
+
+_FILLER = re.compile(r"^(?:(?:so|well|oh|um+|uh+|hm+|yeah|yes|ok(?:ay)?|honestly|i mean|i guess|like|and|but|then|sorry|to be honest|ha(?:ha)?)\b[\s,.…-]*)+", re.I)
+_LOOKS = re.compile(r"\bi (?:\w+ )?(?:look|check|ask|count|saw|see|went|follow|thought about|kept|made sure|compar)\w*", re.I)
+
+
+def essence(text: str, looked: re.Pattern) -> str:
+    """The one sentence of theirs that is worth keeping, word for word. Empty when there is none."""
+    parts = [_FILLER.sub("", p).strip(" ,;-") for p in re.split(r"(?<=[.!?…])\s+|\s+(?:—|–|-)\s+(?=(?:i|this time|before)\b)", " ".join(text.split()), flags=re.I)]
+    good = [p for p in parts if 4 <= len(p.split()) <= 24 and "?" not in p]
+    if not good:
+        return ""
+    best = max(good, key=lambda p: (bool(looked.search(p)), bool(_LOOKS.search(p)), -abs(len(p.split()) - 12)))
+    return best[:1].upper() + best[1:]
 
 
 def lines(kind: str, **words: str) -> tuple[str, ...]:

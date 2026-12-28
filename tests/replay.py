@@ -9,6 +9,7 @@ import asyncio
 import csv
 import gzip
 import json
+import os
 import random
 from pathlib import Path
 
@@ -18,7 +19,8 @@ from luft.board.judge import judge
 from luft.board.model import Line, Verdict
 
 FILE = Path(__file__).parent / "data" / "engine_lines.json.gz"
-DEV = Path(__file__).parents[1] / "bench" / "chess" / "dev.csv"
+BENCH = Path(__file__).parents[1] / "bench"
+DEV, GAMES = BENCH / "chess" / "dev.csv", BENCH / "tutor" / "games.jsonl"
 PUZZLES = 320
 KEEP = 14  # half moves of a line that are worth storing
 
@@ -69,18 +71,30 @@ def puzzles() -> list[tuple[chess.Board, chess.Move, set[str]]]:
     return [(chess.Board(r["fen"]), chess.Move.from_uci(r["moves"].split()[0]), set(r["themes"].split())) for r in rows[:PUZZLES]]
 
 
-def verdicts() -> list[Verdict]:
+def quiet() -> list[tuple[chess.Board, chess.Move]]:
+    """Mistakes from whole games in which nothing falls."""
+    out = []
+    for g in map(json.loads, GAMES.read_text().splitlines()):
+        for m in g["mistakes"]:
+            if m["idea"] == "quiet":
+                board = chess.Board()
+                for uci in g["moves"][: m["at"]]:
+                    board.push_uci(uci)
+                out.append((board, chess.Move.from_uci(m["move"])))
+    return out
+
+
+def verdicts(positions=None) -> list[Verdict]:
     async def run() -> list[Verdict]:
         replay = Replay()
-        return [await judge(replay, board, move) for board, move, _ in puzzles()]
+        return [await judge(replay, board, move) for board, move, *_ in positions or puzzles()]
 
     return asyncio.run(run())
 
 
 async def record(analyst) -> None:
     recorder = Recorder(analyst)
-    for board, move, _ in puzzles():
-        await judge(recorder, board, move)
+    await asyncio.gather(*(judge(recorder, board, move) for board, move, *_ in (*puzzles(), *quiet())))
     FILE.parent.mkdir(exist_ok=True)
     with gzip.GzipFile(FILE, "wb", mtime=0) as f:
         f.write(json.dumps(recorder.answers, sort_keys=True).encode())
@@ -89,7 +103,7 @@ async def record(analyst) -> None:
 async def main() -> None:
     from luft.engine.stockfish import Analyst
 
-    async with Analyst(slots=2) as analyst:
+    async with Analyst(slots=os.cpu_count() or 2) as analyst:
         await record(analyst)
 
 

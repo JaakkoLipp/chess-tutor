@@ -151,7 +151,7 @@ def from_board(d: Diagnosis, v: Verdict, ms: int | None, usual_ms: int | None = 
         d.add(e, 0.9, "the board fits")
     for e in CHECKABLE - d.signs:
         d.add(e, -1.5, "the board does not fit")
-    if v.kind == "missed":
+    if v.kind == "missed" and v.idea.id != "quiet":
         d.add("first_idea_only", 0.7, "there was something better at hand")
         for e in set(ERRORS) - PASSED_BY:
             d.add(e, -4.0, "does not explain a missed chance")
@@ -244,7 +244,8 @@ _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |he
 
 
 def split(d: Diagnosis, seen: bool | None) -> None:
-    """The best question of all: did you see that reply and wave it off, or not see it?"""
+    """The best question of all: did you see that reply and wave it off, or not see it? The answer says how they thought."""
+    d.thought = d.thought or seen is not None
     if seen:
         d.add("stopped_early", 3.0, "saw the reply and dismissed it")
     elif seen is False:
@@ -304,10 +305,10 @@ def question(d: Diagnosis) -> tuple[str, ...]:
 # -- the result --------------------------------------------------------------------------------------------------------------
 
 
-def fact(d: Diagnosis) -> Fact:
+def fact(d: Diagnosis, pick=lambda options: options[0]) -> Fact:
     """What Maren may say about how the move came about. It rests on the student's own words, the board and the clock.
-    When those do not settle it, she says nothing about the student and only passes on the habit."""
+    When those do not settle it, she says nothing about the student and only passes on the habit. `pick` chooses the wording."""
     e = ERRORS[d.error]
-    habit = d.habit or e["habit"]
-    text = f"{e['about_you']} {habit}" if d.clear else habit
-    return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": habit, "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})
+    habit, about = d.habit or pick(e["habit"]), pick(e["about_you"])
+    text = f"{about} {habit}" if d.clear else habit
+    return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": habit, "about": about, "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})

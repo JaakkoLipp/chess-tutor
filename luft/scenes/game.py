@@ -187,7 +187,7 @@ class Game(Scene):
         self.curve[before.ply()], self.curve[before.ply() + 1] = round(v.win_before), round(v.win_after)
         self.room.spawn(level.learn(self.room.store, self.room.people, before, move, self.rating))
         if v.is_mistake:
-            skills.learn(self.room.store, v.idea.id, False, self.room.rating, 0.6)
+            skills.learn(self.room.store, v.plain or v.idea.id, False, self.room.rating, 0.6)
         if self.trap:
             walked_in = v.is_mistake and v.kind == "allowed" and v.idea.id in opponents.SPECIALITY[self.foe.attacks]
             self.traps["seen"] += not walked_in
@@ -321,7 +321,8 @@ class Game(Scene):
         if self.notes:
             text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)}\n{compose.pick(compose.lines('shall_we', them='it' if one else 'them'), recent, rng)}"
         else:
-            text += f" {compose.pick(compose.lines('no_notes'), recent, rng)}"
+            told = s.value("select count(*) from mistakes where game = ? and told = 1", self.id)
+            text += f" {compose.pick(compose.lines('talked' if told else 'no_notes'), recent, rng)}"
         await self.room.show()
         await self.room.tell(Brief(act="game_over", job="", by_hand=True, facts=tuple(facts), names=self.who, fallback=(text,)))
         await self.room.show()

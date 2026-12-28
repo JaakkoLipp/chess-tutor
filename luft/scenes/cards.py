@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import chess
 
 from luft.board import words
-from luft.board.facts import line_facts, mistake_facts
+from luft.board.facts import line_facts, mistake_facts, point
 from luft.board.judge import judge
 from luft.board.model import VALUE, Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
@@ -152,7 +152,8 @@ class Cards(Scene):
                                        fallback=("Your move, as in a game. Some of these have something in them, some have nothing. I am not saying which.",)))
             await self.room.show()
 
-    async def on_move(self, move: chess.Move, ms: int) -> None:
+    async def on_move(self, move: chess.Move, ms: int, asked: bool = False) -> None:
+        """`asked`: they only ask about the move. If it is right it counts, if not it costs them nothing."""
         if self.done:
             return await self.room.show()
         self.tried = self.board.copy()
@@ -160,9 +161,11 @@ class Cards(Scene):
         await self.room.look("thinking", True)
         v = await judge(self.room.analyst, self.board, move)
         self.room.face, self.room.busy, self.tried = "calm", False, None
-        if v.drop < (CALM if "quiet" in (self.task.source, self.task.skill) else RIGHT) or v.label == "best":
+        # In a moment of their own they have to avoid something, not to find the one best move.
+        calm = "quiet" in (self.task.source, self.task.skill) or bool(self.task.card) and self.task.card.get("kind") == "allowed"
+        if v.drop < (CALM if calm else RIGHT) or v.label == "best":
             return await self._solved(v, ms)
-        await self._not_yet(v)
+        await self._not_yet(v, asked)
 
     def _pick(self, options) -> str:
         return compose.pick(options, self.room.store.recent(n=80), self.room.rng)
@@ -179,6 +182,7 @@ class Cards(Scene):
         idea, there = find_idea(before, mine), find_idea(before, v.best[0])
         past = None
         if why := await self._averted(v):
+            why = point(before, v.move, self.names) or why
             facts, text = (why,), why.text
         elif idea.id != "quiet" and idea.gain >= 1:
             steps = line_facts(before, mine, self.names)
@@ -205,16 +209,16 @@ class Cards(Scene):
         was.push_uci(c["played"])
         return await answered(self.room.analyst, self.room.rng, self.names, was, chess.Move.from_uci(c["reply"]), self.board, v.win_before - 6)
 
-    async def _not_yet(self, v: Verdict) -> None:
+    async def _not_yet(self, v: Verdict, asked: bool = False) -> None:
         """Show what happens after it, and let them look again."""
-        self.wrong, self.slip = self.wrong + 1, v.idea.id
+        self.wrong, self.slip = self.wrong + (not asked), v.idea.id
         after = self.board.copy()
         after.push(v.move)
         self.facts = mistake_facts(v, self.names, None)
         if self.quick:
             return await self._noted(v, after)
         shown, back = [CLEAR, play(self.board, v.move)], [{"do": "wait", "ms": 900}, CLEAR, place(self.board, "puzzle")]
-        if v.idea.id == "quiet":
+        if v.idea.id == "quiet" and not (v.plain and v.kind == "allowed"):
             facts = (Fact("slow", "verdict", self._pick(compose.SLOWLY), 1, after.fen()),)
             text = facts[0].text
         elif v.kind == "allowed" and v.reply.moves and (answer := [f for f in self.facts if f.reveals == 4 and f.data.get("move")][:1]):
@@ -302,8 +306,8 @@ class Cards(Scene):
         if self.done:
             return await (self.on_act("next", {}) if heard.intent == "play_on" else talk.reply(self, heard))
         named = [m for x in heard.mentions for m in x.own_moves if m in self.board.legal_moves]
-        if heard.intent == "why_not" and named:
-            return await talk.reply(self, heard)
+        if named and heard.intent == "why_not":  # "can my queen take it?" is an answer with a question mark
+            return await self.on_move(named[-1], 0, asked=True)
         if named and heard.intent in ("answers", "explains"):
             return await self.on_move(named[0], 0)
         if heard.intent in ("hint", "no_idea", "simpler"):

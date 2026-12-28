@@ -48,6 +48,9 @@ _WAVES = re.compile(
     r"\b(?:can|may|could) wait\b|\bforget (?:about )?(?:the|your|that|it|his|her|them|those)\b|\bnever mind\b|\bignore\b|\bleave (?:the|your|that|his|her) \w+ (?:alone|be|out)\b"
     r"|\b(?:is|are) not (?:the|your) (?:point|problem|issue|worry)\b|\b(?:does|do)(?: not|n't) matter\b|\bnot (?:about )?(?:the|your|that|his|her) (?:king|queen|rook|bishop|knight|pawn)s?\b", re.I)
 
+# "Take Leila's rook on f6. Which squares can it reach?" means "look at", but a chess player hears a capture.
+_TAKE = re.compile(r"(?:^|[.!?:;,]\s+|\b(?:so|then|now|just|first|and|right|let's)\s+)take (?:the|that|this|his|her|their|your|my|\w+'s) (?:\w+ )?(?:king|queen|rook|bishop|knight|pawn|piece)s?\b", re.I)
+
 _PIECE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn|piece)(s?)\b", re.I)
 _SQUARE = re.compile(r"\b[a-h][1-8]\b", re.I)
 _NUMBER = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I)
@@ -115,6 +118,8 @@ def check(text: str, recent: list[str], praise: bool = False, questions: int = 1
         out.append(f'"{m.group(0)}": say what it is, not what it is not')
     if m := _NOT_THE_FOE.search(text):
         out.append(f'"{m.group(0)}": you are the tutor beside the board, not the opponent')
+    if (m := _TAKE.search(text.replace("’", "'"))) and m.group(0).strip(" .,;:!?").lower() not in given:
+        out.append(f'"{m.group(0).strip()}" sounds like a capture; say "look at" when you mean that')
     if m := _GUESS.search(text):
         out.append(f'"{m.group(0)}": do not guess; say what the facts say or leave it out')
     if (m := _FEELS.search(text)) and "?" not in text:

@@ -71,7 +71,7 @@ class Brief:
     known: tuple[Fact, ...] = ()  # what else has been said already and may be repeated
     memories: tuple[Memory, ...] = ()
     secret: tuple[Fact, ...] = ()  # must not be given away
-    forbid: str = ""  # a pattern that must not appear, for example words that would tell them it was a mistake
+    forbid: tuple[str, str] = ("", "")  # a pattern that must not appear, and why not; for example words that would tell them it was a mistake
     heard: str = ""  # what the student just said
     steps: tuple[Fact, ...] = ()  # when showing something: exactly one line per step, in this order
     fallback: tuple[str, ...] = ()  # true lines composed by code
@@ -201,8 +201,8 @@ class Writer:
                 problems.append(f'"{ahead}" is about a position that is not on the board yet; say only what the facts say about it, or ask')
             questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
             problems += style.check(text, seen, bool(b.praise), questions, b.words, given)
-            if b.forbid and (hit := re.search(b.forbid, text, re.I)):
-                problems.append(f'do not use "{hit.group(0)}": it tells them what you think of the move')
+            if b.forbid[0] and (hit := re.search(b.forbid[0], text, re.I)):
+                problems.append(f'do not use "{hit.group(0)}": {b.forbid[1]}')
             if problems:
                 trouble += problems
                 for p in problems:
