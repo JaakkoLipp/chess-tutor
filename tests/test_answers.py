@@ -115,6 +115,7 @@ def test_and_other_words_with_back_are_not(text):
 
 
 LOOSE_ROOK = verdict("8/1pr4p/4k1p1/p3p1P1/B2b4/1K5R/N7/8 w - - 2 36", "h3h7", "c7h7")
+LOOSE_BISHOP = verdict("b6r/p2kbB1p/1p1p1npB/4p3/7N/3P4/PP3PPP/2R3K1 w - - 0 17", "h4g6", "h7g6")
 LOOSE_QUEEN = verdict("r1bqk1nr/ppp4p/5p2/2bpp3/3n1P2/3Q2PB/PPPP3P/RNB1K1NR w KQkq - 4 9", "d3b5", "d4b5")
 
 
@@ -127,6 +128,9 @@ LOOSE_QUEEN = verdict("r1bqk1nr/ppp4p/5p2/2bpp3/3n1P2/3Q2PB/PPPP3P/RNB1K1NR w KQ
     (LOOSE_ROOK, "he takes my rook with the rook", "found", ""),
     (LOOSE_QUEEN, "if he just takes my queen on b5 with his pawn...", "partly", "None of Tomasz's pawns can take on b5."),
     (LOOSE_QUEEN, "the knight or the pawn takes my queen", "found", ""),
+    (LOOSE_ROOK, "Oh no. His bishop's on the long diagonal, it's just looking straight at my rook on h7. I walked into that.", "partly", "Tomasz's bishop does not reach h7."),
+    (LOOSE_ROOK, "Ugh, his bishop \u2014 it's already lined up on that diagonal to my rook on h7, isn't it.", "partly", "Tomasz's bishop does not reach h7."),
+    (LOOSE_BISHOP, "Is it the bishop that can just grab it? Or am I completely making that up?", "other", "None of Tomasz's bishops can take on g6."),
 ])
 def test_the_right_square_and_the_wrong_piece_is_not_the_answer(v, text, expected, why):
     a = judge(v, text)
@@ -168,6 +172,8 @@ def test_what_they_notice_by_themselves(v, text, what):
     ("Um, I'm not sure... maybe his knight? Sorry, I'm probably way off.", "maybe his knight?"),
     ("I don't see it... maybe she just take my queen? I was not thinking she can do that.", "maybe she just take my queen?"),
     ("the rook then", "the rook then"),
+    ("I'm not seeing it yet. My guess would be one of the pawns in front of my king, since those are usually the lonely ones.", "My guess would be one of the pawns in front of my king, since those are usually the lonely ones."),
+    ("Maybe it's about the pawn in front of my bishop?", "Maybe it's about the pawn in front of my bishop?"),
     ("I looked at the bishop and thought it was fine there.", None),
     ("My knight was guarding the pawn.", None),
     ("no idea", None),
@@ -190,3 +196,9 @@ def test_a_rook_that_takes_a_rook():
 def test_no_idea_is_not_the_same_as_nothing(text, nothing):
     back = answers.takes_back(BISHOP, text, asked=True)
     assert (back and back[0].nothing) == nothing
+
+
+@pytest.mark.parametrize(("text", "kind"), [("Uh, with a pawn probably? One of mine's right there...", chess.PAWN), ("with the knight", chess.KNIGHT), ("my knight", chess.KNIGHT), ("with one of my pawns", chess.PAWN)])
+def test_when_she_asks_what_they_take_back_with(text, kind):
+    back, _ = answers.takes_back(BISHOP, text, asked=True)
+    assert back.kind == kind

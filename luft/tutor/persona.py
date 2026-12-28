@@ -27,48 +27,6 @@ Hard rules:
 
 # Ways to go about it. The director names the job; the angle keeps the hundredth question from sounding like the first.
 ANGLES: dict[str, tuple[str, ...]] = {
-    "ask": (
-        "Name the move and ask what it was meant to do.",
-        "Ask what the student saw just before their hand moved.",
-        "Ask which other move they nearly played, and why this one won.",
-        "Start the sentence for them and let them finish it, for example: You moved the queen to g4, because?",
-        "Ask them to take you through how they came to it.",
-        "Ask what this piece can do now that it could not do before.",
-        "Ask, plainly curious, how the idea came up.",
-        "Ask where their eyes were on the board at that moment.",
-        "Ask what they liked about it.",
-        "Ask what the plan was, in one sentence of theirs.",
-        "Ask, in six words or fewer, what it was for.",
-    ),
-    "ask_now": (  # as well, while the game is going on
-        "Ask what they would like to happen next on the board.",
-        "Ask what they expect the opponent to do now.",
-        "Ask how sure they are about it, from one to ten.",
-        "Say that you would like to hear the thinking before the opponent answers.",
-        "Ask what they would play next if the opponent did nothing.",
-    ),
-    "ask_later": (  # and when the two of you look back
-        "Ask what they remember of the idea behind it.",
-        "Ask what they had expected the opponent to answer.",
-        "Ask what the next move was going to be, had everything gone their way.",
-        "Ask how sure they were about it at the time.",
-    ),
-    "probe": (
-        "Ask it as a simple either-or.",
-        "Ask it as if you simply want to know.",
-        "Under ten words.",
-        "Take up one word of theirs, then ask.",
-        "Ask it slowly and plainly.",
-    ),
-    "hint": (
-        "One question, under ten words.",
-        "Take up what they just said in three or four words, then ask.",
-        "Ask it the way you would ask yourself.",
-        "One short plain sentence, then the question.",
-        "Give their eyes one thing to do, then stop.",
-        "Ask it slowly, one thing to look at, nothing else.",
-        "Point at one spot on the board first, then ask.",
-    ),
     "found": (
         "Confirm in a few plain words by finishing their thought with the fact.",
         "Confirm it, then hand the position back to them.",
@@ -76,22 +34,6 @@ ANGLES: dict[str, tuple[str, ...]] = {
         "Let the pieces speak: say only what happens on the board.",
         "Say what the piece does there, in one plain sentence.",
         "Two very short sentences.",
-    ),
-    "close": (
-        "Tie the better move to how they looked this time.",
-        "Leave them with one small habit, said plainly.",
-        "Name the one question that would have caught it, and move on.",
-        "Say nothing about the mistake any more; point forward.",
-        "Say it in one breath, under ten words.",
-    ),
-    "end": (
-        "Say it as plainly as you can.",
-        "Start with the opponent.",
-        "Under ten words, then stop.",
-        "Say it like somebody reaching for their coat.",
-        "Start with how you feel about looking at it together now.",
-        "Say it as if it were already late in the evening.",
-        "Start with the offer, then the result.",
     ),
     "tell": (
         "Say it calmly, one thing at a time.",

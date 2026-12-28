@@ -107,3 +107,13 @@ def test_a_piece_where_one_move_takes_it(text, move):
 def test_my_own_rook_is_mine():
     [p] = words.read_pieces("it's my own rook", chess.Board("8/1pr4R/4k1p1/p3p1P1/B2b4/1K6/N7/8 b - - 0 36"), chess.WHITE)
     assert p.whose == "me" and p.squares == (chess.H7,)
+
+
+def test_the_right_squares_and_the_wrong_name():
+    """"Her knight on e5 takes my f3 pawn", and it is a knight that stands on f3. Which move they mean is clear all the same."""
+    b = chess.Board("r1bq1rk1/ppp1bpp1/3p3p/4n2n/4P2Q/1B3N2/PPPP1PPP/RNB1K2R b KQ - 3 10")
+    names = Names(chess.WHITE, "Rosa", "she", "her", "her")
+    for text in ("her knight on e5 takes my f3 pawn", "her knight takes my pawn on f3 with check"):
+        got = words.moves_in(text, [b], names)
+        assert [m.uci() for x in got for m in x.own_moves] == ["e5f3"] and not any(x.illegal for x in got) and got[0].miscalled == chess.PAWN, text
+    assert words.moves_in("her knight on g5 takes my f3 pawn", [b], names)[0].illegal

@@ -311,6 +311,6 @@ async def _rule(scene: Scene, said: str) -> bool:
         return await _say(scene, "piece_worth", "answer", n=n)
     entry = next(iter(glossary.find(said, 1)), None)
     if entry and (entry.exact or _WHAT_IS.search(said) and not _HERE.search(said) and not entry.more) and not words.read_squares(said):
-        await asked.say(scene, "answer", entry.text)
+        await asked.say(scene, "answer", scene.room.pick((entry.text, *entry.ways)))
         return True
     return False

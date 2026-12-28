@@ -166,7 +166,7 @@ async def test_it_is_clear_which_move_she_speaks_of():
 
 
 @pytest.mark.parametrize("text, id", [
-    ("how do i stop blundering?", "blunder"), ("is it good to trade pieces when i'm ahead?", "trade"), ("what should i do when i'm behind?", "behind"), ("should i resign?", "resigning"), ("what is the fried liver?", "fried_liver"),
+    ("how do i stop blundering?", "blunder"), ("is it good to trade pieces when i'm ahead?", "trade_or_not"), ("what does it mean to trade?", "trade"), ("how do i count who wins when everybody takes on one square?", "how_to_count"), ("what should i do when i'm behind?", "behind"), ("should i resign?", "resigning"), ("what is the fried liver?", "fried_liver"),
     ("how do i attack the king?", "attacking"), ("what is the kingside?", "wings"),
 ])
 async def test_everyday_questions_have_an_answer(text, id):

@@ -46,6 +46,13 @@ def test_every_pool_has_plain_lines_for_every_day():
         assert not [t for t in plain if re.search(r"\b(?:notebook|pencil|drawer|kettle|coffee|coat|furniture)\b", t)], kind
 
 
+def test_the_first_question_is_a_question():
+    """She asks before she tells: whatever the first line is, there is something in it to answer."""
+    pools = [k for k in compose.LINES if k == "ask" or k.startswith("ask_")]
+    assert len(pools) > 12
+    assert not [t for k in pools if k != "ask_precisely" for t in compose.LINES[k] if "?" not in t]
+
+
 def test_a_line_written_by_code_carries_no_mark():
     w = Writer(None, seed=3)
     for kind, pool in compose.LINES.items():

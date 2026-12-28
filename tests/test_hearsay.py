@@ -58,6 +58,20 @@ def test_doubt_means_silence(text):
     assert weigh(text, [AFTER, BEFORE], NAMES, "Your bishop on e5. What could take it?") is None
 
 
+def test_the_square_may_come_first():
+    b = chess.Board("r1bq1rk1/ppp1bpp1/3p3p/4n2n/4P2Q/1B3N2/PPPP1PPP/RNB1K2R b KQ - 3 10")
+    h = weigh("her knight on e5 takes my f3 pawn", [b], Names(chess.WHITE, "Rosa", "she", "her", "her"))
+    assert h and not h.true and h.fact == "On f3 stands your knight, not a pawn."
+
+
+@pytest.mark.parametrize("text", ["Oh wait, the knight on a7... no, the knight can just take my queen on b5, can't it?", "Oh, right, the knight on a7 was actually a pawn, my bad."])
+def test_what_they_put_right_themselves_needs_no_correction(text):
+    b = chess.Board("r1bqk1nr/ppp4p/5p2/1Qbpp3/3n1P2/6PB/PPPP3P/RNB1K1NR b KQkq - 5 9")
+    names = Names(chess.WHITE, "Rosa", "she", "her", "her")
+    assert weigh("the knight on a7 can take my queen", [b], names).fact == "On a7 stands Rosa's pawn, not a knight."
+    assert not (h := weigh(text, [b], names)) or h.true
+
+
 def test_the_other_side_of_the_board():
     b = chess.Board("6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1")
     n = Names(chess.BLACK, "Rosa", "she", "her", "her")

@@ -199,7 +199,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
 
 DANGER: dict[str, tuple[str, ...]] = {
     "loose": (
-        "It is about {it}.", "Look at {it}.", "The piece I mean is {it}.",
+        "It is about {it}.", "Look at {it}.", "The piece I mean is {it}.", "Let us talk about {it}.", "I am thinking of {it}.",
         "lost|The one to worry about is {it}.", "lost|Keep an eye on {it}.", "lost|{It} is the one that needs help.",
         "!lost|The piece to look at is {it}.", "!lost|Have a look at {it}.",
     ),
@@ -317,6 +317,8 @@ WHO: tuple[str, ...] = (
     "now|The piece to watch is {doer}.",
     "now|Watch {doer}.",
     "now|The move belongs to {doer}.",
+    "now|Keep your eye on {doer}.",
+    "now|Everything here turns on {doer}.",
     "!now|It starts with {doer}.",
     "!now|{Doer} begins.",
 )
@@ -331,6 +333,8 @@ WHO_ASK: tuple[str, ...] = (
     "check|Where could {doer} give check?",
     "What does {doer} attack from each square it can go to?",
     "Where would {doer} do the most damage?",
+    "Try {doer} on every square it can reach. Where does it hurt?",
+    "Where is the best square for {doer}, seen from {foe}'s chair?",
     "!lost|If you moved {doer} first, what would {foe} have to do?",
     "lost|Which move with {doer} would you like least?",
     "!lost|Which move with {doer} would {foe} like least?",
@@ -344,7 +348,7 @@ WHO_HIDDEN_ASK: tuple[str, ...] = (
     "What happens on {sq}, move by move?",
     "check|Which capture on {sq} is check as well?",
 )
-WHO_QUIET: tuple[str, ...] = ("It was a move with {better_piece}.", "The piece for it was {better_piece}.", "The better move belonged to {better_piece}.", "Look at {better_piece}.")
+WHO_QUIET: tuple[str, ...] = ("It was a move with {better_piece}.", "{Better_piece} could have done more.", "I was thinking of {better_piece}.", "The piece for it was {better_piece}.", "The better move belonged to {better_piece}.", "Look at {better_piece}.")
 WHO_QUIET_ASK: tuple[str, ...] = (
     "What is {better_piece} doing at the moment, and what could it do?",
     "Which squares can {better_piece} go to?",
@@ -378,9 +382,9 @@ CALM: tuple[str, ...] = (
 # The end of a line that is played out. {Who} is "You" or a name; {lost} and {got} are what each side has given.
 NO_RETAKE: tuple[str, ...] = ("{Who} cannot recapture.", "{Who} cannot take back there.", "There is nothing {who} can take back with.", "{Who} cannot take back.", "Nothing can take back there.", "No piece can recapture.")
 MATED: tuple[str, ...] = ("That ends the game.", "And that ends the game.", "Mate ends the game.")
-LOST: tuple[str, ...] = ("After that you have {lost} less.", "That leaves you {lost} down.", "When it is over, you have lost {lost}.")
-GOT: tuple[str, ...] = ("After that {foe} {has} {got} less.", "That leaves {foe} {got} down.", "When it is over, {foe} {has} lost {got}.")
-SWAPPED: tuple[str, ...] = ("You have given {lost} and got {got} for it.", "When it is over, you have given {lost} for {got}.", "That is {lost} of yours for {got}.")
+LOST: tuple[str, ...] = ("After that you have {lost} less.", "That leaves you {lost} down.", "When it is over, you have lost {lost}.", "That costs you {lost}.", "So you lose {lost}.", "In the end you have lost {lost}.", "The price is {lost}.")
+GOT: tuple[str, ...] = ("After that {foe} {has} {got} less.", "That leaves {foe} {got} down.", "When it is over, {foe} {has} lost {got}.", "That costs {foe} {got}.", "In the end {foe} {has} lost {got}.")
+SWAPPED: tuple[str, ...] = ("You have given {lost} and got {got} for it.", "When it is over, you have given {lost} for {got}.", "That is {lost} of yours for {got}.", "You get {got} for {lost}.", "In the end you have swapped {lost} for {got}.", "So you give {lost} and get {got}.")
 AFTER_ASK: tuple[str, ...] = (
     "Which of your moves would have dealt with that?",
     "Now that you have seen it: what would you change one move earlier?",

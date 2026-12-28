@@ -359,9 +359,10 @@ def _noun(words: list[Word], i: int, foe: str) -> tuple[int, Spoken] | None:
         elif w not in _ARTICLES and not (w == "own" and whose):
             break
         i += 1
-    if at(i) not in _KINDS:
+    word = at(i) if at(i) in _KINDS else at(i).removesuffix("'s")  # "his bishop's on the long diagonal"
+    if word not in _KINDS:
         return None
-    kind, end = _KINDS[at(i)], i + 1
+    kind, end = _KINDS[word], i + 1
     if _SQUARE.fullmatch(at(i + 2)) and at(i + 1) in ("on", "at", "from", "in"):
         where &= chess.BB_SQUARES[chess.parse_square(at(i + 2))]
         end = i + 3
@@ -444,6 +445,7 @@ class Mention:
     squares: tuple[chess.Square, ...] = ()  # the squares that are named
     after: tuple[chess.Move, ...] = ()  # moves named earlier in the same breath that have to be played first
     illegal: str = ""  # why it cannot be played, in plain words; empty when it can
+    miscalled: chess.PieceType | None = None  # what they call the piece that is taken, when another one stands there
 
     @property
     def move(self) -> chess.Move | None:
@@ -743,7 +745,9 @@ def read_moves(text: str, board: chess.Board, names: Names | None = None) -> lis
             if not last:
                 continue
             want = replace(want, target=chess.BB_SQUARES[last.to_square])
-        mention = None
+        mention, miscalled = None, None
+        if want.victim and chess.popcount(want.target) == 1 and not any(_moves(b, want) for s, _ in spots for b in (s, _passed(s)) if b):
+            miscalled, want = want.victim, replace(want, victim=None)  # "her knight takes my f3 pawn", and it is a knight that stands there: the move is clear all the same
         for spot, line in spots:
             other = _passed(spot)
             own = _moves(spot, want) if colour in (None, spot.turn) else ()
@@ -751,7 +755,7 @@ def read_moves(text: str, board: chess.Board, names: Names | None = None) -> lis
             if line and not own:
                 continue
             if own or foe:
-                mention = Mention(_span(words, want), whose, own, () if line else foe, _named(want), line)
+                mention = Mention(_span(words, want), whose, own, () if line else foe, _named(want), line, miscalled=miscalled)
                 if (move := mention.move) and (own or not line):
                     here = (spot if own else other).copy(stack=False)
                     last_side = here.turn

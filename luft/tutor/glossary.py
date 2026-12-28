@@ -16,6 +16,7 @@ class Entry:
     words: str  # a pattern that finds it in what the student says
     text: str  # what is true about it
     more: tuple[str, ...] = ()  # other ways to say it. An entry with these is said word for word: it is about her, and nothing may be added
+    ways: tuple[str, ...] = ()  # the same in other words, for the questions that come again and again
     exact: bool = False  # a rule of the game: said word for word, because half a rule is a wrong one
 
 
@@ -37,11 +38,22 @@ ENTRIES = (
     Entry("zwischenzug", r"zwischenzug|in[- ]between move|intermezzo", "An in-between move is a move, often a check, that you play before the capture everybody expects."),
     # values and counting
     Entry("values", r"\bworth\b|\bvalues?\b|points?\b.*(?:piece|queen|rook)|how (?:much|many points)|\bcounts? (?:for )?more\b|\bmore than (?:a|one|two|three) (?:pawn|knight|bishop|rook)s?\b", "Roughly: a pawn is one, a knight or a bishop three, a rook five, a queen nine. They are only a guide; what a piece can do on this board matters more."),
+    Entry("how_to_count", r"\bhow (?:do|to|should|can|would) (?:i |you |we |one )?count\b", "Count the attackers and the defenders of that square. Then go through it in order: who takes first, who takes back, each side with its cheapest piece first. Compare what is gone when the taking stops.", ways=(
+            "Say it out loud, capture by capture: who takes, what it takes, who takes back. Each side begins with its cheapest piece. When nobody wants to take any more, see who has lost more.",
+            "Two counts. First how many pieces of each side look at the square, then what they are worth. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one.",
+          ), exact=True),
     Entry("counting", r"how (?:do|to|should) (?:i|you) count|attackers|defenders", "On a square where pieces will be traded, count the attackers and the defenders, and look at the values: who takes first, who takes back, who is left. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one."),
+    Entry("trade_or_not", r"\b(?:should|shall|good|bad|better|when|is it|do i|do you|does it|must)\b.*\b(?:trad|swap|exchang)\w*\b.*\b(?:ahead|winning|better|behind|losing|worse|(?:up|down) (?:a|an|material|in))\b", "When you are ahead, yes: the fewer pieces there are, the more your extra one counts. When you are behind, keep the pieces on.", ways=(
+            "If you have more than the other side, trade. If you have less, do not. And trade pieces before pawns, because you need a pawn at the end.",
+            "Ahead, yes. Each trade makes your extra piece weigh more. Behind, no: you need something left to make trouble with.",
+          ), exact=True),
     Entry("trade", r"\btrad(?:e|es|ing)\b|swap", "When you are ahead, yes: the fewer pieces there are, the more your extra one counts. It also helps when you are being attacked. When you are behind, or when you are the one who attacks, keep the pieces on."),
     Entry("ahead", r"\b(?:i'?m|i am|when|if|being)\b.{0,14}\b(?:ahead|winning|up a)\b|\bconvert\b|\b(?:won|winning) position\b|\bwith an extra (?:piece|pawn|queen|rook|knight|bishop)\b", "When you are ahead, nothing has to happen quickly. Look first at what the other side can still do to you, trade pieces when you can, and then bring a pawn to the other end."),
     Entry("behind", r"\b(?:i'?m|i am|when|if|being)\b.{0,14}\b(?:behind|losing|worse|down a)\b|\blost position\b", "When you are behind, keep the pieces on and keep asking questions: checks, threats, things that can go wrong. At this level games turn round all the time, as long as the other side has to think."),
-    Entry("blunder", r"\bblunder\w*\b.*\b(?:stop|avoid|less|how|why|check)\b|\b(?:stop|avoid|how|prevent)\b.*\b(?:blunder\w*|hang(?:ing)? (?:my )?pieces|losing (?:my )?pieces|careless\w*|oversights?)\b|\bblunder check\b", "Two looks before you let go of a piece. First at the square it lands on: who can take it there? Then at the square it leaves: what was it protecting? Most accidents happen in one of these two places."),
+    Entry("blunder", r"\bblunder\w*\b.*\b(?:stop|avoid|less|how|why|check)\b|\b(?:stop|avoid|how|prevent)\b.*\b(?:blunder\w*|hang(?:ing)? (?:my )?pieces|losing (?:my )?pieces|careless\w*|oversights?)\b|\bblunder check\b", "Two looks before you let go of a piece. First at the square it lands on: who can take it there? Then at the square it leaves: what was it protecting? Most accidents happen in one of these two places.", ways=(
+            "Two questions before you let go of a piece: who can take it where it lands, and what did it guard where it stood? That catches most of them.",
+            "First find your move, then ask what the other side would take after it, and only then play it. It costs five seconds.",
+          ), exact=True),
     Entry("attacking", r"\bhow\b.*\battack\b.*\bkings?\b|\bhow\b.*\bking'?s? attack\b|\battack (?:the|a|his|her) (?:castled )?king\b.*\bhow\b", "Count helpers: bring more pieces to his king than he has around it. Open a line for them, with a pawn if you must, and keep your own king safe before you start. A queen alone is not an attack."),
     Entry("resigning", r"\b(?:should|when)\b.*\bresign\w*\b|\bresigning\b", "At your level, seldom. A queen behind is not lost against somebody who loses queens as well. Resign when you no longer want to look at it, and not before."),
     # rules
@@ -62,16 +74,28 @@ ENTRIES = (
     # thinking
     Entry("think", r"how (?:do|should|to) (?:i|you)? ?think|what should i (?:look|think)|thought process|calculate|calculat", "Start with the other side: what does their last move want? Then look at checks, captures and threats, yours and theirs. Pick two or three moves worth thinking about, follow each until nothing can be taken any more, and look once more at the whole board before you let go."),
     Entry("cct", r"checks,? captures", "Checks, captures, threats: look at these first, in that order, for both sides. They are the moves that force something, so they are the ones that hurt."),
-    Entry("no_plan", r"\b(?:what|how)\b.*\b(?:don'?t|do not|no|without|haven'?t|can'?t (?:find|think of|see|make))\b.{0,20}\b(?:plan|idea what to (?:do|play))\b|\bwhat\b.*\b(?:don'?t|do not) know what to (?:do|play)\b", "Then look for your worst piece, the one that does the least, and find it a better square. That is a plan, and a good one most of the time.", exact=True),
+    Entry("no_plan", r"\b(?:what|how)\b.*\b(?:don'?t|do not|no|without|haven'?t|can'?t (?:find|think of|see|make))\b.{0,20}\b(?:plan|idea what to (?:do|play))\b|\bwhat\b.*\b(?:don'?t|do not) know what to (?:do|play)\b", "Then look for your worst piece, the one that does the least, and find it a better square. That is a plan, and a good one most of the time.", ways=(
+            "Ask each of your pieces what it is doing. The one without an answer gets a better square. That is a plan.",
+            "Then do small useful things: a knight nearer to the middle, a rook on an open file, an escape square for the king. A plan often turns up on the way.",
+          ), exact=True),
     Entry("plan", r"\bplans?\b|don'?t know what to do|no idea what to do", "When nothing is being attacked, look for your worst piece and find it a better square. That is a plan, and a good one most of the time."),
     Entry("time", r"time (?:trouble|control)|how long should i|clock|blitz|bullet|rapid", "At your level slower games teach more. Fifteen minutes with a few seconds per move is a good length: enough time to look at the reply before every move."),
     Entry("improve", r"get better|improve|practi[cs]e|study|train", "Three things help most at this level: play slower games, look at your own mistakes afterwards, and solve easy puzzles often rather than hard ones rarely."),
     Entry("tilt", r"tilt|losing streak|keep losing", "After two losses in a row, stop. The third game is played by your anger, and it plays badly."),
     # openings
-    Entry("first_move", r"\b(?:best|good) (?:first|opening|starting) move\b|\bfirst move\b.*\b(?:best|good|play)\b|\bwhat should i (?:play|open with|start with) (?:first|as white|on move one)\b", "One of the two pawns in the middle, two squares forward. It takes a place in the centre and lets a bishop out in the same move.", exact=True),
+    Entry("first_move", r"\b(?:best|good) (?:first|opening|starting) move\b|\bfirst move\b.*\b(?:best|good|play)\b|\bwhat should i (?:play|open with|start with) (?:first|as white|on move one)\b", "One of the two pawns in the middle, two squares forward. It takes a place in the centre and lets a bishop out in the same move.", ways=(
+            "King's pawn or queen's pawn, two squares. Both take room in the middle and open the way for a bishop.",
+            "Begin in the middle: one of the two centre pawns, two squares forward. Neither of them is wrong.",
+          ), exact=True),
     Entry("fianchetto", r"fianch?et+o", "A fianchetto is a bishop next to the corner: the knight's pawn goes one square forward and the bishop takes its place. From there it looks along the longest diagonal.", exact=True),
-    Entry("play_black", r"\b(?:what|which|good|best|easy|simple|recommend\w*|suggest\w*)\b.*\b(?:opening|defen[cs]e|play)s?\b.*\b(?:as|with|for) black\b|\b(?:as|with|for) black\b.*\b(?:what|which|good|best|easy|simple)\b.*\b(?:opening|defen[cs]e|play)", "With Black, answer the king's pawn with yours, to e5, and the queen's pawn with yours, to d5. Then knights, bishops, castle. You need nothing more for a long time.", exact=True),
-    Entry("play_white", r"\b(?:what|which) openings? (?:should|could|can|do|would|must) (?:i|you|we)\b|\b(?:good|best|easy|easiest|simple) openings?\b|\b(?:recommend|suggest)\w*\b.*\bopenings?\b|\bopenings? (?:to|should i) (?:learn|play)\b", "The Italian, for now: king's pawn two squares, knight to f3, bishop to c4, then castle. Every move does something, and there is little to learn by heart.", exact=True),
+    Entry("play_black", r"\b(?:what|which|good|best|easy|simple|recommend\w*|suggest\w*)\b.*\b(?:opening|defen[cs]e|play)s?\b.*\b(?:as|with|for) black\b|\b(?:as|with|for) black\b.*\b(?:what|which|good|best|easy|simple)\b.*\b(?:opening|defen[cs]e|play)", "With Black, answer the king's pawn with yours, to e5, and the queen's pawn with yours, to d5. Then knights, bishops, castle. You need nothing more for a long time.", ways=(
+            "Meet the king's pawn with your king's pawn, and the queen's pawn with your queen's pawn. Then bring out the knights and bishops and castle. That will do for a long time.",
+            "Take your share of the middle: e5 against the king's pawn, d5 against the queen's pawn. Then the pieces come out and the king goes to safety. The names can wait.",
+          ), exact=True),
+    Entry("play_white", r"\b(?:what|which) openings? (?:should|could|can|do|would|must) (?:i|you|we)\b|\b(?:good|best|easy|easiest|simple) openings?\b|\b(?:recommend|suggest)\w*\b.*\bopenings?\b|\bopenings? (?:to|should i) (?:learn|play)\b", "The Italian, for now: king's pawn two squares, knight to f3, bishop to c4, then castle. Every move does something, and there is little to learn by heart.", ways=(
+            "King's pawn two squares, then knight to f3, bishop to c4, and castle. It is called the Italian, and it is enough for a long time.",
+            "Try the Italian. King's pawn, king's knight, king's bishop to c4, castle: four moves, and your king is safe and two pieces are out.",
+          ), exact=True),
     Entry("opening", r"\bopenings?\b|first moves|start the game", "In the opening put a pawn in the centre, bring out knights and bishops, castle, and connect the rooks. Move each piece once if you can, and leave the queen at home for a while."),
     Entry("center", r"cent(?:er|re)", "The centre is the four squares in the middle: d4, e4, d5 and e5. Pieces that stand there, or look at it, reach both sides of the board quickly."),
     Entry("development", r"develop", "Development means bringing your pieces from their first squares to places where they do something. A piece at home does not take part in the game."),

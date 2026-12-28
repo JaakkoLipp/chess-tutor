@@ -38,11 +38,12 @@ from luft.tutor.speak import Brief
 HANDS_OVER = (r"\b(?:your (?:move|turn)|try (?:it |that )?again|have another (?:go|look|try)|what (?:now|next|instead)|what (?:would|will|do|could) you play|go on|play on)\b", "do not hand the move back to them yet")
 
 _PIECES = re.compile(r"\b(?:queen|rook|bishop|knight|pawn)\b")
+_TAGGED = re.compile(r"(?:\b(?:\w+n't (?:it|he|she|they)|right|yes|yeah|no|huh)|,? is (?:it|that))\W*$", re.I)
 _IS_THAT_IT = re.compile(r"^\W*(?:(?:is|was|isn'?t|wasn'?t) (?:that|it|this)\b.{0,12}\b(?:it|right|correct|the one)|(?:am i|i'?m) right)\W*$", re.I)
 _COSTS = re.compile(r"\b(?:los(?:e|es|ing|t)|for free|for nothing|gone|down a|win(?:s|ning)?|costs?)\b", re.I)
 _FOR_FREE = re.compile(r"\b(?:for free|for nothing|undefended|unprotected|nothing (?:protects|can)|no ?body (?:protects|can)|(?:can'?t|cannot|couldn'?t|not) (?:even )?(?:take (?:it |him |her )?back|recapture|retake))\b", re.I)
 _ON_CHESS = re.compile(r"\b(?:kings?|queens?|rooks?|bishops?|knights?|pawns?|pieces?|squares?|board|check|mate|moves?|moved|tak(?:e|es|en|ing)|took|threat\w*|attack\w*|protect\w*|guard\w*|defend\w*|pin\w*|fork\w*|trap\w*|saw|see|seen|look\w*|miss\w*|forgot|[a-h][1-8])\b", re.I)
-LOOKED = re.compile(r"\b(whether|safe|unsafe|protect\w*|defend\w*|guard\w*|count\w*|threat\w*|reply|answer|(?:can|could|would|will|might) (?:he|she|they|it|\w+ (?:take|capture|check|hit))|"
+LOOKED = re.compile(r"\bcheck(?:ed|ing) (?:if|whether|what|which|who|where|that|for|all|every|each)\b|\b(?:his|her|their|(?!it's|that's|what's|let's|there's)\w+'s) (?:\w+ )?(?:king|queen|rook|bishop|knight|pawn|piece)s? (?:can|could|would|might|will)\b|\b(whether|safe|unsafe|protect\w*|defend\w*|guard\w*|count\w*|threat\w*|reply|answer|(?:can|could|would|will|might) (?:he|she|they|it|\w+ (?:take|capture|check|hit))|"
                     r"(?:what|where) (?:he|she|they|it|\w+)(?:'s|'d|'ll)? (?:can|could|would|will|wants?|does|do|threatens?|take\w*)|(?:he|she|they) (?:take|can|could|would)|instead of|this time)\b|"
                     r"\b(?:look\w*|check\w*|watch\w*|saw|see\w*|think\w*|thought) (?:at |about |of |on )?(?:all )?(?:his|her|their|the opponent'?s?|(?!it's|that's|what's|let's|there's)\w+'s) \w+", re.I)
 
@@ -372,7 +373,7 @@ class Moment(Scene):
             self.past, text = alike, compose.echo(alike, room.rng, said)
         elif self.v.kind == "allowed" and self.v.idea.id != "quiet" or self.v.plain:
             self.past = next((m for m in memory.similar(room.store, self.v.plain or self.v.idea.id, self.game) if m.foe), None)
-            text = compose.connect(self.past, room.rng, said) if self.past else ""
+            text = (compose.connect_late if closing else compose.connect)(self.past, room.rng, said) if self.past else ""
         if not self.past:
             return ""
         room.recalled.add(self.game)
@@ -417,14 +418,14 @@ class Moment(Scene):
             if not a or not (a.targets or a.striker):
                 return await talk.reply(self, replace(heard, intent="chat"))
             heard, slip = right, h.fact
-        if h and h.true and h.mine and not self.missed and self.level < 3:  # it is so, and it is their own side of the board again
+        if h and h.true and h.mine and not self.missed and self.level < 3 and not answers.has_it(self.v, heard, self.who, self.level >= 2):  # it is so, and it is their own side of the board again
             return await self._hint(heard, first=self._fresh_line("so_it_is"))
         back = answers.takes_back(self.v, heard.text, self._asked_back)
         if back and not answers.complete(self.v, back[1], answers.parts(self.v, back[1]), self.level >= 2):
             return await self._takes_back(*back)
         a = await answers.assess(self.room.llm, self.v, heard, self._truth(), shown=self.level >= 2, names=self.who)
         if a.verdict == "found":
-            return await self._found(heard, barred=a.barred, slip=slip)
+            return await self._found(heard, barred=a.barred, slip=slip or self._miscalled(heard))
         if slip:
             return await self._half(a, slip) or await talk.reply(self, replace(heard, intent="chat", hearsay=h))
         if a.barred and not self.missed:
@@ -464,6 +465,14 @@ class Moment(Scene):
             return h.meant.rstrip("."), h.fact
         right, wrong = chess.square_name(blow.from_square), chess.square_name(h.ghost[1])
         return h.said.replace(wrong, right).rstrip("."), f"{self.who.foe}'s {chess.piece_name(h.ghost[0])} is on {right}, not on {wrong}."
+
+    def _miscalled(self, heard: Heard) -> str:
+        """"Her knight takes my f3 pawn": the right move, and it is a knight that stands on f3."""
+        board, blow = answers.scene(self.v)
+        if blow is None or not any(x.miscalled and blow in x.own_moves for x in heard.mentions) or (there := board.piece_type_at(blow.to_square)) is None:
+            return ""
+        called = next(x.miscalled for x in heard.mentions if x.miscalled and blow in x.own_moves)
+        return f"On {chess.square_name(blow.to_square)} stands {'your' if board.color_at(blow.to_square) == self.who.you else self.who.foe + chr(39) + 's'} {chess.piece_name(there)}, not a {chess.piece_name(called)}."
 
     async def _whose(self, kind: chess.PieceType, square: chess.Square) -> None:
         """"My pawn on d4 takes it back", and the pawn on d4 is black. Nothing else is worth saying before they have seen that."""
@@ -626,17 +635,19 @@ class Moment(Scene):
         they have said that, too. And what there is to play out for it."""
         board, reply = answers.scene(self.v)
         if slip:  # the move is right, and something they say with it is not
-            return f"{self._fresh_line('found_half' if board.is_capture(reply) else 'found_half_move', piece=chess.piece_name(board.piece_type_at(reply.from_square)))} {slip}", []
-        yes = self._fresh_line("found_alone" if alone else "found_asked" if heard and "?" in heard.text else "found")
+            more, plays = self._what_follows(heard) if self.v.idea.ply == 2 else ("", [])
+            return f"{self._fresh_line('found_half' if board.is_capture(reply) else 'found_half_move', piece=chess.piece_name(board.piece_type_at(reply.from_square)))} {slip} {more}".strip(), plays
+        guessed = bool(heard) and self.stage == "hint" and "?" in heard.text and bool(answers.guesses(heard.text)) and not answers.by_move(self.v, heard)
+        yes = self._fresh_line("found_guess", piece=chess.piece_name(board.piece_type_at(reply.from_square))) if guessed else self._fresh_line("found_alone" if alone else "found_asked" if heard and "?" in heard.text else "found")
         first, _, rest = blow.text.partition(". ")
         if heard:
             low, falls = heard.text.lower().replace("\u2019", "'"), set(_PIECES.findall(rest.lower()))
             told = falls and all(p in low for p in falls) and (self.v.idea.id != "pin" or "pin" in low)
-            if told or blow.data["proof"][-1][0] == "no_retake" and _FOR_FREE.search(low):
+            if self.v.idea.id == "fork" and self.v.idea.ply == 0:
+                more = self._hits_too(low)
+                rest = rest if more is None else more
+            elif told or blow.data["proof"][-1][0] == "no_retake" and _FOR_FREE.search(low):
                 rest = ""
-            elif self.v.idea.id == "fork" and self.v.idea.ply == 0:
-                hit = self._not_named(low)
-                rest = f"It also attacks {words.join(hit)}." if hit else rest
             if not answers.names_it(self.v, heard):  # they are right, and it is not clear that they see all of it
                 rest = f"{first.rstrip('.')}. {rest}".strip()
         elif alone:
@@ -644,14 +655,23 @@ class Moment(Scene):
         rest, plays = (rest, []) if rest else self._what_follows(heard)
         return f"{yes} {rest}".strip(), plays
 
-    def _not_named(self, low: str) -> list[str]:
-        """What a fork hits besides the pieces they have named themselves. Nothing when they have named none of them."""
+    def _hits_too(self, low: str) -> str | None:
+        """What a fork hits besides the pieces they have named themselves: "" when that was all, None when they have named none."""
         board, reply = answers.scene(self.v)
         after = board.copy()
         after.push(reply)
-        hit = [t for t in self.v.idea.targets if after.piece_type_at(t) not in (None, chess.KING)]
-        left = [t for t in hit if chess.piece_name(after.piece_type_at(t)) not in low]
-        return [words.piece_at(after, t, self.who) for t in left] if len(left) < len(hit) else []
+        hit, left = [t for t in self.v.idea.targets if after.piece_type_at(t) not in (None, chess.KING)], []
+        for t in hit:
+            kind, square = chess.piece_name(after.piece_type_at(t)), chess.square_name(t)
+            where = re.findall(rf"\b{kind} (?:on|at) ([a-h][1-8])\b", low)
+            if kind in low and (not where or square in where):
+                continue
+            left.append(t)
+            if where and chess.parse_square(where[0]) not in after.attacks(reply.to_square):  # "my knight on g5", and it is the other one
+                return f"It is {words.piece_at(after, t, self.who)} that it attacks as well, not the one on {where[0]}."
+        if left and len(left) == len(hit):
+            return None
+        return f"It also attacks {words.join([words.piece_at(after, t, self.who) for t in left])}." if left else ""
 
     def _what_follows(self, heard: Heard | None) -> tuple[str, list[dict]]:
         """The move they have found is only the beginning, or nothing in it says what it costs."""
@@ -664,8 +684,13 @@ class Moment(Scene):
     def _asks_more(self, heard: Heard) -> bool:
         """Is there a question in it that is not the answer itself, put as a question?"""
         boards = (self.after, self.v.board)
-        asked = [s for s in re.split(r"(?<=[.?!])\s+", heard.text) if s.endswith("?") and len(s.split()) > 2 and not _IS_THAT_IT.search(s)]
+        asked = [s for s in re.split(r"(?<=[.?!])\s+", heard.text) if s.endswith("?") and len(s.split()) > 2 and not _IS_THAT_IT.search(s) and not self._more_of_it(s)]
         return not all(answers.has_it(self.v, replace(heard, text=s, mentions=words.moves_in(s, boards, self.who)), self.who, True) for s in asked)
+
+    def _more_of_it(self, s: str) -> bool:
+        """"And it's hitting my rook too, isn't it?" That is the rest of the answer, and no question."""
+        got = answers.parts(self.v, s)
+        return bool(got.targets or got.striker) and bool(_TAGGED.search(s.replace("\u2019", "'")))
 
     async def _was_it_seen(self, heard: Heard) -> None:
         if heard.intent in ("takeback", "play_on", "quiet", "goal", "resign"):

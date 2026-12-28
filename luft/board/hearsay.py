@@ -39,6 +39,8 @@ _AIMS = re.compile(r"^(?:(?:i (?:think|guess|suppose|bet|believe)|maybe|perhaps|
 _NAMES_ONE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn)\b", re.I)
 _PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
 
+_TAKEN_BACK = re.compile(r"^\W*(?:(?:oh|um+|uh+|wait|hang on|hold on|sorry|actually|well)\W+)*(?:no|nope|scratch that|i mean|not that one|that's wrong|or rather)\b\W+\w", re.I)
+_BACK_TO_FRONT = re.compile(r"\b((?:my|your|his|her|their|the|\w+'s) )([a-h][1-8])[- ](king|queen|rook|bishop|knight|pawn)\b", re.I)  # "my f3 pawn"
 _WHERE = re.compile(r"(?:\b(my|your|his|her|their|the|\w+'s) )?\b(king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I)
 
 
@@ -62,7 +64,10 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
     if not boards:  # in the lobby, with no game open
         return None
     spoken_of = {(x := m.group(0)).lower(): re.sub(r"^(?:Your|His|Her|Their|The)\b", lambda w: w.group(0).lower(), x) for m in _PIECE_ON.finditer(before)}
-    for raw in sentences(text.replace("\u2019", "'")):
+    raws = sentences(_BACK_TO_FRONT.sub(r"\1\3 on \2", text.replace("\u2019", "'")))
+    for raw, following in zip(raws, [*raws[1:], ""], strict=True):
+        if _TAKEN_BACK.match(following):  # "the knight on a7... no, the knight can take my queen"
+            continue
         for part in re.split(r";|\s+[\u2013\u2014-]\s+|,\s+(?:but|and|so)\s+", raw):
             said = _TAIL.sub("", _LEAD.sub("", part.strip(" ,?!.\u2026"))).strip(" ,")
             if (aim := _AIMS.match(said)) and _NAMES_ONE.search(aim[2]):
@@ -119,6 +124,8 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
         if any(p and p.piece_type == kind and colour in (None, p.color) for p in there) or any(_can_get(b, side, kind, square) for b in boards for side in chess.COLORS if colour in (None, side)):
             continue
         p, piece, on, meant, other = there[0], chess.piece_name(kind), chess.square_name(square), "", None
+        if p and re.search(rf"^\W*(?:was|were|is|are|'s|it's)\b(?: \w+)? (?:an?|my|your|his|her|their) (?:\w+ )?{chess.piece_name(p.piece_type)}\b", said[m.end():], re.I):
+            continue  # "the knight on a7 was actually a pawn": they have put it right themselves
         if p is None:
             fact = f"There is no {piece} on {on}."
             if len(real := [s for c in chess.COLORS if colour in (None, c) for s in boards[0].pieces(kind, c)]) == 1:  # it can only be that one

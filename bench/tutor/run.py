@@ -86,7 +86,8 @@ class Evening:
             top = self.room.top
             shown = [c["fen"] for b in m["beats"] for c in b["cues"] if "fen" in c]
             here = [top.view().board.fen(), *([top.v.board.fen(), top.after.fen()] if top.name == "moment" else [])]
-            self.talk += [{"who": "maren", "text": b["text"], "by": b["by"], "act": m["act"], "scene": top.name, "fens": [*here, *shown]} for b in m["beats"]]
+            of = lambda text: [f.fen for f in getattr(top, "facts", ()) if f.fen and f.text in text]  # noqa: E731  "You have lost a knight": that is so at the end of the line
+            self.talk += [{"who": "maren", "text": b["text"], "by": b["by"], "act": m["act"], "scene": top.name, "fens": [*here, *shown, *of(b["text"])]} for b in m["beats"]]
         elif m["t"] == "error":
             self.talk.append({"who": "error", "text": m["text"], "act": "", "scene": self.room.top.name})
 

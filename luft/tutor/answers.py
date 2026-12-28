@@ -44,9 +44,11 @@ _PLAIN = {k: re.compile(v, re.I) for k, v in {
 # "Her bishop can just take it", "he takes it with the pawn": they say who does it.
 _KIND = r"(?:king|queen|rook|bishop|knight|pawn)"
 _THEIR = r"(?:his|her|their|the|that|a|one of (?:his|her|their)|\w+'s)"
-_STRIKES = r"(?:tak(?:e|es|ing)|captur(?:e|es|ing)|grab(?:s|bing)?|win(?:s|ning)?|get(?:s|ting)?|eat(?:s|ing)?|snap(?:s|ping)?|hit(?:s|ting)?|attack(?:s|ing)?|fork(?:s|ing)?)"
+_STRIKES = r"(?:tak(?:e|es|ing)|captur(?:e|es|ing)|grab(?:s|bing)?|win(?:s|ning)?|get(?:s|ting)?(?! (?:in|into|to|out|there|back|away|near|close\w*|up|down|off|on|rid|better|worse|some|more)\b)|eat(?:s|ing)?|snap(?:s|ping)?|hit(?:s|ting)?|attack(?:s|ing)?|fork(?:s|ing)?)"
 _LOOKS = r"(?:(?:look|star|point|aim|eye)(?:s|e|es|ing)? (?:\w+ )?(?:at|on)|see(?:s|ing)?|reach(?:es|ing)?|cover(?:s|ing)?|guard(?:s|ing)?|watch(?:es|ing)?|protect(?:s|ing)?|gets? to)"
 _HAND = re.compile(rf"\b({_THEIR} {_KIND}s?(?:,? (?:or|and) (?:{_THEIR} )?{_KIND}s?)*)(?:'s|'ll|'d)?(?: (?:on|from|at|along|over) (?:the )?\w+)?(?: (?:\w+ ){{0,3}}?)(?:{_STRIKES}|{_LOOKS})\b|\b{_STRIKES}\b[^.?!;,]*? with ({_THEIR} {_KIND})\b", re.I)
+
+_HAND_THEN = re.compile(rf"(?:^|[.?!;\u2026\u2013\u2014,]\s*)(?:(?:oh|um+|uh+|ugh|hm+|ah|well|so|and|ok(?:ay)?|yeah|yes|no|wait|right)\b[\s,.]*)*({_THEIR} (?!king){_KIND})(?:'s)?\b[^.?!;]{{0,45}}?(?:,|\s[\u2013\u2014-])\s*(?:and |so )?(?:it|he|she|that)(?:'s|'ll| is| can| could| will)? (?:just |right |already |simply |still |now )*(?:{_STRIKES}|{_LOOKS}|lined up)\b", re.I)  # "his bishop's on the diagonal, it's looking at my rook"
 
 # The same as a sentence about the other side: "it can just take her", "something of his grabs the knight". Nothing they tell
 # about their own hand ("I just took it"), and nothing that happened before.
@@ -188,8 +190,9 @@ def _sentences(text: str) -> list[str]:
 
 
 # "Um, maybe his knight?", "is it the bishop?", "Maybe she just takes my queen?"
-_WELL = r"^\W*(?:(?:um+|uh+|oh|hm+|er+|so|well|okay|ok|sorry|honestly|i (?:don'?t|do not) (?:know|see(?: it)?)|idk|dunno|no idea|(?:i'?m )?not sure|or|and|then|i guess|i mean)\b[\s,.:\u2026-]*)*"
-_BARE = re.compile(rf"{_WELL}(?:(?:maybe|perhaps|possibly|probably|is it|is that|could it be|would it be|it'?s|it is|it must be|about)\b\s*(?:it'?s |about )?)*(?:the|that|this|my|his|her|their|\w+'s|one of (?:my|his|her|their)) (?:other )?{_KIND}s?(?: (?:on|at) [a-h][1-8])?(?:,? (?:then|maybe|right|again|i guess|i think|or something))?\W*$", re.I)
+_WELL = r"^\W*(?:(?:my (?:best )?guess (?:is|would be)|um+|uh+|oh|hm+|er+|so|well|okay|ok|sorry|honestly|i (?:don'?t|do not) (?:know|see(?: it)?)|idk|dunno|no idea|(?:i'?m )?not sure|or|and|then|i guess|i mean)\b[\s,.:\u2026-]*)*"
+_BARE = re.compile(rf"{_WELL}(?:(?:maybe|perhaps|possibly|probably|is it|is that|could it be|would it be|it'?s|it is|it must be|about)\b\s*(?:it'?s |about )?)*(?:the|that|this|my|his|her|their|\w+'s|one of (?:my|his|her|their|the)) (?:other )?{_KIND}s?(?: (?:on|at) [a-h][1-8])?"
+                   rf"(?: (?:right |just )?(?:in front of|next to|beside|behind|near|around|by) (?:my|his|her|their|the) {_KIND})?(?:,? (?:then|maybe|right|again|i guess|i think|or something))?(?:,? (?:since|because|cause|as(?! well\b)) [^.?!]*)?\W*$", re.I)
 _PREY = re.compile(rf"{_WELL}(?:maybe |perhaps |probably |(?:can|could|does|will|is) )?(?:he|she|they|\w+)(?:'s| is| can| could| might| will| would|'ll|'d)? ?(?:just |simply |maybe |only )?(?:tak(?:e|es|ing)|attack(?:s|ing)?|want(?:s|ing)?|hit(?:s|ting)?|win(?:s|ning)?|get(?:s|ting)?|grab(?:s|bing)?) my {_KIND}\b[^.?!]{{0,24}}\W*$", re.I)
 
 
@@ -198,10 +201,17 @@ def guesses(text: str) -> list[str]:
     return [s for s in _sentences(text.replace("\u2019", "'")) if _BARE.search(s) or _PREY.search(s)]
 
 
+def _before_i(m: re.Match) -> str:
+    """"Her bishop takes on f6, and I take back": the first half is an answer of its own."""
+    own = [x.start() for x in re.finditer(r"\b(?:i|we)\b", m.group(0), re.I)]
+    return m.group(0)[: own[-1] if own else 0]
+
+
 def hands(v: Verdict, heard: Heard) -> set[chess.PieceType]:
     """The pieces that do the taking, in their words. "The knight takes" can be one of their own; then it does not count."""
-    mine = {v.board.piece_type_at(m.from_square) for x in heard.mentions for m in x.own_moves}
-    said = [m.group(1) or m.group(2) for m in _HAND.finditer(heard.text.replace("\u2019", "'"))]
+    mine = {v.board.piece_type_at(m.from_square) for x in heard.mentions if re.search(_KIND, heard.text[slice(*x.span)], re.I) for m in x.own_moves}
+    text = RETAKES.sub(_before_i, heard.text.replace("\u2019", "'"))  # what they would take back with is their own
+    said = [m.group(1) or m.group(2) for m in _HAND.finditer(text)] + [m.group(1) for m in _HAND_THEN.finditer(text)]
     kinds = [(chess.PIECE_NAMES.index(k.lower().rstrip("s")), bool(_BELONGS.match(words))) for words in said for k in re.findall(rf"\b{_KIND}s?\b", words, re.I)]
     return {kind for kind, theirs in kinds if theirs or kind not in mine}
 
@@ -239,9 +249,8 @@ def takes_back(v: Verdict, text: str, asked: bool = False) -> tuple[Back, str] |
     after = board.copy(stack=False)
     after.push(blow)
     kind, nothing, rest = next((chess.PIECE_NAMES.index(g.lower()) for g in m.groups() if g), None) if m else None, False, text
-    if m:  # "her bishop takes on f6, and I take back": the first half is an answer of its own
-        own = [x.start() for x in re.finditer(r"\b(?:i|we)\b", m.group(0), re.I)]
-        rest = text[: m.start() + (own[-1] if own else 0)] + text[m.end():]
+    if m:
+        rest = text[: m.start()] + _before_i(m) + text[m.end():]
     if asked and kind is None:
         kind, nothing = _their_own(v, board, blow, text), bool(_NOTHING.search(text))
         if kind is None and not (m or nothing or _SOMETHING.search(text)):
@@ -252,6 +261,8 @@ def takes_back(v: Verdict, text: str, asked: bool = False) -> tuple[Back, str] |
 
 def _their_own(v: Verdict, board: chess.Board, blow: chess.Move, text: str) -> chess.PieceType | None:
     """The first piece they name that can only be one of their own, or that they call their own."""
+    if m := re.search(rf"\bwith (?:an?|the|my|one of my) (?:own |other |[a-h][- ]?)?({_KIND})s?\b", text, re.I):
+        return chess.PIECE_NAMES.index(m.group(1).lower())
     for p in words.read_pieces(text, board, v.board.turn):
         own = [s for s in p.squares if board.color_at(s) == v.board.turn and s != blow.to_square]
         if p.whose == "me" and (own or not p.squares) or not p.whose and own and len(own) == len(p.squares):

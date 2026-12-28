@@ -92,7 +92,7 @@ def positions(moves: str) -> list[chess.Board]:
 
 def board_errors(r: dict) -> list[str]:
     """What is true neither on the boards she was talking about nor, when she speaks of an old game, in that game."""
-    out, general = [], {e.text for e in ENTRIES}
+    out, general = [], {text for e in ENTRIES for text in (e.text, *e.ways)}
     for t in r["talk"]:
         if t["who"] != "maren":
             continue

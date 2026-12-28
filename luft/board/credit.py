@@ -36,7 +36,10 @@ def credit(v: Verdict, reasons: Iterable[str], names: Names, words: str = "") ->
             case "attack" | "king":
                 if after.is_check():
                     return "credit_check", {}
+                spoken = {k for k in chess.PIECE_NAMES[1:] if re.search(rf"\b{k}s?\b", words, re.I)} - {piece}
                 hits = [s for s in after.attacks(m.to_square) if after.color_at(s) == foe and s != striker and (VALUE[after.piece_type_at(s)] > VALUE[after.piece_type_at(m.to_square)] or not after.is_attacked_by(foe, s))]
+                if spoken and not any(chess.piece_name(after.piece_type_at(s)) in spoken for s in hits):
+                    continue  # they were after something else
                 if reason == "attack" and hits:
                     s = max(hits, key=lambda s: (chess.piece_name(after.piece_type_at(s)) in words.lower(), VALUE[after.piece_type_at(s)]))
                     return "credit_attacks", {"piece": chess.piece_name(after.piece_type_at(m.to_square)), "target": chess.piece_name(after.piece_type_at(s)), "foe": names.foe}

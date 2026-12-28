@@ -490,3 +490,26 @@ async def test_after_erasing_she_has_never_met_them(analyst):
     assert d.room.settings["name"] == "" and d.room.settings["pace"] == 0.9
     assert {"t": "log", "entries": []} in d.got
     assert "Maren" in d.last  # she says who she is, as on the first day
+
+
+async def test_the_whole_answer_ends_the_hints(analyst):
+    """Both sentences are from talks. She said "You see that right" to the first one and "Which move with that knight would you like least?" to the second."""
+    for fen, played, words in (
+        ("r2k3r/p1pp3p/bp6/2b2p1P/2q3p1/3N2B1/1P2RPP1/3Q1RK1 w - - 1 25", "f1e1", "Oh wait \u2014 the queen can just take on d3, can't she. My knight's sitting there and I completely missed her."),
+        ("r1bq1rk1/ppp1bpp1/3p3p/4n2n/4PQ2/1B3N2/PPPP1PPP/RNB1K2R w KQ - 2 10", "f4h4", "Oh wait, her knight on e5 takes my f3 pawn and that's check on my king."),
+        ("rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2", "g7g6", "Oh. The queen on h5 could just take the pawn on e5, and that's check on my king. And it's hitting my rook on h8 too, isn't it?"),
+    ):
+        d = Desk(analyst)
+        await _talk_about(d, fen, played, "it looked ok I guess")
+        assert d.room.top.stage == "hint"
+        await d.say(words)
+        assert "found" in d.acts and d.room.top.stage in ("split", "retry"), (words, d.last)
+        told = " ".join(b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"])
+        assert "f3 pawn" not in words or "On f3 stands your knight, not a pawn." in told and "takes your queen on h4" in told  # the slip, and what the check was for
+
+
+async def test_a_fork_hits_the_knight_they_did_not_mean(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "r1bqk2r/pp3ppp/2nbpn2/1Np5/3pP3/1B1P1N2/PPP2PPP/R1BQK2R w KQkq - 2 8", "f3g5", "just moved it")
+    await d.say("Queen to a5 is check, and it hits my knight on g5 too.")
+    assert "found" in d.acts and any("knight on b5" in b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"]), d.last

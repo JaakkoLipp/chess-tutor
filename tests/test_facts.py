@@ -9,6 +9,7 @@ import chess
 import pytest
 import replay
 
+from luft.board import hints
 from luft.board.facts import line_facts, mistake_facts, point, position_facts, safe_because, taken_back, why_it_holds
 from luft.board.model import VALUE, Fact, Line, Names
 
@@ -427,7 +428,7 @@ def test_a_line_is_told_until_it_is_decided():
         "Your king steps away to d8.",
         "Rosa's knight takes your rook on a8.",
     ]
-    assert facts[-1].text in ("After that you have a rook less.", "That leaves you a rook down.", "When it is over, you have lost a rook.")
+    assert facts[-1].text in [t.format(lost="a rook") for t in hints.LOST]
     assert facts[-1].data["count"] is True
 
 
