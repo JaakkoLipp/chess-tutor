@@ -9,19 +9,24 @@ import asyncio
 
 import chess
 
-from luft.board.model import MATE_GAIN, Idea, Line, Verdict
+from luft.board.model import Idea, Line, Verdict
 from luft.board.motifs import LONGEST_MATE, find_idea
 
 # Win chance given away, in points of 0-100. The same lines Lichess draws.
 LABELS = ((15.0, "blunder"), (10.0, "mistake"), (5.0, "inaccuracy"))
 AS_GOOD = 2.0  # this close to the engine's first choice there is nothing to teach
+DECIDED = 90.0  # won or lost either way: giving away a bit of that is never a mistake
 ENOUGH = 6  # half moves a line needs before we try to explain it
+A_PIECE = 3
 
 
-def label(drop: float) -> str:
+def label(before: float, after: float) -> str:
+    drop = before - after
     if drop <= AS_GOOD:
         return "best"
-    return next((name for line, name in LABELS if drop >= line), "good")
+    name = next((name for line, name in LABELS if drop >= line), "good")
+    decided = after >= DECIDED or before <= 100 - DECIDED
+    return "inaccuracy" if decided and name in ("mistake", "blunder") else name
 
 
 async def follow(analyst, board: chess.Board, line: Line, nodes: int | None = None) -> Line:
@@ -43,54 +48,62 @@ async def follow(analyst, board: chess.Board, line: Line, nodes: int | None = No
     return Line(tuple(moves), line.cp, line.mate)
 
 
-def _turned(line: Line) -> tuple[int | None, int | None]:
-    """The same score from the other side."""
-    return (None if line.cp is None else -line.cp), (None if line.mate is None else -line.mate)
-
-
-async def _after(analyst, board: chess.Board, move: chess.Move, nodes: int | None) -> tuple[Line, Line]:
+async def _play(analyst, board: chess.Board, move: chess.Move, nodes: int | None) -> tuple[Line, Line]:
     """The best answer to `move`, and the line that starts with `move`, scored for the side that plays it."""
     after = board.copy(stack=False)
     after.push(move)
     if after.is_checkmate():
-        return Line((), None, 0), Line((move,), None, 1)
+        return Line((), mate=0), Line((move,), mate=1)
     if after.is_game_over():
         return Line((), 0), Line((move,), 0)
     reply = await analyst.best(after, nodes)
-    cp, mate = _turned(reply)
-    if mate is not None and mate > 0:
-        mate += 1
-    return reply, Line((move, *reply.moves), cp, mate)
+    cp, mate = reply.cp, reply.mate
+    if mate is not None:
+        mate = 1 - mate if mate <= 0 else -mate  # one more move for the side that is mating
+    return reply, Line((move, *reply.moves), None if cp is None else -cp, mate)
 
 
 async def judge(analyst, board: chess.Board, move: chess.Move, nodes: int | None = None) -> Verdict:
     """How good was `move` in `board`, and what is the idea behind the damage."""
-    lines, (reply, played) = await asyncio.gather(analyst.lines(board, 3, nodes), _after(analyst, board, move, nodes))
+    if move not in board.legal_moves:
+        raise ValueError(f"{move} is not a legal move in {board.fen()}")
+    lines, (reply, played) = await asyncio.gather(analyst.lines(board, 3, nodes), _play(analyst, board, move, nodes))
+    best = list(lines)
+    if best[0].moves[0] == move:
+        # The engine's own choice. Looked at one move deeper it may be worth a little less, and that is not the student's fault.
+        before, name = played.win, "best"
+    else:
+        before = max(best[0].win, played.win)
+        name = label(before, played.win)
+        if name not in ("best", "good"):
+            # Before we call it a mistake, the better move gets the same close look as the one that was played.
+            best[0] = (await _play(analyst, board, best[0].moves[0], nodes))[1]
+            before = max(best[0].win, played.win)
+            name = label(before, played.win)
+
     after = board.copy()
     after.push(move)
-    others = [line for line in lines if line.moves[0] != move]
-    best = list(lines)
-    if lines[0].moves[0] == move:
-        before = max([played.win] + [line.win for line in others])
-        verdict = "best"
+    kind, standing = "allowed", None
+    if name in ("best", "good"):
+        idea = find_idea(after, reply)
     else:
-        before = max(lines[0].win, played.win)
-        if label(before - played.win) not in ("best", "good"):
-            # Before we call it a mistake, look at the better move just as closely as at the one that was played.
-            _, better = await _after(analyst, board, lines[0].moves[0], nodes)
-            best[0] = better
-            before = max(better.win, played.win)
-        verdict = label(before - played.win)
-    idea, kind = find_idea(after, reply) if reply.moves else Idea("quiet"), "allowed"
-    standing = None
-    if verdict not in ("best", "good"):
-        reply = await follow(analyst, after, reply, nodes)
-        best[0] = await follow(analyst, board, best[0], nodes)
-        idea = find_idea(after, reply) if reply.moves else Idea("quiet")
-        walked_past = find_idea(board, best[0])
-        if idea.gain < 1 <= walked_past.gain:
-            idea, kind = walked_past, "missed"
-    return Verdict(board, move, before, played.win, verdict, tuple(best), reply, idea, kind, standing)
+        reply, best[0] = await follow(analyst, after, reply, nodes), await follow(analyst, board, best[0], nodes)
+        idea, chance = find_idea(after, reply), find_idea(board.copy(stack=False), best[0])
+        if chance.gain > idea.gain and idea.gain < A_PIECE:
+            idea, kind = chance, "missed"
+        elif idea.gain >= 1:
+            threat = await standing_threat(analyst, board, nodes)
+            if threat and _same_blow(after, reply, idea, *threat):
+                standing = threat[1]
+    return Verdict(board, move, before, played.win, name, tuple(best), reply, idea, kind, standing)
+
+
+def _same_blow(after: chess.Board, reply: Line, idea: Idea, threat: Line, before: Idea) -> bool:
+    """Is what the opponent does now what they were already threatening?"""
+    if threat.moves[0] == reply.moves[0]:
+        return True
+    hurt = {s for s in idea.targets if after.color_at(s) != after.turn and after.piece_type_at(s) != chess.KING}
+    return before.id == idea.id and bool(hurt & set(before.targets))
 
 
 async def standing_threat(analyst, board: chess.Board, nodes: int | None = None) -> tuple[Line, Idea] | None:
@@ -101,7 +114,7 @@ async def standing_threat(analyst, board: chess.Board, nodes: int | None = None)
     passed.push(chess.Move.null())
     if passed.is_game_over():
         return None
-    line = await analyst.best(passed, nodes)
-    line = await follow(analyst, passed, line, nodes)
+    passed = chess.Board(passed.fen())  # without the pass in its history
+    line = await follow(analyst, passed, await analyst.best(passed, nodes), nodes)
     idea = find_idea(passed, line)
-    return (line, idea) if idea.gain >= 1 or idea.gain == MATE_GAIN else None
+    return (line, idea) if idea.gain >= 1 else None

@@ -28,12 +28,16 @@ _PRAISE_OK = re.compile(r"\b(?:as well|might as well|well before|how well|very w
 _EMOJI = re.compile("[\U0001f000-\U0001faff☀-➿]")
 _CONTRAST = re.compile(r"\b(?:is|was|it'?s|that'?s|are)(?:n'?t| not)\b[^.?!]{0,60}[,;—–-]+ ?(?:it'?s|it is|but|that'?s)\b", re.I)
 
+_NOT_THE_FOE = re.compile(r"\b(?:me to (?:do|play|move|answer|reply|take)|my (?:next )?(?:move|reply|turn)|I (?:take|capture|castle|reply)|against me)\b", re.I)
+
 _PIECE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn|piece)(s?)\b", re.I)
 _SQUARE = re.compile(r"\b[a-h][1-8]\b", re.I)
 _NUMBER = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I)
 _WHO = re.compile(r"\b(?:his|her|their|hers|theirs|he|she|they|him|them|pekka|rosa|tomasz|ines|kwame|birgit|anton|leila|sorin|mei|black|white|the \w+(?=')|\w+'s)\b", re.I)
 _WORD = re.compile(r"[a-z<>']+")
-_DULL = set("a an and as at be but by can do for from had has have if in is it its me my no not of on one or our so that the then there this to up was we were what when where which who will with would you your <p> <s> <n> <w>".split())  # noqa: SIM905
+_DULL = set("a an and as at be but by can do for from had has have if in is it its me my no not of on one or our so that the then there this to up was we were what when where which who will with would you your <p> <s> <n> <w> "
+            # telling what moves on a board takes the same few verbs every time; that is no tic
+            "take takes taken go goes move moves moved play plays played check mate back after before still".split())  # noqa: SIM905
 
 
 def template(text: str) -> list[str]:
@@ -55,9 +59,9 @@ def repeats(text: str, recent: list[str]) -> str | None:
     words = template(text)
     for age, old in enumerate(recent):
         before = template(old)
-        if len(words) >= 3 and words[:3] == before[:3] and age < 15:
+        if len(words) >= 3 and words[:3] == before[:3] and age < 15 and any(w not in _DULL for w in words[:3]):
             return " ".join(text.split()[:3])
-        if len(words) >= 2 and words[:2] == before[:2] and age < 3:
+        if len(words) >= 2 and words[:2] == before[:2] and age < 3 and any(not w.startswith("<") for w in words[:2]):
             return " ".join(text.split()[:2])
         shared = _grams(words, 4 if age < 12 else 5) & _grams(before, 4 if age < 12 else 5)
         if shared:
@@ -80,6 +84,8 @@ def check(text: str, recent: list[str], praise: bool = False, questions: int = 1
         out.append(f"too long: say it in at most {words} words")
     if m := _CONTRAST.search(text):
         out.append(f'"{m.group(0)}": say what it is, not what it is not')
+    if m := _NOT_THE_FOE.search(text):
+        out.append(f'"{m.group(0)}": you are the tutor beside the board, not the opponent')
     if phrase := repeats(text, recent):
         out.append(f'you used "{phrase}" recently; open and phrase it differently')
     return out

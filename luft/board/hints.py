@@ -1,0 +1,356 @@
+"""The words of the hint ladder: what a coach says and asks at each step, for every idea.
+
+Placeholders, so that one sentence serves both when the student is hit and when they walked past a chance of their own:
+{H} is the side that profits ("Rosa" or "you"), {V} the side that suffers, {Hs} and {Vs} are "Rosa's" and "your".
+{a_move}, {a_piece} belong to H ("one enemy move" / "one of your moves"), {something}, {one} to V ("one of your pieces").
+{it} is the piece in danger, {sq} its square, {them} all pieces that get hit, {doer} the piece that does it.
+
+A sentence may only be used when it is true: words before a "|" are conditions that facts.py has checked on the board
+("check|Which checks could {H} give?"), "!" means not. Nothing at step 1 names a square, the piece that strikes or the
+piece that falls.
+"""
+
+from __future__ import annotations
+
+import zlib
+
+# ---------------------------------------------------------------- step 1: the idea in general words
+
+IDEA: dict[str, tuple[str, ...]] = {
+    "loose": (
+        "now alone !pawn !mate|{One} can simply be taken, and nothing protects it.",
+        "now alone !pawn !mate|{One} is attacked and stands there without a protector.",
+        "now alone pawn !mate|Something small can be taken, and nothing protects it.",
+        "now !alone cheaper !mate|{One} is protected, but {H} can take it with something worth less.",
+        "now !alone !cheaper outnumbered !mate|{One} is attacked more often than it is protected.",
+        "now !alone !cheaper !outnumbered !mate|{One} does not have enough protection.",
+        "alone mate at_once|{One} has no protector, and the move that takes it is mate.",
+        "alone mate !at_once|{One} has no protector, and once it is taken {Vs} king does not get away.",
+        "!alone mate|{One} can be taken, and {Vs} king does not get away afterwards.",
+        "!now !mate|{One} ends up without enough protection a little later.",
+    ),
+    "fork": (
+        "now check|{A_move} gives check and attacks something else at the same time.",
+        "now !check two|{A_move} can attack two things at once.",
+        "now !check !two|{A_move} can attack several things at once.",
+        "!now|After one move to prepare it, {a_piece} attacks two things at once.",
+    ),
+    "pin": (
+        "guard standing|{One} looks like a protector, but it may not move: {Vs} king stands behind it.",
+        "guard !standing|{One} will look like a protector, but it may not move then, because {Vs} king is behind it.",
+        "!guard standing|{One} is not free to move, because {Vs} king stands behind it.",
+        "!guard !standing now|{One} stands on one line with {Vs} king, and {a_move} can make use of that.",
+        "!guard !standing !now|{One} can be tied to {Vs} king, so that it is no longer free to move.",
+    ),
+    "skewer": (
+        "king now|{Vs_} king and {another} stand on one line, and the king is in front.",
+        "king !now|{Vs_} king can be driven onto one line with {another}, and then the king is in front.",
+        "!king|Two of {Vs} pieces can be attacked along one line, the more valuable one in front.",
+    ),
+    "backrank": (
+        "shut_in|{Vs_} king has no way forward, because its own pieces stand in front of it.",
+        "!shut_in|{Vs_} king can end up at the edge of the board with no way forward.",
+    ),
+    "mate": (
+        "at_once|This is not about a piece: {a_move} ends the game.",
+        "!at_once|This is not about a piece: {Vs} king can be caught by force.",
+    ),
+    "discovered": ("{A_piece} can step aside and open the line for another one behind it.",),
+    "trapped": ("{One} can be attacked and then has no safe square to go to.",),
+    "defender": (
+        "taken|{One} protects something important, and {H} can take that protector.",
+        "!taken|{One} protects something important, and {H} can lure that protector away.",
+    ),
+    "promotion": (
+        "lost|There can soon be a new queen on the board, and it will not be yours.",
+        "!lost|There can soon be a new queen on the board, and it would be yours.",
+    ),
+    "quiet": (
+        "No piece gets lost here. The move just makes your position worse.",
+        "There is no trick in this one. Your position simply gets harder to play.",
+    ),
+}
+
+IDEA_ASK: dict[str, tuple[str, ...]] = {
+    "loose": (
+        "alone !pawn|Go round {Vs} pieces one by one. Which of them has no protector?",
+        "What could {H} take right now?",
+        "alone !pawn|If every one of {Vs} pieces had to point at the one that looks after it, which could not?",
+        "Which captures are there for {H}, and what could {V} take back afterwards?",
+        "!alone|Which of {Vs} pieces is protected, but perhaps not well enough?",
+        "!alone|If {H} started taking, who would be ahead when it stops?",
+        "outnumbered|Where on the board is something attacked by more than one piece?",
+        "lost|If you turned the board round, which capture would you look at first?",
+        "!lost|Which capture did you look at before you chose, and which one not?",
+    ),
+    "fork": (
+        "Which two of {Vs} pieces could be attacked from one and the same square?",
+        "check|Which checks could {H} give, and what else would each of them touch?",
+        "If {H} could put a piece anywhere, where would it hurt twice?",
+        "lost|Take the enemy pieces one by one. Which of them has a square from which it sees a lot?",
+        "!lost|Take your own pieces one by one. Which of them has a square from which it sees a lot?",
+        "If two things are attacked at once, how many of them can one move save?",
+    ),
+    "pin": (
+        "Follow the lines that lead to {Vs} king. What stands on them?",
+        "Which of {Vs} pieces has the king right behind it?",
+        "guard|Is every piece that seems to protect something really allowed to move?",
+        "guard|If {H} came close, which of {Vs} pieces would take, and may it?",
+        "!guard|Which of {Vs} pieces could not walk away if it were attacked?",
+        "Which of {Hs} pieces work along whole lines, and where do those lines end?",
+    ),
+    "skewer": (
+        "Which of {Vs} pieces stand on one line with each other, or can be brought onto one?",
+        "If the piece in front had to move, what would be standing there behind it?",
+        "Which of {Hs} pieces work along whole lines?",
+        "king check|Which checks could {H} give, and what comes into view when the king steps aside?",
+        "!king|Which attack could {V} only answer by moving something big?",
+        "What would {H} see if one of {Vs} pieces were lifted off the board?",
+    ),
+    "backrank": (
+        "If {Vs} king were in check along the edge, where could it go?",
+        "shut_in|What stands directly in front of {Vs} king, and is that good or bad for it?",
+        "Is anybody watching the row where {Vs} king lives?",
+        "Which of {Hs} pieces could get to that edge of the board?",
+        "How would {Vs} king get some air?",
+    ),
+    "mate": (
+        "check|Which checks could {H} give?",
+        "Which squares around {Vs} king could it still use?",
+        "If {Vs} king had to run, which way would it go?",
+        "How many of {Hs} pieces can get near {Vs} king, and how many of {Vs} pieces can help it?",
+        "What is the most forcing move {H} could play?",
+        "Leave the material aside for a moment. How safe is {Vs} king?",
+    ),
+    "discovered": (
+        "Which of {Hs} pieces has another one behind it on the same line?",
+        "If one of {Hs} pieces stepped aside, what would the one behind it see?",
+        "What is at the far end of {Hs} long lines?",
+        "Which piece could move with a threat of its own and open something at the same time?",
+        "What would change on the board if one of {Hs} pieces were not there?",
+    ),
+    "trapped": (
+        "For each of {Vs} pieces: if it were attacked, where would it go?",
+        "Which of {Vs} pieces has the fewest squares?",
+        "If {H} attacked something now, what could not get away?",
+        "Which of {Vs} pieces would you move first to give it more room?",
+        "Which squares around {Vs} pieces are already taken or covered?",
+    ),
+    "defender": (
+        "Which of {Vs} pieces has a job it cannot leave?",
+        "If one of {Vs} pieces disappeared, what would fall next?",
+        "Who protects what on {Vs} side?",
+        "taken|Which protector could {H} take?",
+        "!taken|Which protector could {H} lure away?",
+        "What is holding {Vs} position together?",
+    ),
+    "promotion": (
+        "Which piece on the board could still turn into another one?",
+        "If {H} had a few moves in a row, what would they lead to?",
+        "Count the steps: who gets to the other side first?",
+        "What could still be done to hold it up?",
+        "What is {H} really playing for here?",
+    ),
+    "quiet": (
+        "What was the piece doing before it moved, and who does that now?",
+        "Which of your pieces is doing the least at the moment?",
+        "What would {foe} like to play next?",
+        "Which squares did this move give up?",
+        "If you could move one of your pieces to any square, which one and where?",
+        "Whose pieces have more room, and what could you do about it?",
+    ),
+}
+
+# ---------------------------------------------------------------- step 2: what is in danger
+
+DANGER: dict[str, tuple[str, ...]] = {
+    "loose": ("It is about {it}.", "What is in danger is {it}."),
+    "fork": ("two|The two things are {them}.", "!two|What gets hit is {them}."),
+    "pin": (
+        "standing|{It} may not leave its line, because {Vs} king stands behind it.",
+        "!standing now|{It} and {Vs} king stand on one line.",
+        "!standing !now|It is about {it} and {Vs} king.",
+    ),
+    "skewer": ("now|{Them} stand on one line.", "!now|It is about {them}."),
+    "backrank": (
+        "shut_in|{Vs_} king on {king} cannot step forward: every square in front of it is taken by its own pieces.",
+        "!shut_in|It is about {Vs} king, and it happens at the edge of the board.",
+    ),
+    "mate": (
+        "stuck|{Vs_} king on {king} has no square it could go to.",
+        "!stuck|{Vs_} king on {king} has {n_squares} it could go to.",
+    ),
+    "discovered": ("What gets hit is {them}.",),
+    "trapped": ("It is about {it}.",),
+    "defender": ("What falls in the end is {it}.",),
+    "promotion": ("It happens on the {file}-file.",),
+    "quiet": ("The better move was played {area}.",),
+}
+
+DANGER_ASK: dict[str, tuple[str, ...]] = {
+    "loose": (
+        "How many pieces protect {it}, and how many could take it?",
+        "Which of {Hs} pieces can reach {sq}?",
+        "Start at {sq} and look outwards along every line. What do you meet?",
+        "Suppose it gets taken on {sq}. What could {V} take back?",
+        "What would you have to change so that {it} is safe?",
+    ),
+    "fork": (
+        "two|From which square could both be attacked at once?",
+        "!two|From which square could all of that be attacked at once?",
+        "What kind of piece could attack {them} at the same time?",
+        "now|Which of {Hs} pieces could do that with its next move?",
+        "king check two|If {Vs} king is in check, what happens to the other one?",
+        "If you could save only one of them, which would it be?",
+    ),
+    "pin": (
+        "standing|What would happen to {Vs} king if {it} moved away?",
+        "Which of {Hs} pieces work along lines like that one?",
+        "guard|What does {it} seem to protect, and can it really do that?",
+        "!guard !standing|What could come onto that line?",
+        "!guard|If {it} were attacked there, what could it still do?",
+        "What would you need to put in between, and what would that change?",
+    ),
+    "skewer": (
+        "Which of {Hs} pieces could come onto that line?",
+        "What is left behind when the one in front steps aside?",
+        "From which side could that line be attacked?",
+        "What would have to stand between them and the attacker?",
+    ),
+    "backrank": (
+        "Which piece of {Hs} could give check along that edge?",
+        "What could {V} put in between, and would it hold?",
+        "Which pawn could give {Vs} king a square, if there were time?",
+        "Who is protecting that row at the moment, if anyone?",
+    ),
+    "mate": (
+        "check|Which check takes away what is left?",
+        "Which of {Hs} pieces already aim at the squares around {king}?",
+        "What could {V} do against a check there: run, take, or put something in between?",
+        "Which squares next to {king} are blocked by {Vs} own pieces?",
+        "Who could help {Vs} king, and how fast?",
+    ),
+    "discovered": (
+        "Which line leads to {them}, and what stands on it now?",
+        "Which of {Hs} pieces would strike if the one in front of it stepped aside?",
+        "Where could the piece in front go to make things worse?",
+        "What would you do if that line opened?",
+    ),
+    "trapped": (
+        "Where could {it} go if it were attacked?",
+        "Which of the squares around {it} are safe?",
+        "What could {H} attack it with?",
+        "What would you have to move to give it a way out?",
+    ),
+    "defender": (
+        "Which of {Vs} pieces protects {it}?",
+        "What happens to {it} if its protector is gone?",
+        "taken|Can the protector itself be taken?",
+        "!taken|What could make the protector leave its post?",
+        "Who else could look after {it}?",
+    ),
+    "promotion": (
+        "Who gets there first, and who could stop it?",
+        "How many moves does it take to reach the last rank?",
+        "What could {V} put in the way?",
+        "Is {Vs} king close enough to help?",
+    ),
+    "quiet": (
+        "Which part of the board does {foe} look at?",
+        "Which of your pieces could be placed better?",
+        "What would you do if you could take the move back and play another one?",
+        "What does {foe} have to do next, and can you make that harder?",
+    ),
+}
+
+# ---------------------------------------------------------------- step 3: who does it, or the question that finds it
+
+WHO: tuple[str, ...] = (
+    "now|It is {doer} that does it.",
+    "!now|It starts with {doer}.",
+)
+# The square was already named, so naming the piece too would give the whole move away.
+WHO_HIDDEN: tuple[str, ...] = (
+    "one_taker|Exactly one of {Hs} pieces can take on {sq}.",
+    "!one_taker|{N_takers} of {Hs} pieces can take on {sq}.",
+)
+WHO_ASK: tuple[str, ...] = (
+    "Which squares can {doer} reach in one move?",
+    "check|Where could {doer} give check?",
+    "What does {doer} attack from each square it can go to?",
+    "!lost|If you moved {doer} first, what would {foe} have to do?",
+    "lost|Which move with {doer} would you like least?",
+    "!lost|Which move with {doer} would {foe} like least?",
+)
+WHO_HIDDEN_ASK: tuple[str, ...] = (
+    "Which of {Hs} pieces can move to {sq}?",
+    "far|Look from {sq} along the {way}. Who is at the other end?",
+    "!far|Who stands close enough to reach {sq}?",
+    "Name every piece of {Hs} that sees {sq}. Which one would you use?",
+    "What happens on {sq}, move by move?",
+    "check|Which capture on {sq} is check as well?",
+)
+WHO_QUIET: tuple[str, ...] = ("The better move was made by {better_piece}.",)
+WHO_QUIET_ASK: tuple[str, ...] = (
+    "What is {better_piece} doing at the moment, and what could it do?",
+    "Which squares can {better_piece} go to?",
+    "If {better_piece} moved, what would it look at from there?",
+    "What would {foe} like less: a move with {better_piece}, or the one you played?",
+)
+
+# ---------------------------------------------------------------- questions around the ladder
+
+PLAYED_ASK: tuple[str, ...] = (
+    "What was this move meant to do?",
+    "What do you expect {foe} to answer?",
+    "Which other move did you look at?",
+    "What did you see first when it was your turn?",
+    "What does the piece do on its new square that it could not do before?",
+    "If {foe} did nothing, what would you play next?",
+)
+STANDING_ASK: tuple[str, ...] = (
+    "What did {foe}'s last move do?",
+    "Before you moved: what would {foe} have played if you had passed?",
+    "Did you see it when it was your turn, or only now?",
+    "What did {foe} want, one move ago?",
+)
+AFTER_ASK: tuple[str, ...] = (
+    "Which of your moves would have dealt with that?",
+    "Now that you have seen it: what would you change one move earlier?",
+    "Could you have stopped it, and with how many different moves?",
+    "What would you look for next time, before you let go of the piece?",
+    "Where would you have had to look to see it coming?",
+)
+
+# ---------------------------------------------------------------- choosing
+
+
+def usable(options: tuple[str, ...], flags: set[str]) -> list[str]:
+    """The sentences whose conditions hold."""
+    out = []
+    for text in options:
+        needs, bar, rest = text.partition("|")
+        if not bar:
+            out.append(text)
+        elif all((need[1:] not in flags) if need[0] == "!" else (need in flags) for need in needs.split()):
+            out.append(rest)
+    return out
+
+
+def pick(options: list[str], seed: str, n: int = 1) -> list[str]:
+    """`n` of them, always the same ones for the same position, but not the same ones in every position."""
+    if not options:
+        return []
+    start = zlib.crc32(seed.encode()) % len(options)
+    turned = options[start:] + options[:start]
+    return [x for x in options if x in turned[:n]] if n > 1 else turned[:1]
+
+
+def fill(text: str, words: dict[str, str]) -> str:
+    """Put the words in. {One} is {one} with a capital, {Vs_} is {Vs} with a capital."""
+    values = dict(words)
+    for key, value in words.items():
+        capital = value[:1].upper() + value[1:]
+        values.setdefault(key[:1].upper() + key[1:], capital)
+        values[key + "_"] = capital
+    return text.format(**values)

@@ -129,8 +129,8 @@ def notes(store: Store, kind: str, limit: int = 3) -> list[Memory]:
 _DAY = re.compile(r"\b(?:on |last |this )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 _PAST = re.compile(
     r"\b(yesterday|earlier today|this morning|last (?:week|time|month|game|session|lesson)|(?:a|one|two|three|four|five|six|\d+) (?:days?|weeks?|months?|games?) ago|"
-    r"the other day|same (?:\w+ ){0,3}(?:as|problem|mistake|thing|story)|(?:once|yet) again|again|(?:second|third|fourth|fifth) time|twice|"
-    r"you (?:always|never|often|usually|tend to|keep)|every time|as before|(?:in|from) (?:your|our) (?:last|previous|earlier)|back when|we (?:saw|talked|worked|looked))\b", re.I)
+    r"the other day|same (?:\w+ ){0,3}(?:problem|mistake|thing|story|pattern) (?:as|again)|same (?:\w+ ){0,3}as (?:on|last|in (?:your|the)|yesterday|earlier)|(?:once|yet) again|(?:this|that|it|happens?|happened) again|(?:second|third|fourth|fifth) time|twice|"
+    r"you (?:always|never|often|usually|tend to|keep)|every time|(?:in|from) (?:your|our) (?:last|previous|earlier)|back when|we (?:saw|talked|worked|looked))\b", re.I)
 _COUNT = re.compile(r"\b(two|three|four|five|six|seven|eight|nine|ten|\d+) (?:of your |of the |of our )?(?:last \w+ )?(games?|times)\b", re.I)
 
 
