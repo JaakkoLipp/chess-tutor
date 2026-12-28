@@ -54,3 +54,8 @@ def test_visitors_bring_a_position_of_their_own(who):
             seen.append(fen)
         assert len(set(seen)) == len(fens)  # none comes twice before all have been played
     assert banter.hello(store, who, rng, table=True) in banter.LINES[who]["table"]
+
+
+def test_everybody_has_something_to_say_to_a_game_that_is_given_to_them():
+    for who, lines in banter.LINES.items():
+        assert lines["given"] and not set(lines["given"]) & set(lines["won"]), who

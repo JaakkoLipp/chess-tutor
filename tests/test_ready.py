@@ -335,3 +335,10 @@ async def test_can_he_block_it(text, answer):
     board = chess.Board("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9")
     found = look_up(text, board, Names(chess.WHITE, "Tomasz", "he", "him", "his"))
     assert (found.text if found else None) == answer
+
+
+@pytest.mark.parametrize(("text", "answered"), [("who has the centre?", True), ("how many pawns are in the centre?", True), ("Maybe she just grabs the pawn in the middle?", False), ("I wanted a pawn in the centre", False)])
+async def test_the_centre_is_asked_about_and_not_only_named(text, answered):
+    board = chess.Board("r1bqk2r/1pp1nppp/1p1p1n2/1P6/4P1N1/2PP4/P4PPP/RN1QKB1R b KQkq - 1 10")
+    found = look_up(text, board, Names(chess.WHITE, "Ines", "she", "her", "her"))
+    assert (found is not None and found.text == "You have a pawn there, on e4. Ines has no pawn there.") == answered

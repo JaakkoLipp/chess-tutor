@@ -105,3 +105,20 @@ def test_a_piece_does_not_take_its_own_side():
 @pytest.mark.parametrize("text", ["i went further past the bishop to f6", "my knight on d5 was hanging", "is my bishop safe?", "the bishop on g4 takes the knight on f6", "his queen is pinned"])
 def test_without_a_board_there_is_nothing_to_weigh(text):
     assert weigh(text, [], NAMES) is None
+
+
+FAR_ROOK = chess.Board("8/1pr4R/4k1p1/p3p1P1/B2b4/1K6/N7/8 b - - 0 36")
+PEKKA = Names(chess.WHITE, "Pekka", "he", "him", "his")
+
+
+@pytest.mark.parametrize("text", ["He can just not move the rook.", "he can simply not take it with the rook", "he doesn't have to move his rook"])
+def test_what_he_may_leave_undone_is_no_claim_about_the_board(text):
+    assert weigh(text, [FAR_ROOK], PEKKA) is None
+    assert weigh("He cannot move the rook.", [FAR_ROOK], PEKKA).true is False
+
+
+@pytest.mark.parametrize("text", ["nothing's actually pointing at my rook, is it?", "Nothing is looking at my rook.", "nothing attacks my rook, does it?", "there is nothing aimed at my rook",
+                                  "He's got his knight and bishop over there but nothing's actually pointing at my rook, is it?"])
+def test_nothing_looks_at_it_means_nothing_attacks_it(text):
+    h = weigh(text, [FAR_ROOK], PEKKA)
+    assert h and not h.true and h.fact == "Your rook on h7 is attacked by Pekka's rook on c7."

@@ -329,6 +329,7 @@ class Spoken:
 
 _ARTICLES = _set("the a an this that these those other your one of light dark squared square colored coloured -")
 _LIGHT, _DARK = chess.BB_LIGHT_SQUARES, chess.BB_DARK_SQUARES
+_MIDDLE = chess.BB_CENTER  # "the pawn in the middle"
 _KINGSIDE = chess.BB_FILE_E | chess.BB_FILE_F | chess.BB_FILE_G | chess.BB_FILE_H
 
 
@@ -350,6 +351,8 @@ def _noun(words: list[Word], i: int, foe: str) -> tuple[int, Spoken] | None:
             where &= _LIGHT
         elif w in ("dark", "black"):
             where &= _DARK
+        elif w in ("middle", "central", "centre", "center") and at(i + 1) in _KINDS:
+            where &= _MIDDLE
         elif w in ("kingside", "king's", "queenside", "queen's") and at(i + 1) in _KINDS:
             where &= _KINGSIDE if w[0] == "k" else ~_KINGSIDE
         elif _SQUARE.fullmatch(w) and at(i + 1) in _KINDS:
@@ -372,6 +375,9 @@ def _noun(words: list[Word], i: int, foe: str) -> tuple[int, Spoken] | None:
     elif len(at(i + 1)) == 1 and at(i + 1) in "abcdefgh" and (_SQUARE.fullmatch(at(i + 2)) or at(i + 2) in _TAKES):
         where &= chess.BB_FILES["abcdefgh".index(at(i + 1))]  # "knight b d2"
         end = i + 2
+    elif at(i + 1) in ("in", "on") and at(i + 2) == "the" and at(i + 3) in ("middle", "centre", "center"):
+        where &= _MIDDLE
+        end = i + 4
     return end, Spoken((words[start].start, words[end - 1].end), kind, whose, where)
 
 
@@ -458,9 +464,10 @@ def definite(mentions: Iterable[Mention], board: chess.Board, foe: bool | None =
     """The move they name on this board. "Push a pawn somewhere" names none, because it leaves the square open.
     `foe`: only moves of the other side (True) or only their own (False)."""
     for x in mentions:
-        moves = [m for m in (*(x.own_moves if foe is not True else ()), *(x.foe_moves if foe is not False else ())) if m in board.legal_moves]
-        if moves and len({m.to_square for m in moves}) == 1:
-            return moves[0]
+        for said in (*((x.own_moves,) if foe is not True else ()), *((x.foe_moves,) if foe is not False else ())):
+            moves = [m for m in said if m in board.legal_moves]
+            if moves and len({m.to_square for m in said}) == 1:  # "one of his captures", and only one of them is left on this board: that names none
+                return moves[0]
     return None
 
 
@@ -486,6 +493,7 @@ class _Want:
     crown: chess.PieceType = chess.QUEEN
     back: bool = False  # takes back: on the square of the capture before
     vague: bool = False  # not precise enough to be called illegal
+    push: bool = False  # a pawn that goes straight on
     other: _Want | None = None  # a second way to read the same words ("bxc3")
 
 
@@ -493,6 +501,7 @@ _SKIP = _set("""can could would will just then simply might may should to have h
     now probably really actually still trying try tries tried only like instead first even already maybe straight over safely always is are gets not
     never about of considered consider planned planning plan was were""")
 # "take my time", "take it back", "take back that move": nothing is captured
+_BEFORE_A_NOUN = _set("a an the any his her their my your which what every each some these those this that no free safe good possible of all other")
 _TAKE_IDLE = re.compile(r"(?:(?:a|an|my|your|some|more|the|it|that|this|another|any) )*(?:time|look|turn|back|move|break|moment|breath|minute|second|while|care|chance|risk)s?\b(?! on| with)|part|care")
 _WINGS = {"kingside": "kingside", "short": "kingside", "queenside": "queenside", "long": "queenside"}
 _CASTLES = _set("castle castles castling castled")
@@ -641,7 +650,10 @@ class _Reader:
         w, who = self.at(i), self._who(i)
         if w in _TAKES:
             idle = w in ("take", "taking") and who != "foe" and _TAKE_IDLE.match(" ".join(x.text for x in self.words[i + 1:i + 5]))
-            return None if idle else self._takes(i, _Want(i, i + 1, who))
+            if idle:
+                return None
+            want = self._takes(i, _Want(i, i + 1, who))
+            return None if w in ("capture", "captures") and want.vague and not want.victim and self.at(i - 1) in _BEFORE_A_NOUN else want  # "one of his captures"
         if w in ("trade", "trades", "swap", "swaps", "exchange", "trading", "exchanging") and (noun := _noun(self.words, i + 1, self.foe)):
             j, mover = noun
             if self.at(j) == "for" and (other := _noun(self.words, j + 1, self.foe)):  # "trade my bishop for his knight"
@@ -654,7 +666,7 @@ class _Reader:
         j = i + 1
         if noun := _noun(self.words, j, self.foe):
             j, mover = noun
-            want = _Want(i, j, mover.whose or self._who(i), mover.kind, mover.where, vague=True)
+            want = _Want(i, j, mover.whose or self._who(i), mover.kind, mover.where, vague=True, push=w.startswith("push") and mover.kind == chess.PAWN)
             if self.at(j) in ("back", "up", "down", "over"):
                 j += 1
             if self.at(j) in _TAKES:
@@ -704,7 +716,7 @@ def _fits(board: chess.Board, move: chess.Move, want: _Want) -> bool:
     if (want.kind and kind != want.kind) or (move.promotion and move.promotion != want.crown) or (want.kind != chess.KING and board.is_castling(move)):
         return bool(want.other) and _fits(board, move, want.other)
     victim = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
-    if want.takes and victim is None:
+    if want.takes and victim is None or want.push and victim:
         return False
     return want.victim is None or want.victim == victim
 
@@ -812,6 +824,8 @@ def _why_not(board: chess.Board, want: _Want, colour: chess.Color | None, names:
         want, colour = replace(want, kind=mover.piece_type), mover.color
         board, whose = _on_move(board, colour), names.owner(colour)
     if want.victim and chess.popcount(want.target) != 1:
+        if _moves(board, replace(want, target=chess.BB_ALL)):
+            return ""  # not the one they describe, but another one can be taken
         who = f"{whose} {chess.piece_name(want.kind)}" if want.kind else "nothing of yours" if colour == names.you else f"no piece of {names.owner(colour)}"
         return f"{who} {'cannot' if want.kind else 'can'} take a {chess.piece_name(want.victim)} right now"
     if want.kind is None or chess.popcount(want.target) != 1:

@@ -157,6 +157,9 @@ LEFT_ITS_POST = verdict("r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 
 @pytest.mark.parametrize(("v", "text", "what"), [
     (ALONG_THE_DIAGONAL, "I was looking at the pieces near the action. Didn't even notice their bishop sitting way back on c1.", ("striker", chess.C1)),
     (ALONG_THE_DIAGONAL, "There's a bishop on c1, way over there, I never saw it.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "Honestly I was just looking at the pieces right there where the fighting was. And yeah, apparently there's a bishop sitting way back on c1 that my eyes just skipped right over.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "I looked right past that bishop on c1.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "I had no idea his bishop on c1 mattered.", ("striker", chess.C1)),
     (ALONG_THE_DIAGONAL, "The bishop on c1 can't do anything, I looked.", None),
     (ALONG_THE_DIAGONAL, "I wanted to attack the king with the knight.", None),
     (LEFT_ITS_POST, "I kind of forgot she was still guarding my knight on f6.", ("guard", chess.F6)),

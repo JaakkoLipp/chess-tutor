@@ -68,3 +68,15 @@ def test_a_habit_is_no_goal():
 
     assert not _WISH.search("i look at what is attacked now before i move")
     assert all(_WISH.search(t) for t in ("I want to stop hanging pieces", "1000 on lichess", "get better at endgames", "id like to beat my brother"))
+
+
+@pytest.mark.parametrize(("text", "wish"), [
+    ("skip", "play_on"), ("ok skip this one please", "play_on"), ("let's move on, this one is boring me and i want to play", "play_on"), ("what's next?", "play_on"),
+    ("I have looked at every single piece on this board, help", "hint"), ("Honestly I have been staring at this for ages and I would like a hint", "hint"),
+    ("apparently there's a bishop sitting way back on c1 that my eyes just skipped right over", "explains"),
+    ("I was sure Rosa play queen to h5, so I already know what I do next. I not look at her other moves.", "explains"),
+    ("I didn't really think about which other pieces could come help, just the queen and vibes", "explains"),
+])
+def test_a_wish_is_short_or_comes_first(text, wish):
+    """Without the language model a few words decide. In the middle of a long sentence they mean something else."""
+    assert _by_keywords(text).intent == wish

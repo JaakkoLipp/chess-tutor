@@ -513,3 +513,24 @@ async def test_a_fork_hits_the_knight_they_did_not_mean(analyst):
     await _talk_about(d, "r1bqk2r/pp3ppp/2nbpn2/1Np5/3pP3/1B1P1N2/PPP2PPP/R1BQK2R w KQkq - 2 8", "f3g5", "just moved it")
     await d.say("Queen to a5 is check, and it hits my knight on g5 too.")
     assert "found" in d.acts and any("knight on b5" in b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"]), d.last
+
+
+async def test_a_guess_gets_a_word_before_the_next_hint(analyst):
+    """"Is he hitting back with a pawn or something?" It is the queen. And "maybe the bishop?", when only the student has one, is still about the other side."""
+    d = Desk(analyst)
+    await _talk_about(d, "r1bqkbnr/2p1pppp/p1p5/4P3/3p4/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 6", "f3d4", "i saw a free pawn and took it")
+    n = len(d.got)
+    await d.say("Hmm, I'm not seeing anything scary yet. Is he hitting back with a pawn or something?")
+    beats = [b["text"] for m in d.got[n:] if m["t"] == "tutor" for b in m["beats"]]
+    assert "pawn" in beats[0] and any(x in beats[0] for x in ("Not with", "not a", "not what")) and len(beats) == 2, beats
+
+    d = Desk(analyst)
+    await _talk_about(d, "1kr2b1r/pp1q4/3p4/P2PpN1p/1P3p2/3Q1P2/6PP/R4RK1 b - - 0 23", "b7b6", "just moved it")
+    top = d.room.top
+    while top.level < 2:
+        await d.say("hint")
+    await d.say("Maybe the bishop? I honestly didn't check.")
+    assert d.last.startswith("Tomasz has no bishop any more."), d.last
+    n = len(d.got)
+    await d.say("Maybe the bishop?")
+    assert not any("no bishop" in b["text"] for m in d.got[n:] if m["t"] == "tutor" for b in m["beats"])  # once is enough

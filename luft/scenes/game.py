@@ -333,11 +333,11 @@ class Game(Scene):
             await self.room.show()
             return await self.room.tell(Brief(act="short_game_over", ask=False, words=18, names=self.who, now=self.board, job="The short game is over; you have seen enough. Say so in a few words, without judging it.", fallback=("That is enough. I have seen what I wanted to see.",)))
         level.settle(s)
-        if said := banter.line(s, self.foe.id, {"won": "lost", "lost": "won", "drawn": "drawn"}[result], self.room.rng):
+        early = reason == "resignation" and result == "lost" and (self.curve.get(self.board.ply()) or 0) >= STILL_THERE
+        if said := banter.line(s, self.foe.id, "given" if early else {"won": "lost", "lost": "won", "drawn": "drawn"}[result], self.room.rng):
             await self.room.foe_says(self.foe, said)
         rng, recent, one = self.room.rng, s.recent(n=compose.FAR), len(self.notes) == 1
         how = self.reason.removeprefix("by ")
-        early = reason == "resignation" and result == "lost" and (self.curve.get(self.board.ply()) or 0) >= STILL_THERE
         kind = "resigned_early" if early else f"{result}_resigned" if reason == "resignation" else result
         text = self.room.pick(compose.lines(kind, foe=self.foe.name, he=self.who.he, how=how))
         facts = [Fact("result", "result", text, 0, data={"result": result, "reason": reason})]
@@ -347,7 +347,7 @@ class Game(Scene):
             text += f" {self.room.pick(told)}"
         if self.notes:
             text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)}\n{self.room.pick(compose.lines('shall_we', them='it' if one else 'them'))}"
-        else:
+        elif not early:  # who stopped in a level position has heard enough
             told = s.value("select count(*) from mistakes where game = ? and told = 1", self.id)
             text += f" {self.room.pick(compose.lines('talked' if told else 'no_notes'))}"
         await self.room.show()

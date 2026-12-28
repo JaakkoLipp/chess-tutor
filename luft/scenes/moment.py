@@ -188,7 +188,8 @@ class Moment(Scene):
 
     def _lines(self, kind: str, **more: str) -> tuple[str, ...]:
         b, m = self.v.board, self.v.move
-        return compose.lines(kind, **{"move": words.say(b, m), "piece": chess.piece_name(b.piece_type_at(m.from_square)), "foe": self.who.foe, "he": self.who.he, "him": self.who.him, "his": self.who.his} | more)
+        said = words.say(b, m)
+        return compose.lines(kind, **{"move": said.removesuffix(", check"), "Move": _cap(said), "piece": chess.piece_name(b.piece_type_at(m.from_square)), "foe": self.who.foe, "he": self.who.he, "him": self.who.him, "his": self.who.his} | more)
 
     def _fresh_line(self, kind: str, **more: str) -> str:
         return self.room.pick(self._lines(kind, **more))
@@ -391,7 +392,7 @@ class Moment(Scene):
         fact = next(f for f in known if f.reveals == self.level)
         back = [place(self.scene_board, "game")] if self.stage == "retry" else []
         ghost = heard.hearsay.fact if heard and heard.hearsay and heard.hearsay.ghost else ""  # "no idea, maybe my knight?", and there is no knight
-        question, first = self.room.pick(fact.data["ask"]), first or ghost or (self._fresh_line("partly") if part else "")
+        question, first = self.room.pick(fact.data["ask"]), first or ghost or self._guessed(heard) or (self._fresh_line("partly") if part else "")
         self.asking = question
         if self.level >= 2:
             text = f"{fact.text} {question}"
@@ -403,6 +404,15 @@ class Moment(Scene):
         rings = draw((fact,)) if self.level >= 2 else []
         await self._tell(f"hint{self.level}", "hint", "", by_hand=True, facts=(fact,), known=known, secret=secret, now=self.scene_board, fallback=(f"{first}\n{text}" if first else text,),
                          cues=[[CLEAR, *back], rings] if first else [[CLEAR, *back, *rings]], stage="hint")
+
+    def _guessed(self, heard: Heard | None) -> str:
+        """"I don't see it. Is she hitting back with a pawn or something?" It is no pawn, and that much can be said before the next hint."""
+        said = answers.hands(self.v, heard) if heard and not self.missed else set()
+        wrong = answers.wrong_hand(self.v, said, self.who) if said else ""
+        if not wrong or wrong in self.halves:
+            return ""
+        self.halves.add(wrong)
+        return self._fresh_line("not_with", piece=chess.piece_name(max(said)))
 
     async def _answer(self, heard: Heard) -> None:
         """They say what the opponent can do, or what they walked past."""
@@ -443,7 +453,7 @@ class Moment(Scene):
             return await self._hint(heard, part=True)
         if not miss and (theirs := self._foe_move(heard)) and not self.missed:
             return await self._other(theirs, heard)
-        await self._hint(heard, first=miss)
+        await self._hint(heard, first="" if miss in self.halves else miss)
 
     def _misses(self, heard: Heard, a: answers.Answer) -> str:
         """They guess at a piece, and it is another one. That gets a word before anything else, with the reason if the board has a simple one."""
@@ -451,8 +461,8 @@ class Moment(Scene):
             got = answers.parts(self.v, s)
             if got.targets or got.striker:
                 return ""
-            if self.level >= 2 and got.others and (why := answers.wrong_hand(self.v, set(got.others), self.who)):
-                return why
+            if self.level >= 2 and (got.others or got.gone) and (why := answers.wrong_hand(self.v, {*got.others, *got.gone}, self.who)):
+                return why  # "Who has it in sight?" "Maybe the bishop?" It is the other side's bishop they mean, also when only they have one
             if got.safe or got.stray:
                 return self._not_it(replace(a, stray=got.stray, safe=got.safe))
         return self._not_it(a) if a.verdict == "other" and "?" not in heard.text[:-1] and not heard.reasons and len(heard.text.split()) <= 24 else ""

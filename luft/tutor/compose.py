@@ -516,6 +516,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "No, something other than the {piece}.",
         "The {piece} has no part in it.",
     ),
+    "not_with": (  # they guess what strikes, and she may not say yet where
+        "Not with a {piece}.",
+        "No, not a {piece}.",
+        "It is not a {piece} that does it.",
+        "A {piece} is not what I am thinking of.",
+    ),
     "who_takes": (
         "Who gets to it?", "Which of {his} pieces can reach it?", "Now find the one that takes it.", "Who is looking at it from the other side?", "How does {he} get at it?", "And who takes it?", "What does {foe} take it with?",
     ),
@@ -1052,7 +1058,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "The point goes to {foe}, with the game still open.",
         "You stopped, and {foe} wins. There was still something to play for.",
         "So {foe} wins, in a position I would have gone on with.",
-        "{Foe} wins. Next time, ask me before you stop.",
+        "{Foe} wins. I would have liked to see you play that one out.",
         "That one goes to {foe}, and the board had not decided it yet.",
     ),
     "aside_sorry": (  # to the person, before the chess goes on; each kind once a game
@@ -1256,10 +1262,10 @@ COST = (
     "The trouble starts right after it.",
     "I do not trust that move, and I will let you find out why.",
     "That move leaves something open.",
-    "Your opponent can be glad about that move.",
     "~The move does not survive a second look.",
     "~The move does not go unanswered.",
     "~There is a hole in that move.",
+    "~Your opponent can be glad about that move.",
 )
 MISSED = (
     "You had something better than that.",

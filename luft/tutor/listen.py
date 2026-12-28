@@ -288,6 +288,15 @@ _REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {
 }.items()}
 
 
+# Words that ask for something only in a short sentence or at its start. "My eyes just skipped right over it" asks for nothing, and "I know what I do next" neither.
+_LOOSE = {"skip", "next", "continue", "move on", "help", "easier", "take back", "try again"}
+_FIRST = r"^\W*(?:(?:ok(?:ay)?|please|well|so|just|maren|can|could|may|we|i|you|let'?s|let us|(?:i )?want to|i'd like to|give me|a|to|me|sorry|no|yes|then)\b\W*)*"
+
+
+def _wants(low: str, keys: tuple[str, ...]) -> bool:
+    return any(_has(low, (k,)) and (k not in _LOOSE or len(low.split()) <= 8 or any(re.search(_FIRST + re.escape(k), clause) for clause in re.split(r"[.!?;,]\s+", low))) for k in keys)
+
+
 def _has(text: str, keys: tuple[str, ...]) -> bool:
     """Whole words, or their beginning: there is no "ugh" in "though"."""
     return any(re.search(rf"\b{re.escape(k)}", text) for k in keys)
@@ -307,7 +316,7 @@ _WAS_IT = re.compile(r"\bwas\b[^.!?]{0,40}\b(?:ok|okay|fine|good|bad|right|wrong
 def _by_keywords(text: str) -> Heard:
     """Rougher than the model, but she still understands the usual reasons. The quotes are the student's words, as always."""
     low = text.lower().replace("’", "'")
-    h = Heard(text, intent="was_it_ok" if _WAS_IT.search(low) else next((name for name, keys in _KEYS if _has(low, keys) and not (name == "takeback" and RETAKES.search(low))), "explains"))
+    h = Heard(text, intent="was_it_ok" if _WAS_IT.search(low) else next((name for name, keys in _KEYS if _wants(low, keys) and not (name == "takeback" and RETAKES.search(low))), "explains"))
     for clause in re.split(r"(?<=[.!?;])\s+|,\s+(?=(?:so|but|and i|i )\b)", text.replace("’", "'")):
         for kind, pattern in _REASONS.items():
             if len(h.reasons) < 3 and kind not in h.reasons and pattern.search(clause):

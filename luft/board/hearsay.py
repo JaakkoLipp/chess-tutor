@@ -24,18 +24,21 @@ _TURN = [(re.compile(p, re.I), r) for p, r in (
     (r"\b(?:ain'?t|isnt)\b", "isn't"), (r"\bcant\b", "can't"), (r"\bdoesnt\b", "doesn't"), (r"\bit's\b", "it is"), (r"\bthe (king|queen|rook|bishop|knight|pawn)'s\b", r"the \1 is"), (r"\bnothing's\b", "nothing is"), (r"\bnobody's\b", "nobody is"))]
 # Lines, wishes and what they did or thought: not a statement about the position in front of them.
 _NOT_NOW = re.compile(r"\b(?:if|when|once|would|could|might|may|maybe|perhaps|was|were|had|did|will|then|after|before|thought|think|guess|hope|suppose|wish|want\w*|should|unless|until|instead|not sure|looked|checked|saw|counted|"
-                      r"played|moved|took|gone|lost|won|(?:don't|can't|do not|cannot|didn't) (?:\w+ )?see|going to|gonna|next)\b|\b(?:i|you)'(?:d|ll)\b", re.I)
+                      r"played|moved|took|gone|lost|won|(?:don't|can't|do not|cannot|didn't) (?:\w+ )?see|going to|gonna|next|"
+                      r"can(?: (?:just|simply|also|always|easily|still|of course))+ not|(?:doesn't|don't|does not|do not) (?:have|need) to)\b|\b(?:i|you)'(?:d|ll)\b", re.I)  # "he can just not move it" is a choice
 # For "the bishop on g2" it is enough to know that they speak of this very position, and not of one before it or after it.
 _LATER = re.compile(r"\b(?:if|when|once|unless|until|would|could|might|will|then|after\w*|before|earlier|ago|used to|stood|had|got|gone|lost|traded|swapped|took|moved|played|went|going to|gonna|came|next|should|instead|thought|imagine|suppose|wish|want\w*|say)\b|'(?:d|ll)\b", re.I)
 _BYGONE = re.compile(r"\b(?:was|were|had|got|gone|lost|traded|swapped|took|earlier|ago|used to|(?:has|have|been) (?:\w+ )?(?:taken|captured)|no|without|neither|nor|promot\w*|get|new|another)\b|'ve\b", re.I)
 _LEAD = re.compile(r"^(?:(?:well|but|and|so|hm+|um+|uh+|oh|ah|ok(?:ay)?|yes|yeah|no|look|because|cause|cos|right|wait|now|also|honestly|sorry|actually|i mean|like|i see(?: that)?|surely)\b[\s,.:\u2013\u2014-]*)+", re.I)
-_TAIL = re.compile(r"(?:[\s,]+(?:though|tho|right|no|yes|yeah|(?:is|does|can|has)n'?t (?:it|he|she)|can't (?:it|he|she)|too|as well|now|anyway|already|here|or not|huh|just))+$", re.I)
+_TAIL = re.compile(r"(?:[\s,]+(?:though|tho|right|no|yes|yeah|(?:or )?(?:is|does|can|has|do|are)(?:n'?t)? (?:it|he|she|they)|can't (?:it|he|she)|too|as well|now|anyway|already|here|or not|huh|just))+$", re.I)
 _ASKS = re.compile(r"^(is|are|does|do|can|has|have)(n't)?\b", re.I)
 _POINTS = re.compile(r"\b(?:it|this|that|these|those|they|them|there|one|him|her(?! (?:own |last |other )?(?:king|queen|rook|bishop|knight|pawn|piece)s?\b))\b", re.I)
 _ON_IT = re.compile(r"\b((?:tak|attack|protect|defend|guard|cover|hit|reach|captur|threaten)\w*) it\b", re.I)
 # "I think he wants my e4 pawn." If something of his looks at it, they are right.
-_AIMS = re.compile(r"^(?:(?:i (?:think|guess|suppose|bet|believe)|maybe|perhaps|probably|it (?:seems|looks like))(?: that)? )*(he|she|they|\w+)(?:'s| is| are)? (?:probably |now |just |really |also )*"
+_AIMS = re.compile(r"^(?:(?:i (?:think|guess|suppose|bet|believe)|maybe|perhaps|probably|it (?:seems|looks like))(?: that)? )*(he|she|they|(?!nothing|nobody|no\b|none)\w+)(?:'s| is| are)? (?:probably |now |just |really |also )*"
                    r"(?:wants?|after|going for|goes after|aiming (?:at|for)|eyeing|has (?:his|her|their) eye on|threatens?|threatening|looking at)(?: to (?:take|win|get|attack|capture|have))? (my .+)$", re.I)
+# "Nothing's actually pointing at my rook": the same as "nothing attacks it".
+_NOBODY_LOOKS = re.compile(r"^(?:there(?:'s| is) )?(nothing|nobody|no one|no piece)(?:'s| is)? (?:\w+ ){0,2}?(?:pointing|looking|aiming|aimed|staring|eyeing)(?: at)? ", re.I)
 _NAMES_ONE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn)\b", re.I)
 _PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
 
@@ -68,10 +71,11 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
     for raw, following in zip(raws, [*raws[1:], ""], strict=True):
         if _TAKEN_BACK.match(following):  # "the knight on a7... no, the knight can take my queen"
             continue
-        for part in re.split(r";|\s+[\u2013\u2014-]\s+|,\s+(?:but|and|so)\s+", raw):
+        for part in re.split(r";|\s+[\u2013\u2014-]\s+|,\s+(?:but|and|so)\s+|(?<!nothing)(?<!anything)(?<!all)\s+but\s+", raw):
             said = _TAIL.sub("", _LEAD.sub("", part.strip(" ,?!.\u2026"))).strip(" ,")
             if (aim := _AIMS.match(said)) and _NAMES_ONE.search(aim[2]):
                 said = f"{aim[1]} attacks {aim[2]}"
+            said = _NOBODY_LOOKS.sub(r"\1 attacks ", said)
             if ghost := (None if _LATER.search(said) else _ghost(said, boards, names)) or _gone(said, boards, names):
                 return replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
             if same := _same_side(said, boards, names):

@@ -117,3 +117,38 @@ def test_the_right_squares_and_the_wrong_name():
         got = words.moves_in(text, [b], names)
         assert [m.uci() for x in got for m in x.own_moves] == ["e5f3"] and not any(x.illegal for x in got) and got[0].miscalled == chess.PAWN, text
     assert words.moves_in("her knight on g5 takes my f3 pawn", [b], names)[0].illegal
+
+
+INES = chess.Board("r1bqk2r/1pp1nppp/1p1p1n2/1P6/4P1N1/2PP4/P4PPP/RN1QKB1R b KQkq - 1 10")
+
+
+@pytest.mark.parametrize(("text", "move"), [
+    ("Maybe she just grabs the pawn in the middle?", "f6e4"), ("she takes the middle pawn", "f6e4"), ("can she take the pawn in the centre", "f6e4"), ("she takes a pawn", None)])
+def test_the_pawn_in_the_middle(text, move):
+    you = words.Names(chess.WHITE, "Ines", "she", "her", "her")
+    before = INES.copy(stack=False)
+    before.turn = chess.WHITE
+    assert words.definite(words.moves_in(text, [INES, before], you), INES, foe=True) == (chess.Move.from_uci(move) if move else None)
+
+
+def test_a_capture_is_no_move():
+    """"One of his captures" names none, also when only one of them is left on the other board."""
+    b = chess.Board("r1bqkb1r/pp3ppp/2n5/3np3/2B5/5N2/PP3PPP/RNBQK2R w KQkq - 0 9")
+    you = words.Names(chess.BLACK, "Tomasz", "he", "him", "his")
+    assert not words.moves_in("If one of his captures is free, I'd guess it's the one from his queen", [b], you)
+    assert not words.moves_in("which captures are there?", [b], you)
+    assert {m.uci() for m in words.moves_in("the capture on d5 is good for him", [b], you)[0].own_moves} == {"c4d5", "d1d5"}
+
+
+def test_only_what_is_true_of_every_capture_is_said():
+    """"I take the dark-squared bishop." It cannot be done, and the other bishop can be taken: then there is no "you cannot take a bishop"."""
+    b = chess.Board("4k3/8/4b3/8/5b2/3N4/8/4K3 w - - 0 1")
+    you = words.Names(chess.WHITE, "Tomasz", "he", "him", "his")
+    assert [m.illegal for m in words.moves_in("i take the light-squared bishop", [b], you)] in ([], [""])
+    assert "f4" in {chess.square_name(m.to_square) for m in words.moves_in("i take the dark-squared bishop", [b], you)[0].own_moves}
+
+
+def test_a_pawn_that_is_pushed_takes_nothing():
+    b = chess.Board("rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2")
+    you = words.Names(chess.WHITE, "Tomasz", "he", "him", "his")
+    assert [m.uci() for m in words.moves_in("maybe push the pawn in the middle", [b], you)[0].own_moves] == ["e4e5"]

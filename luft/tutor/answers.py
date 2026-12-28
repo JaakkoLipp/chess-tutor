@@ -85,6 +85,7 @@ class Parts:
     others: tuple[chess.PieceType, ...] = ()  # other pieces of the side that strikes
     stray: str = ""  # a piece they name that has nothing to do with it, in words
     safe: tuple[chess.Square, ...] = ()  # their own pieces that they name and that nothing happens to
+    gone: tuple[chess.PieceType, ...] = ()  # pieces they name without saying whose, and the side that strikes has none of them
 
 
 @dataclass(frozen=True)
@@ -131,7 +132,7 @@ def parts(v: Verdict, text: str) -> Parts:
         return Parts()
     hit = set(v.idea.targets) | ({blow.to_square} if board.is_capture(blow) else set())
     squares, spoken = set(words.read_squares(text)), words.read_pieces(text, board, v.board.turn)
-    targets, striker, others, stray, safe = squares & hit, blow.from_square in squares, [], "", []
+    targets, striker, others, stray, safe, gone = squares & hit, blow.from_square in squares, [], "", [], []
     involved = {board.piece_type_at(s) for s in (*hit, blow.from_square)}
     mine = {p.kind for p in spoken if p.whose == "me"}
     for p in spoken:
@@ -145,17 +146,21 @@ def parts(v: Verdict, text: str) -> Parts:
         elif not aim:
             if any(board.color_at(s) == board.turn for s in p.squares):
                 others.append(p.kind)
+            elif p.whose != "me" and not board.pieces(p.kind, board.turn):
+                gone.append(p.kind)
             if p.kind not in involved:
                 stray = chess.piece_name(p.kind)
             elif len(p.squares) == 1:
                 stray = f"{chess.piece_name(p.kind)} on {chess.square_name(p.squares[0])}"
             own = [s for s in p.squares if board.color_at(s) == v.board.turn]
             safe += own if len(own) == 1 else []
-    return Parts(frozenset(targets), striker, tuple(others), stray, tuple(safe))
+    return Parts(frozenset(targets), striker, tuple(others), stray, tuple(safe), tuple(gone))
 
 
 _UNSEEN = re.compile(r"\b(?:did(?:n'?t| not) (?:even |really |actually )?(?:notice|see|spot|think (?:of|about)|look at|reali[sz]e|register|consider)|never (?:even |really )?(?:noticed|saw|looked at|thought (?:of|about)|registered|considered)|"
-                     r"missed|forg[eo]t(?:ten)?|overlooked|escaped me|lost sight of|slipped (?:past|by|my)|was(?:n'?t| not) (?:really |even )?(?:looking at|thinking (?:of|about)|aware of)|blanked on)\b", re.I)
+                     r"missed|forg[eo]t(?:ten)?|overlooked|escaped me|lost sight of|slipped (?:past|by|my)|was(?:n'?t| not) (?:really |even )?(?:looking at|thinking (?:of|about)|aware of)|blanked on|"
+                     r"(?:skipp?(?:ed|s)?|skimmed|glanced|looked|glossed) (?:right |straight |clean |just )*(?:over|past|through)(?! (?:the|my) (?:whole |entire )?(?:board|position|moves?)\b)|"
+                     r"(?:did(?:n'?t| not)|never) (?:even |really )?(?:clock|catch|cross(?:ed)? my mind|occur(?:red)? to me|enter(?:ed)? my (?:mind|head))|(?:not|n'?t|off) (?:even )?(?:on )?my radar|had no idea|(?:was|am|been) blind to|ignored)\b", re.I)
 _GUARDED = re.compile(r"\b(?:guard|protect|defend|cover|hold|keep|look(?:ing)? after|watch|shield)\w*\b", re.I)
 
 
