@@ -118,7 +118,7 @@
           <h1>{person.name}</h1>
           <p class="job">{cap(person.job)}, <span class="tabular">{person.rating}</span></p>
           <p class="line">{person.line}</p>
-          <p class="score">{score(person)}{#if person.visitor && subject(person)}{' '}Knows all about {subject(person)!.what}.{/if}</p>
+          <p class="score">{score(person)}{#if person.visitor && subject(person)}{' '}Knows all about {subject(person)!.what}. You start from a level position where that matters.{/if}</p>
           <fieldset>
             <legend class="sr-only">Your colour</legend>
             {#each sides as s (s.value)}

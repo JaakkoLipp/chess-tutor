@@ -16,17 +16,22 @@ from luft.scenes.base import CLEAR, Button, Scene, View, place
 from luft.scenes.moment import Moment
 from luft.store import memory
 from luft.store.memory import number
-from luft.tutor import compose
+from luft.tutor import compose, glossary
 from luft.tutor.speak import Brief
 
 MOST = 3
+LOST = 20  # a chance to win below which a game counts as decided
+_FINE = re.compile(r"\bopening\b[^.?!]{0,30}\b(?:fine|good|ok|okay|well|alright|great|comfortable|level|equal|nice)\b|\b(?:fine|good|ok|okay|comfortable|at home|happy|liked)\b[^.?!]{0,30}\bopening\b", re.I)
+_NOT_FINE = re.compile(r"\b(?:not|n't|never|bad|badly|lost|wrong|worse)\b[^.?!]{0,20}\bopening\b|\bopening\b[^.?!]{0,20}\b(?:not|n't|bad|badly|lost|wrong|worse)\b", re.I)
 
 
 class Review(Scene):
     name = "review"
 
-    def __init__(self, room, game: int):
+    def __init__(self, room, game: int, straight: bool = False):
+        """`straight`: they come directly from the game, and she has just said how many moments there are."""
         super().__init__(room)
+        self.straight = straight
         s = room.store
         self.g = s.row("select * from games where id=?", game)
         p = EVERYONE[self.g["foe"]]
@@ -78,7 +83,7 @@ class Review(Scene):
     # -- the talk ---------------------------------------------------------------------------------------------------------
 
     def _line(self, kind: str, **words_: str) -> str:
-        return compose.pick(compose.lines(kind, foe=self.who.foe, **words_), self.room.store.recent(n=80), self.room.rng)
+        return self.room.pick(compose.lines(kind, foe=self.who.foe, **words_))
 
     async def _tell(self, act: str, text: str, facts: tuple[Fact, ...] = (), cues: list | None = None, now: chess.Board | None = None) -> None:
         await self.room.tell(Brief(act=act, job="", by_hand=True, facts=facts, names=self.who, now=now or self.board_at(self.ply), fallback=(text,)), cues=cues)
@@ -90,8 +95,8 @@ class Review(Scene):
         await self.room.show()
         if not n:
             return await self._tell("review", self._line("talked" if any(r["told"] for r in self.all) else "no_notes"))
-        text = compose.moments(n, number(n), self.room.store.recent(n=40), self.room.rng)
-        await self._tell("review", f"{text}\n{self._line('where_turned')}", (Fact("count", "moment", text, 0),))
+        text = "" if self.straight else compose.moments(n, number(n), self.room.store.recent(n=compose.FAR), self.room.rng)
+        await self._tell("review", f"{text}\n{self._line('where_turned')}".strip(), (Fact("count", "moment", text, 0),) if text else ())
 
     def _theirs(self, text: str) -> dict | None:
         """The moment they have in mind, if it is one of hers: by its number, or by the move they name."""
@@ -104,6 +109,30 @@ class Review(Scene):
             if named & {chess.Move.from_uci(u) for u in (r["played"], r["better"]) if u}:
                 return r
         return None
+
+    def _turned(self, i: int) -> tuple[str, dict | None]:
+        """They say where the game turned. If it was decided before that, she knows when: the curve is in the notebook."""
+        curve = json.loads(self.g["curve"])
+        if i >= len(curve) or curve[i] is None or curve[i] > LOST:
+            return "", None
+        j = i
+        while j and curve[j - 1] is not None and curve[j - 1] <= LOST:
+            j -= 1
+        rows = [r for r in self.moments if r["ply"] - self.board_at(0).ply() <= j]
+        if j < 1 or not rows:
+            return "", None
+        row = max(rows, key=lambda r: r["ply"])
+        since = self.board_at(i).fullmove_number - chess.Board(row["fen"]).fullmove_number  # from the move that decided it to the one they name
+        return (self._line("turned_before", n=f"{number(since)} {'move' if since == 1 else 'moves'}", at=words.number(self.board_at(i).fullmove_number)) if since else self._line("mine_too")), row
+
+    def _start_was_fine(self, text: str) -> str:
+        """"The opening was fine." So it was, or she says nothing."""
+        curve = json.loads(self.g["curve"])
+        if not _FINE.search(text) or _NOT_FINE.search(text):
+            return ""
+        level = next((i for i, w in enumerate(curve) if w is None or w < 40 or i and curve[i - 1] is not None and curve[i - 1] - w > 12), len(curve)) - 1
+        n = self.board_at(max(0, level)).fullmove_number - 1
+        return self._line("start_fine", n=words.number(n)) if n >= 8 else ""
 
     async def _about(self, i: int) -> None:
         """They name a move of the game. Go there and say what it was worth. A real mistake becomes a talk of its own."""
@@ -173,6 +202,8 @@ class Review(Scene):
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are talking about a finished game with their tutor.", self.board_at(self.ply))
+        if heard.intent == "question" and glossary.find(text) and not asked.points(text):  # "how do I count a trade?" is about chess, and not about a move of this game
+            return await talk.reply(self, heard)
         i = asked.named(text, self.board_at(0), self.moves, self.who, dict(enumerate(json.loads(self.g["curve"])))) if heard.intent not in ("quiet", "goal", "progress", "standing", "play_on") and (heard.intent != "why_not" or not heard.mentions) else None
         if heard.intent in ("progress", "standing", "question") and (re.search(r"\bi play(?:ed)?\b|\bmy (?:game|play)\b|\bthe game\b", text, re.I) or heard.intent == "standing" and self.ply == len(self.moves)):
             return await self._tally()
@@ -180,6 +211,14 @@ class Review(Scene):
             i = next((k for k in reversed(range(self.ply)) if (k % 2 == 0) == (self.board_at(0).turn == self.you)), None) if self.ply < len(self.moves) else None
             if i is None:
                 return await asked.say(self, "review_answer", asked.line(self, "which_one"))
+        if self.at < 0 and self.moments and heard.intent not in ("question", "quiet", "goal", "why_not", "threat", "standing", "progress", "was_it_ok", "play_on") and not self._theirs(text):
+            fine, (earlier, row) = self._start_was_fine(text), self._turned(i) if i is not None else ("", None)
+            if earlier or fine and i is None:
+                if row:
+                    self.moments.remove(row)
+                    self.moments.insert(0, row)
+                await self._tell("review_answer", f"{fine} {earlier or self._line('others')}".strip())
+                return await self._go_on()
         if i is not None and not (self.at < 0 and self._theirs(text)):
             return await self._about(i)
         if self.at < 0 and self.moments and heard.intent not in ("question", "quiet", "goal", "why_not", "threat", "standing", "progress"):
@@ -196,14 +235,15 @@ class Review(Scene):
     async def on_act(self, name: str, args: dict) -> bool:
         match name:
             case "next":
-                await self._go_on()
+                if self.room.top is self:  # a click that came while she was going on by herself is a click too many
+                    await self._go_on()
             case "goto":
                 self.ply = max(0, min(len(self.moves), int(args.get("ply", 0))))
                 await self.room.show()
             case "rematch":
                 from luft.scenes.game import Game
 
-                await self.room.go(Game(self.room, self.g["foe"], not self.you))
+                await self.room.go(Game.against(self.room, self.g["foe"], not self.you))
             case "leave":
                 await self.room.home()
             case _:

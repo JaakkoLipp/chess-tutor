@@ -65,7 +65,7 @@ class Lobby(Scene):
                 if foe not in EVERYONE:
                     return True
                 colour = {"white": chess.WHITE, "black": chess.BLACK}.get(args.get("color"), self.room.rng.random() < 0.5)
-                await self.room.go(Game(self.room, foe, colour))
+                await self.room.go(Game.against(self.room, foe, colour))
             case "continue_game":
                 if game := Game.again(self.room, int(args.get("game") or 0)):
                     await self.room.go(game)

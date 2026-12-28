@@ -41,7 +41,11 @@ GAMES = ("select g.*, (select count(distinct m.fen) from mistakes m where m.game
 def _game(s, r: dict) -> dict:
     """One line in a list of games. `moves` counts full moves, `open` the moments nobody has talked about yet."""
     return {"id": r["id"], "at": r["started"], "when": memory.when(r["started"], s.now()), "foe": memory.foe_name(r["foe"]), "foe_id": r["foe"], "rating": r["foe_rating"], "you": r["you"],
-            "result": r["result"], "reason": r["reason"], "moves": (len(json.loads(r["moves"])) + 1) // 2, "moments": r["moments"], "open": r["open"], "curve": json.loads(r["curve"]), "lesson": r["lesson"] is not None}
+            "result": r["result"], "reason": r["reason"], "moves": (len(json.loads(r["moves"])) + 1) // 2, "moments": r["moments"], "open": r["open"], "curve": json.loads(r["curve"]), "first": _start(r).ply(), "lesson": r["lesson"] is not None}
+
+
+def _start(g: dict) -> chess.Board:
+    return chess.Board(g["start_fen"]) if g["start_fen"] else chess.Board()
 
 
 @router.get("/games")
@@ -56,7 +60,7 @@ async def game(id: int, request: Request) -> dict:
     g = s.row("select * from games where id=?", id)
     if not g:
         raise HTTPException(404)
-    b, moves = chess.Board(g["start_fen"]) if g["start_fen"] else chess.Board(), []
+    b, moves = _start(g), []
     for uci in json.loads(g["moves"]):
         m = chess.Move.from_uci(uci)
         moves.append({"san": b.san(m), "uci": uci})
@@ -150,7 +154,7 @@ async def today(request: Request) -> dict:
     task, waiting = _homework(s), cards.waiting(s)
     offers = []
     if open_ and len(json.loads(open_["moves"])) >= 4:
-        offers.append(_offer("game", f"Go on with {memory.foe_name(open_['foe'])}", f"Move {len(json.loads(open_['moves'])) // 2 + 1}, and it is {'your' if _to_move(open_) else 'not your'} turn.", "Go on", "continue_game", game=open_["id"]))
+        offers.append(_offer("game", f"Go on with {memory.foe_name(open_['foe'])}", f"Move {(_start(open_).ply() + len(json.loads(open_['moves']))) // 2 + 1}, and it is {'your' if _to_move(open_) else 'not your'} turn.", "Go on", "continue_game", game=open_["id"]))
     if not lesson:
         offers.append(_offer("lesson", "The first lesson", "About fifteen minutes. A few questions, a few positions, a short game. Then you get your level and a plan.", "Start the lesson", "start_lesson"))
     elif lesson["ended"] < s.stamp(hours=-12):
@@ -186,8 +190,7 @@ def _offer(kind: str, title: str, line: str, button: str, act: str, **args) -> d
 
 
 def _to_move(g: dict) -> bool:
-    start = chess.Board(g["start_fen"]) if g["start_fen"] else chess.Board()
-    return (start.turn == chess.WHITE) == ((len(json.loads(g["moves"])) % 2 == 0) == (g["you"] == "white"))
+    return (_start(g).turn == chess.WHITE) == ((len(json.loads(g["moves"])) % 2 == 0) == (g["you"] == "white"))
 
 
 @router.get("/status")

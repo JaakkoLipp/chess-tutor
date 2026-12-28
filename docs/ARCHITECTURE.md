@@ -38,12 +38,14 @@ luft/
     overlay.py    threats and weak squares for the overlays
   engine/     stockfish.py (Analyst), maia.py (People)
   tutor/      llm.py, listen.py, speak.py, style.py (repetition, praise, stock phrases), persona.py, diagnosis.py (thinking
-              errors), moments.py (is it worth interrupting?), compose.py (words without an LLM), glossary.py (general questions)
+              errors), moments.py (is it worth interrupting?), compose.py (everything she says by hand, and which
+              of it comes when), person.py ("sorry", "I'm tired"), tale.py (what kind of game it was), glossary.py (general questions)
   scenes/     what is happening at the desk: lobby, game, moment (one mistake, from question to retry), explore, cards, lesson,
               review. talk.py answers what belongs to no scene, asked.py the usual questions: was that okay, who is better, what
               does he want, how am I doing
   lessons/    plan.py, homework.py, cards.py (1 day, 1 week, 1 month), skills.py, level.py
-  opponents/  roster.py (who), play.py (how they choose a move)
+  opponents/  roster.py (who), play.py (how they choose a move), banter.py (what they say), starts.json (the positions
+              visitors bring along, found by bench/opponents/starts.py)
   voice/      tts.py, stt.py, speech_text.py
   store/      SQLite: db.py, memory.py (what the tutor remembers, with sources)
   room.py     one student, one room: owns the scene stack, talks to every connected browser

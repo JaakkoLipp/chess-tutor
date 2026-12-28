@@ -20,7 +20,7 @@ from luft.board import claims
 from luft.board.model import Fact, Names
 from luft.store import memory
 from luft.store.memory import Memory
-from luft.tutor import persona, style
+from luft.tutor import compose, persona, style
 from luft.tutor.llm import LLM
 
 log = logging.getLogger("luft.speak")
@@ -123,6 +123,7 @@ class Writer:
         if b.by_hand:
             self.tally["by hand"] += 1
             return self._compose(b, recent, "by hand")
+        far, recent = recent, recent[:60]
         angle = persona.angle(b.angle, self.used, self.rng)
         trouble: list[str] = []
         for attempt in ("model", "second try"):
@@ -136,7 +137,7 @@ class Writer:
                     s.source = attempt
                 return said
         self.tally["composed"] += 1
-        return self._compose(b, recent, "composed")
+        return self._compose(b, far, "composed")
 
     # -- the question to the model --------------------------------------------------------------------------------------
 
@@ -162,7 +163,7 @@ class Writer:
         if (seeds := [q for f in b.facts for q in f.data.get("ask", ())]) and b.ask:
             parts.append("Questions that are true and fitting here. Take the one that answers best what they just said, keep its meaning, and put it your way: " + " / ".join(self.rng.sample(seeds, min(3, len(seeds)))))
         if like := b.like or (self.rng.choice(b.fallback) if len(b.fallback) >= 4 else ""):
-            parts.append(f"One way to put it, only for the tone; do not copy it: {like}")
+            parts.append(f"One way to put it, only for the tone; do not copy it: {like.lstrip('~')}")
         if len(b.must) == 1:
             parts.append(f"Use the fact [{b.must[0]}] in any case.")
         limits = [f"at most {b.words} words per line, often far fewer", "a listener who has not read any of this must understand every line at once"]
@@ -243,8 +244,5 @@ class Writer:
         """True lines written by code. Prefers one that does not repeat what was said lately. A line break starts a new line."""
         if b.steps:
             return [Said(f.text, (f,), (), i, source) for i, f in enumerate(b.steps)]
-        options = list(b.fallback) or [q for f in b.facts for q in f.data.get("ask", ())] or [f.text for f in b.facts]
-        self.rng.shuffle(options)
-        heard = " ".join(recent)
-        fresh = [o for o in options if not style.repeats(o, recent)] or [o for o in options if o not in heard] or options or ["Go on."]
-        return [Said(line, tuple(b.facts[:1]) if i == 0 else (), (), None, source) for i, line in enumerate(fresh[0].split("\n"))]
+        options = list(b.fallback) or (b.ask is not False and [q for f in b.facts for q in f.data.get("ask", ())]) or [f.text for f in b.facts] or ["Go on."]
+        return [Said(line, tuple(b.facts[:1]) if i == 0 else (), (), None, source) for i, line in enumerate(compose.pick(options, recent, self.rng).split("\n"))]

@@ -31,7 +31,7 @@ ENTRIES = (
     Entry("sacrifice", r"sacrific", "A sacrifice gives up material on purpose for something else: an attack, a mate, time, or a better position. If you cannot say what you get, it is not a sacrifice, it is a gift."),
     Entry("zwischenzug", r"zwischenzug|in[- ]between move|intermezzo", "An in-between move is a move, often a check, that you play before the capture everybody expects."),
     # values and counting
-    Entry("values", r"worth|value|points?\b.*(?:piece|queen|rook)|how (?:much|many)", "Roughly: a pawn is one, a knight or a bishop three, a rook five, a queen nine. They are only a guide; what a piece can do on this board matters more."),
+    Entry("values", r"worth|value|points?\b.*(?:piece|queen|rook)|how (?:much|many)|\bcounts? (?:for )?more\b|\bmore than (?:a|one|two|three) (?:pawn|knight|bishop|rook)s?\b", "Roughly: a pawn is one, a knight or a bishop three, a rook five, a queen nine. They are only a guide; what a piece can do on this board matters more."),
     Entry("counting", r"how (?:do|to|should) (?:i|you) count|attackers|defenders", "On a square where pieces will be traded, count the attackers and the defenders, and look at the values: who takes first, who takes back, who is left. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one."),
     Entry("trade", r"\btrad(?:e|es|ing)\b|swap", "Trade pieces when you are ahead in material, when your opponent's pieces are better than yours, or when it takes the sting out of an attack. Avoid it when you are attacking or behind."),
     # rules

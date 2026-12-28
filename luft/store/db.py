@@ -106,6 +106,10 @@ class Store:
     def said(self, who: str, text: str, act: str | None = None, scene: str | None = None, game: int | None = None) -> int:
         return self.add("said", at=self.stamp(), who=who, act=act, text=text, scene=scene, game=game)
 
+    def last_act(self) -> str | None:
+        """What kind of line Maren said last."""
+        return self.value("select act from said where who = 'maren' order by id desc limit 1")
+
     def recent(self, who: str | Iterable[str] = "maren", n: int = 60) -> list[str]:
         """The latest lines, newest first."""
         who = [who] if isinstance(who, str) else list(who)

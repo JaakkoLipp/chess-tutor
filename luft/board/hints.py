@@ -80,7 +80,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "Which captures are there for {H}, and which of them could {V} not answer?",
         "!alone|Which of {Vs} pieces is protected, but perhaps not well enough?",
         "!alone|If {H} starts taking, who is ahead when the taking stops?",
-        "outnumbered|Where on the board is something attacked by more than one piece?",
+        "several|Where on the board is something attacked by more than one piece?",
         "lost|If you turned the board round, which capture would you look at first?",
         "!lost|Which capture did you look at before you chose, and which one not?",
     ),

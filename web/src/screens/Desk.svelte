@@ -13,6 +13,7 @@
   import Frame, { type Kind } from '../parts/Frame.svelte';
   import Icon from '../parts/Icon.svelte';
   import Maren from '../parts/Maren.svelte';
+  import { before, nth, numbered } from '../lib/count';
   import Moves from '../parts/Moves.svelte';
   import Reply from '../parts/Reply.svelte';
   import Result from '../parts/Result.svelte';
@@ -47,8 +48,8 @@
     if (board.frame === 'whatif') return { kind: 'whatif', label: says || 'What if' };
     if (board.frame === 'simple') return { kind: 'simple', label: says || 'The same idea, fewer pieces' };
     if (board.frame === 'puzzle') return { kind: 'puzzle', label: says };
-    if (desk.looking !== null) return { kind: 'past', label: desk.looking < 0 ? 'Before the first move' : `After ${Math.floor(desk.looking / 2) + 1}${desk.looking % 2 ? '…' : '.'} ${game?.moves[desk.looking].san}` };
-    if (room.scene === 'moment' && review) return { kind: 'moment', label: says || `Your move ${Math.ceil(review.ply / 2)}` };
+    if (desk.looking !== null) return { kind: 'past', label: desk.looking < 0 ? 'Before the first move' : `After ${numbered(before(game?.start) + desk.looking)} ${game?.moves[desk.looking].san}` };
+    if (room.scene === 'moment' && review) return { kind: 'moment', label: says || `Your move ${nth(before(game?.start) + review.ply - 1)}` };
     if (room.scene === 'moment') return { kind: 'moment', label: says || 'Maren stopped the game' };
     return { kind: 'game', label: '' };
   });
@@ -123,7 +124,7 @@
 <svelte:window {onkeydown} />
 
 {#snippet home()}<a class="home" href="#/" aria-label="Home"><Icon name="back" size={24} /></a>{/snippet}
-{#snippet ribbon(g: GameState)}<Moves brief moves={g.moves} looking={desk.seen} onlook={(i) => desk.look(i)} />{/snippet}
+{#snippet ribbon(g: GameState)}<Moves brief moves={g.moves} start={g.start} looking={desk.seen} onlook={(i) => desk.look(i)} />{/snippet}
 
 <section style:--table-x="{x.table}px" style:--side-x="{x.side}px" class={['desk', { moment, won, over: over && !review, quiet: desk.quiet }]} aria-label="The desk" bind:this={desktop} bind:clientWidth={width}>
   <div class="cloud"></div>
@@ -140,7 +141,7 @@
   />
 
   {#if roomy && game}
-    <aside class="moves"><Moves moves={game.moves} looking={desk.seen} onlook={(i) => desk.look(i)} /></aside>
+    <aside class="moves"><Moves moves={game.moves} start={game.start} looking={desk.seen} onlook={(i) => desk.look(i)} /></aside>
   {/if}
 
   <div class="play" bind:this={play} bind:clientWidth={table} inert={desk.quiet}>
@@ -192,7 +193,8 @@
           <Transcript lines={reading ? desk.past : desk.past.filter((l) => l.id >= desk.since)} foe={game?.foe.name} />
         {/if}
         <div class={['now', { old: desk.old, long: (desk.now?.text.length ?? 0) > 125 }]}>
-          {#if desk.now}{#key desk.now.id}<Words line={desk.now} shown={desk.shown} onpoint={(s) => (desk.pointed = s)} />{/key}{/if}
+          {#if desk.now}{#key desk.now.id}<Words line={desk.now} shown={desk.shown} onpoint={(s) => (desk.pointed = s)} />{/key}
+          {:else if room?.scene === 'lobby' && !desk.past.length}<Words line={{ id: 0, who: 'maren', text: 'The board is free. What would you like to do?' }} shown={1} onpoint={() => {}} />{/if}
         </div>
       </div>
     </div>

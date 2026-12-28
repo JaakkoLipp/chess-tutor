@@ -15,7 +15,7 @@ from luft.board.judge import judge
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.board.motifs import material
 from luft.lessons import cards, level, plan, skills
-from luft.opponents import banter
+from luft.opponents import banter, starts
 from luft.opponents import play as opponents
 from luft.opponents.roster import EVERYONE
 from luft.scenes import asked, talk
@@ -36,6 +36,7 @@ ENDS = {
 FULL, GONE = 750, 1250  # how well they see threats: overlays are at full strength below the first number and gone above the second
 _SHALL = re.compile(r"\b(?:should|shall|can|could|may|would it be|is it (?:good|ok|okay|safe) to|do you think i|thinking (?:of|about))\b", re.I)
 _WHAT_IF = re.compile(r"\bwhy (?:not|can'?t)\b|\bwhat (?:if|about|happens)\b", re.I)  # these want to see it on the board
+STILL_THERE = 40  # with this chance to win, a game is not lost yet
 BOOK = 8  # moves that may be played quickly: nobody needs a minute for the first ones
 
 
@@ -48,6 +49,7 @@ class Game(Scene):
         self.foe, self.you, self.fen, self.lesson, self.limit = EVERYONE[foe], you, fen, lesson, limit
         self.rating = self.foe.rating or max(600, room.rating + 60)
         self.board = chess.Board(fen) if fen else chess.Board()
+        self.start = self.board.ply()  # a game from a set position does not begin at move one
         self.who = Names(you, self.foe.name, self.foe.he, self.foe.him, self.foe.his)
         self.times: list[int] = []
         self.easy: list[bool] = []
@@ -62,15 +64,21 @@ class Game(Scene):
         self.trap = None  # visitors: the idea they are hoping for right now
         self.traps = {"set": 0, "seen": 0}
         self.said: set[str] = set()  # what the opponent has remarked on
+        self.unsure = False  # they want to resign a game that is not lost, and she has asked whether they are sure
         self.balance: list[int] = []  # material after each of the opponent's moves, from the student's side
         if row:
             self.id, self.rating = row["id"], row["foe_rating"]
             for uci in json.loads(row["moves"]):
                 self.board.push_uci(uci)
-            self.curve = {i: win for i, win in enumerate(json.loads(row["curve"])) if win is not None}
+            self.curve = {self.start + i: win for i, win in enumerate(json.loads(row["curve"])) if win is not None}
             self.notes = [r["id"] for r in room.store.rows("select id from mistakes where game=? and solved=0", self.id)]
         else:
             self.id = room.store.add("games", started=room.store.stamp(), foe=foe, foe_rating=self.rating, you=chess.COLOR_NAMES[you], start_fen=fen, lesson=lesson)
+
+    @classmethod
+    def against(cls, room, foe: str, you: chess.Color) -> Game:
+        """A new game. A visitor brings a position along in which their speciality matters."""
+        return cls(room, foe, you, fen=starts.pick(room.store, foe, you, room.rng) if EVERYONE[foe].visitor else None)
 
     @classmethod
     def again(cls, room, id: int) -> Game | None:
@@ -97,6 +105,8 @@ class Game(Scene):
         if self.result:
             again = [Button("start_review", "Talk it through", "primary", {"game": self.id})] if self.notes else []
             return [*again, Button("rematch", "Play again", "quiet" if again else "primary"), Button("leave", "Leave")]
+        if self.unsure:
+            return [Button("play_on", "Play on", "primary"), Button("resign", "Resign")]
         back = [Button("takeback", "Take back")] if len(self.board.move_stack) >= 2 else []
         return [Button("hint", "Help me think"), *back, Button("resign", "Resign")]
 
@@ -129,7 +139,7 @@ class Game(Scene):
     async def enter(self) -> None:
         self.room.noted = 0
         await self.room.show()
-        if not self.board.move_stack and (said := banter.hello(self.room.store, self.foe.id, self.room.rng)):
+        if not self.board.move_stack and (said := banter.hello(self.room.store, self.foe.id, self.room.rng, table=self.foe.visitor and self.fen is not None)):
             await self.room.foe_says(self.foe, said)
         await self._next()
 
@@ -138,6 +148,7 @@ class Game(Scene):
         if (move := result.get("move")) and self.board.move_stack and self.board.turn != self.you:
             self.board.pop()
             self.board.push(move)
+            self.curve.pop(self.board.ply(), None)  # what the first move was worth is no part of this game any more
             self._store()
         await self.room.show()
         await self._next()
@@ -171,6 +182,7 @@ class Game(Scene):
     async def on_move(self, move: chess.Move, ms: int) -> None:
         if self.result or self.board.turn != self.you:
             return await self.room.show()
+        self.unsure = False
         before = self.board.copy()
         self.easy.append(moments.forced(before, move))
         self.times.append(ms)
@@ -287,18 +299,26 @@ class Game(Scene):
         self.room.store.set("games", self.id, moves=[m.uci() for m in self.board.move_stack], curve=self._line())
 
     def _line(self) -> list[int | None]:
-        return [self.curve.get(i) for i in range(self.board.ply() + 1)]
+        """The curve as it is stored: from the first position of this game."""
+        return [self.curve.get(self.start + i) for i in range(len(self.board.move_stack) + 1)]
 
     async def _fill_in(self) -> None:
         """Positions that went by too quickly to be looked at. The curve of a finished game has no holes."""
         board, moves = self.board.copy(), list(self.board.move_stack)
         for i in range(len(moves), -1, -1):
-            if self.curve.get(i) is None:
+            if self.curve.get(self.start + i) is None:
                 win = 50.0 if board.is_game_over() and not board.is_checkmate() else (0.0 if board.is_checkmate() else (await self.room.analyst.lines(board, 1, nodes=60_000))[0].win)
-                self.curve[i] = round(win if board.turn == self.you else 100 - win)
+                self.curve[self.start + i] = round(win if board.turn == self.you else 100 - win)
             if i:
                 board.pop()
         self.room.store.set("games", self.id, curve=self._line())
+
+    async def _chances(self) -> float:
+        """The student's chance to win from here."""
+        if self.curve.get(self.board.ply()) is None:
+            win = (await self.room.analyst.lines(self.board, 1))[0].win
+            self.curve[self.board.ply()] = round(win if self.board.turn == self.you else 100 - win)
+        return self.curve[self.board.ply()]
 
     async def _finish(self, result: str, reason: str) -> None:
         self._stop()
@@ -314,20 +334,21 @@ class Game(Scene):
         level.settle(s)
         if said := banter.line(s, self.foe.id, {"won": "lost", "lost": "won", "drawn": "drawn"}[result], self.room.rng):
             await self.room.foe_says(self.foe, said)
-        rng, recent, one = self.room.rng, s.recent(n=60), len(self.notes) == 1
+        rng, recent, one = self.room.rng, s.recent(n=compose.FAR), len(self.notes) == 1
         how = self.reason.removeprefix("by ")
-        kind = f"{result}_resigned" if reason == "resignation" else result
-        text = compose.pick(compose.lines(kind, foe=self.foe.name, how=how), recent, rng)
+        early = reason == "resignation" and result == "lost" and (self.curve.get(self.board.ply()) or 0) >= STILL_THERE
+        kind = "resigned_early" if early else f"{result}_resigned" if reason == "resignation" else result
+        text = self.room.pick(compose.lines(kind, foe=self.foe.name, how=how))
         facts = [Fact("result", "result", text, 0, data={"result": result, "reason": reason})]
         if self.traps["set"] >= 2:
             text += f" {self.foe.name} set {words.number(self.traps['set'])} traps, and you saw {words.number(self.traps['seen']) if self.traps['seen'] else 'none'} of them."
-        elif told := tale.lines(self.curve, result):
-            text += f" {compose.pick(told, recent, rng)}"
+        elif not early and (told := tale.lines(self.curve, result)):
+            text += f" {self.room.pick(told)}"
         if self.notes:
-            text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)}\n{compose.pick(compose.lines('shall_we', them='it' if one else 'them'), recent, rng)}"
+            text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)}\n{self.room.pick(compose.lines('shall_we', them='it' if one else 'them'))}"
         else:
             told = s.value("select count(*) from mistakes where game = ? and told = 1", self.id)
-            text += f" {compose.pick(compose.lines('talked' if told else 'no_notes'), recent, rng)}"
+            text += f" {self.room.pick(compose.lines('talked' if told else 'no_notes'))}"
         await self.room.show()
         await self.room.tell(Brief(act="game_over", job="", by_hand=True, facts=tuple(facts), names=self.who, fallback=(text,)))
         await self.room.show()
@@ -357,7 +378,7 @@ class Game(Scene):
     async def _was_it_ok(self, text: str) -> None:
         """"Was that okay?" An ordinary move gets a plain answer. A mistake is worth a talk: now, if it is not too late, or after the game."""
         start, moves = chess.Board(self.fen) if self.fen else chess.Board(), list(self.board.move_stack)
-        i = asked.named(text, start, moves, self.who, self.curve)
+        i = asked.named(text, start, moves, self.who, dict(enumerate(self._line())))
         if i is None and asked.points(text) and not re.search(r"\b(?:that|this|last)\b", text, re.I):
             return await asked.say(self, "was_it_ok", asked.line(self, "which_one"))
         if i is None:
@@ -396,15 +417,21 @@ class Game(Scene):
             case "hint" if not self.result:
                 await asked.think(self, self.board)
             case "resign" if not self.result:
-                await self._finish("lost", "resignation")
+                if self.unsure or self.lesson or (win := await self._chances()) < STILL_THERE:
+                    return await self._finish("lost", "resignation") or True
+                self.unsure = True
+                await asked.say(self, "resign", asked.line(self, "resign_better" if win >= 60 else "resign_level"))
+            case "play_on" if self.unsure:
+                self.unsure = False
+                await self.room.show()
             case "rematch":
-                await self.room.go(Game(self.room, self.foe.id, not self.you))
+                await self.room.go(Game.against(self.room, self.foe.id, not self.you))
             case "on" if self.lesson:
                 await self.room.pop(done=[])
             case "start_review" if self.result:
                 from luft.scenes.review import Review
 
-                await self.room.go(Review(self.room, self.id))
+                await self.room.go(Review(self.room, self.id, straight=True))
             case "leave":
                 self._stop()
                 await self.room.home()

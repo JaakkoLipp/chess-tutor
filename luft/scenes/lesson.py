@@ -202,7 +202,7 @@ class Lesson(Scene):
         await self._say("homework", job, facts=(fact,), heard=heard, ask=False, lines=3 if heard else 2, must=(fact.id,), last=self._pick("goodbye"), fallback=(f"{task['text']} I will look at it next time.",))
 
     def _pick(self, kind: str) -> str:
-        return compose.pick(compose.LINES[kind], self.room.store.recent(n=80), self.room.rng)
+        return self.room.pick(compose.LINES[kind])
 
     # -- talk and buttons -----------------------------------------------------------------------------------------------------
 

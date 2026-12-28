@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-SAID = {
-    "comeback": ("At move {n} I would not have put money on you.", "You were as good as lost at move {n}, and you stayed in your chair.", "It looked bad at move {n}. You did not believe it, and you were right.", "I had given up on you at move {n}. I take it back."),
-    "saved": ("At move {n} I had written this one off. You had not.", "At move {n} it was lost. Half a point is a small wonder.", "You were hanging by a thread at move {n}, and it held."),
-    "slipped": ("At move {n} you were winning.", "You had it in your hands at move {n}.", "At move {n} I would have bet on you.", "Up to move {n} this one was yours."),
-    "one_move": ("It was level until move {n}.", "Up to move {n} there was nothing between you.", "Move {n} decided it. Before that it could have gone either way."),
-    "smooth": ("You were never worse, not for one move.", "From first to last it went your way.", "There was no moment in it at which I had to worry about you."),
-    "level": ("It was level for a long time.", "For most of it there was very little between you.", "It could have gone either way for a long time."),
+SAID = {  # a ~ marks the dry ones, see compose.pick
+    "comeback": ("You were losing at move {n}, and you won.", "At move {n} this was lost. You stayed in it.", "It looked bad at move {n}, and it turned.", "~At move {n} I would not have put money on you."),
+    "saved": ("You were losing at move {n}, and you held it.", "At move {n} this was lost, and you got half a point out of it.", "~You were hanging by a thread at move {n}, and it held."),
+    "slipped": ("You were winning at move {n}.", "At move {n} you were winning, and then it turned.", "Up to move {n} you were winning.", "~At move {n} I would have bet on you."),
+    "one_move": ("It was level until move {n}.", "Move {n} decided it. Before that it was level.", "Up to move {n} there was nothing between you."),
+    "smooth": ("You were never worse in this one.", "From the first move to the last you were never worse.", "~There was no moment in it at which I had to worry about you."),
+    "level": ("It was level for a long time.", "For most of it the position was level.", "For a long time there was nothing between you."),
 }
 
 

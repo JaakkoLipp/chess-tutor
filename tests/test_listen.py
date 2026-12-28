@@ -36,3 +36,10 @@ def test_a_recapture_is_no_wish_to_undo_the_move(text):
 @pytest.mark.parametrize("text", ["can i take back?", "can i take it back", "i want to take back my move", "let me take that back", "i can take back my move right?", "undo"])
 def test_a_wish_to_undo_the_move(text):
     assert _by_keywords(text).intent == "takeback"
+
+
+@pytest.mark.parametrize("text", ["I figured that's what Tomasz would do, and I already had my reply ready for it.", "i knew what he would play", "i already had my answer planned"])
+def test_an_answer_they_were_sure_of_is_an_expectation(text):
+    from luft.tutor.listen import Heard, second_look
+
+    assert next(iter(second_look(Heard(text, "explains", {"carried_on": text})).reasons)) == "expected"

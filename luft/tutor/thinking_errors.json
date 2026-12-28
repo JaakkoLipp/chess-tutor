@@ -30,7 +30,8 @@
       "You were busy with your own idea and did not ask what the other side could do.",
       "You were looking at your own move, and not at the answer to it.",
       "You saw what you could do. What could be done to you did not come up.",
-      "Your eyes were on your own half of the story."
+      "Your eyes were on your own half of the story.",
+      "You thought about your own move, and the other side did not come up."
      ]
     },
     {
@@ -52,12 +53,14 @@
      "habit": [
       "After each of their moves, say what it attacks, what it opens and what it leaves behind.",
       "Every move of theirs is a sentence. Read it before you answer.",
-      "Before you go on with your plan, ask what their last move can do that they could not do before."
+      "Before you go on with your plan, ask what their last move can do that they could not do before.",
+      "Their last move is the first thing to look at, every time."
      ],
      "about_you": [
       "You did not ask what the other side's last move had changed.",
       "You carried on as if the last move had not been played.",
-      "The move before yours had changed something, and you went past it."
+      "The move before yours had changed something, and you went past it.",
+      "You did not stop to ask what the last move had done."
      ]
     },
     {
@@ -79,12 +82,14 @@
      "habit": [
       "Before you lift a piece, ask what it stops doing.",
       "Every piece that moves leaves something behind. Look there first.",
-      "Ask the old square before the new one: what was this piece holding together?"
+      "Ask the old square before the new one: what was this piece holding together?",
+      "Before a piece moves, look at everything it touches now."
      ],
      "about_you": [
       "You looked at where the piece was going and not at what it was guarding.",
       "The piece had a job where it stood, and you took it away without noticing.",
-      "You saw the new square and forgot the old one."
+      "You saw the new square and forgot the old one.",
+      "The piece was holding something, and you moved it away."
      ]
     },
     {
@@ -110,7 +115,9 @@
      ],
      "about_you": [
       "The piece that hit you stood far away, and you did not look that far.",
-      "You checked what was close by, and the trouble came from the other end of the line."
+      "You checked what was close by, and the trouble came from the other end of the line.",
+      "You looked at the pieces nearby, and it came from far away.",
+      "A piece at the other end of the board did it, and you had not looked there."
      ]
     },
     {
@@ -137,7 +144,8 @@
      "about_you": [
       "You defended against something, but it was not the thing that was really in danger.",
       "You dealt with a threat that was not the real one.",
-      "You were worried about the wrong thing."
+      "You were worried about the wrong thing.",
+      "You were looking at one threat, and another one hit you."
      ]
     }
    ]
@@ -164,12 +172,14 @@
      "habit": [
       "Go one move further than feels necessary, until nobody has a check or a capture left.",
       "When a line looks good, that is the moment to look one move further.",
-      "Do not stop looking while something can still be taken."
+      "Do not stop looking while something can still be taken.",
+      "At the end of a line, ask once more: and what now?"
      ],
      "about_you": [
       "You followed the line, and stopped one move too early.",
       "You looked ahead, and the looking ended one move before the trouble began.",
-      "The line in your head was one move too short."
+      "The line in your head was one move too short.",
+      "You saw the first moves of the line, and not the one that mattered."
      ]
     },
     {
@@ -190,12 +200,14 @@
      "habit": [
       "Look for the reply you would like least, and answer that one first.",
       "Do not ask what they will probably play. Ask what would hurt.",
-      "When you expect a move, look for a second one they could play instead."
+      "When you expect a move, look for a second one they could play instead.",
+      "Ask for a second reply before you trust the first one."
      ],
      "about_you": [
       "You counted on one particular reply, and there was another.",
       "You had an answer in mind for them, and nobody has to give the answer you want.",
-      "You planned for the reply you were hoping for."
+      "You planned for the reply you were hoping for.",
+      "You were sure of the answer you would get, and there was another one."
      ]
     },
     {
@@ -217,11 +229,13 @@
      "habit": [
       "Count it out loud, cheapest piece first, and add up what each side has lost.",
       "Count the attackers, count the defenders, then look at who has to start.",
-      "Take it apart one capture at a time, and say who is ahead after each."
+      "Take it apart one capture at a time, and say who is ahead after each.",
+      "Before you count, find every piece that looks at the square, on both sides."
      ],
      "about_you": [
       "You counted who takes what, and the count was off.",
-      "You did the counting, and it did not come out right."
+      "You did the counting, and it did not come out right.",
+      "You trusted the count, and the count was wrong."
      ]
     },
     {
@@ -246,7 +260,8 @@
      ],
      "about_you": [
       "Somewhere in the line you lost track of where the pieces stood.",
-      "The board in your head was not the board you would have got."
+      "The board in your head was not the board you would have got.",
+      "In your head one of the pieces stood somewhere else."
      ]
     },
     {
@@ -271,7 +286,8 @@
      ],
      "about_you": [
       "You expected them to take back, and there was something better in between.",
-      "You took it for granted that they had to take back."
+      "You took it for granted that they had to take back.",
+      "You were sure they would take back, and they did something else first."
      ]
     }
    ]
@@ -299,12 +315,14 @@
      "habit": [
       "Make a threat only if your piece is better placed even after they answer it.",
       "Assume they see it. Is your piece still on a good square then?",
-      "The best threats are good moves that happen to threaten something."
+      "The best threats are good moves that happen to threaten something.",
+      "When you threaten something, look at your own piece: would you want it there without the threat?"
      ],
      "about_you": [
       "You made a threat, and once it is answered the piece stands no better than before.",
       "You made a threat and did not ask what comes after the answer to it.",
-      "You wanted the threat, and the square came second."
+      "You wanted the threat, and the square came second.",
+      "You made a threat that could simply be answered."
      ]
     },
     {
@@ -331,7 +349,8 @@
      "about_you": [
       "You attacked with too few pieces.",
       "You went in before the others were ready to help.",
-      "You went in, and nobody came along."
+      "You went in, and nobody came along.",
+      "You attacked with one piece, and one piece was not enough."
      ]
     },
     {
@@ -353,11 +372,14 @@
      "habit": [
       "Before a swap, say who likes the board better afterwards. When you are ahead it is usually you, when you are behind it is usually them.",
       "Before you trade, compare the two pieces. Which one is doing more?",
-      "A swap is a move like any other: ask what it does for you."
+      "A swap is a move like any other: ask what it does for you.",
+      "Ask what is left on the board after the trade, not what comes off."
      ],
      "about_you": [
       "You traded without asking who would be happier afterwards.",
-      "You swapped because you could, and not because it did something for you."
+      "You swapped because you could, and not because it did something for you.",
+      "You traded, and did not ask what the trade would leave you with.",
+      "The trade was there, so you took it."
      ]
     },
     {
@@ -384,7 +406,8 @@
      "about_you": [
       "The move had no real job to do.",
       "You moved because it was your turn.",
-      "There was no idea behind the move, and that happens to everybody."
+      "There was no idea behind the move, and that happens to everybody.",
+      "You had no plan there, so the move had none either."
      ]
     },
     {
@@ -409,7 +432,9 @@
      ],
      "about_you": [
       "The move opened up your own king.",
-      "You pushed a pawn that your king was glad to have where it was."
+      "You pushed a pawn that your king was glad to have where it was.",
+      "The pawn you pushed was covering your king.",
+      "That pawn was part of the shelter around your king."
      ]
     }
    ]
@@ -440,7 +465,9 @@
      ],
      "about_you": [
       "You took back without looking for anything else.",
-      "Something was taken, and your hand answered before you did."
+      "Something was taken, and your hand answered before you did.",
+      "You took back at once, as one does.",
+      "You took back before you had looked at anything else."
      ]
     },
     {
@@ -465,7 +492,8 @@
      ],
      "about_you": [
       "You took something because it was free, and did not ask why it was free.",
-      "You saw it lying there and took it, and did not ask who had left it there."
+      "You saw it lying there and took it, and did not ask who had left it there.",
+      "You took what was free, and the question why it was free did not come up."
      ]
     },
     {
@@ -491,7 +519,8 @@
      "about_you": [
       "You played the first move that came up and did not compare it with another.",
       "The first idea was the only one you looked at.",
-      "You liked the move, and there the looking stopped."
+      "You liked the move, and there the looking stopped.",
+      "You had one idea and played it."
      ]
     },
     {
@@ -516,7 +545,9 @@
      ],
      "about_you": [
       "You were ahead and stopped looking so closely.",
-      "The game felt won, and you looked away for a moment."
+      "The game felt won, and you looked away for a moment.",
+      "You were winning, and it felt finished.",
+      "You were ahead, and the looking got shorter."
      ]
     },
     {
@@ -541,7 +572,9 @@
      ],
      "about_you": [
       "Your head was still on the move before.",
-      "You were still with the last move when you played this one."
+      "You were still with the last move when you played this one.",
+      "You were still annoyed about what had happened before.",
+      "Something had just gone wrong, and it was still on your mind."
      ]
     }
    ]

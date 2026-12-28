@@ -52,6 +52,21 @@ _WAVES = re.compile(
 # "Take Leila's rook on f6. Which squares can it reach?" means "look at", but a chess player hears a capture.
 _TAKE = re.compile(r"(?:^|[.!?:;,]\s+|\b(?:so|then|now|just|first|and|right|let's)\s+)take (?:the|that|this|his|her|their|your|my|\w+'s) (?:\w+ )?(?:king|queen|rook|bishop|knight|pawn|piece)s?\b", re.I)
 
+# Pictures one remembers. The same one again a few minutes later is a mannerism.
+IMAGES = tuple(re.compile(p, re.I) for p in (
+    r"\b(?:notebook|pages?|pencil|pen|ink|drawer|margin|paper|underlin\w+|scoresheet|(?:wrote|written|writing|write) (?:it|that|this|you|down)|in (?:the|my) book|on my list)\b",
+    r"\b(?:bills?|prices?|pay|paid|debts?|bargain|owe|present)\b", r"\b(?:doors?|holes?|leak\w*|windows?|roof)\b", r"\b(?:coffee|kettle|tea|chair|coat|sleep|eat)\b",
+    r"\b(?:walk(?:ed|s)? (?:into|past|home)|crossing|road|village|step back)\b"))
+
+
+def worn(text: str, recent: list[str]) -> str | None:
+    """The image in this text that she has used a short while ago."""
+    for image in IMAGES:
+        if (m := image.search(text)) and any(image.search(r) for r in recent[:60]):
+            return m.group(0)
+    return None
+
+
 _PIECE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn|piece)(s?)\b", re.I)
 _SQUARE = re.compile(r"\b[a-h][1-8]\b", re.I)
 _NUMBER = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I)
@@ -132,6 +147,8 @@ def check(text: str, recent: list[str], praise: bool = False, questions: int = 1
             out.append(f'"{m.group(0)}": you cannot see whether that is so; no verdict that is not in the facts')
         if m := _WAVES.search(sentence):
             out.append(f'"{m.group(0)}": do not tell them what does not matter; you do not know')
+    if (image := worn(text, recent)) and image.lower() not in given:
+        out.append(f'"{image}": you used that picture a short while ago; say it plainly')
     if phrase := repeats(text, recent, facts):
         out.append(f'you used "{phrase}" recently; open and phrase it differently')
     return out

@@ -3,6 +3,7 @@
   line, the move she liked is a diamond. Point at it to see a move, press to go there.
 -->
 <script lang="ts">
+  import { before, numbered } from '../lib/count';
   import type { PlayedMove, ReviewState } from '../lib/protocol';
 
   interface Props {
@@ -22,11 +23,7 @@
 
   const SIDE = 7; // room for a mark at either end
   const n = $derived(moves.length);
-  /** Half moves that lie before this game, for games from a set position. */
-  const before = $derived.by(() => {
-    const [, turn, , , , full] = start?.split(' ') ?? [];
-    return start ? 2 * (Number(full ?? 1) - 1) + (turn === 'b' ? 1 : 0) : 0;
-  });
+  const first = $derived(before(start));
 
   const x = (ply: number) => SIDE + (n ? ply / n : 0) * (width - 2 * SIDE);
   const y = (win: number) => SIDE + (1 - win / 100) * (height - 2 * SIDE);
@@ -56,12 +53,11 @@
     return b.ply === a.ply ? b.win : a.win + ((b.win - a.win) * (ply - a.ply)) / (b.ply - a.ply);
   };
   /** A mark stands after the move it is about, where the line has already moved. */
-  const after = (ply: number) => Math.min(n, ply - before + 1);
+  const after = (ply: number) => Math.min(n, ply - first + 1);
 
   function name(ply: number) {
     if (!ply || !moves[ply - 1]) return 'Start';
-    const half = before + ply - 1;
-    return `${Math.floor(half / 2) + 1}${half % 2 ? '…' : '.'} ${moves[ply - 1].san}`;
+    return `${numbered(first + ply - 1)} ${moves[ply - 1].san}`;
   }
 
   const at = (e: PointerEvent) => {

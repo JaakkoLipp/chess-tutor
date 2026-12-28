@@ -118,8 +118,7 @@ class Evening:
                 break
         self.used.add(i)
         if later := self.room.top.name != "moment":  # not worth an interruption: then they talk about it after the game
-            if not self.game.result:
-                await self.press("resign")
+            await self._give_up()
             await self.press("start_review", game=self.game.id)
             await self.press("next")
         moment = self.room.top
@@ -133,13 +132,19 @@ class Evening:
         if question := QUESTIONS.get(self.s.asks):
             await self.say(question)
             await self._quiet()
-        if self.game.result is None and self.room.top is self.game:
-            await self.press("resign")
+        if self.room.top is self.game and not self.game.result:  # most people just get up; one in three resigns
+            await (self._give_up() if self.no % 3 == 0 else self.press("leave"))
         s = self.room.store
         return {"student": self.s.name, "manner": self.s.manner, "error": self.s.error, "note": self.note, "later": later, "found": row["error"], "family": row["family"], "solved": row["solved"], "hints": row["hints"],
                 "fen": moment.v.board.fen(), "move": moment.v.move.uci(), "reply": moment.v.reply.moves[0].uci() if moment.v.reply.moves else None, "you": x["you"], "foe": self.foe, "today": self.today.isoformat(), "talk": self.talk,
                 "games": s.rows("select id, started, foe, you, moves, result, (select group_concat(idea) from mistakes m where m.game = g.id) as ideas from games g"), "log": moment.log,
                 "why": moment.diagnosis.why, "tally": dict(self.room.writer.tally), "rejected": [list(r) for r in self.room.writer.rejected], "seconds": round(time.monotonic() - started)}
+
+    async def _give_up(self) -> None:
+        """When the game is not lost, she asks whether they are sure. They are: the evening has to end."""
+        for _ in range(2):
+            if self.game.result is None:
+                await self.press("resign")
 
     async def _harmless(self, m) -> chess.Move | None:
         """The answer the student was hoping for: likely, and not a problem."""

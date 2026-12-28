@@ -16,7 +16,7 @@ import chess
 from luft.board import words
 from luft.board.facts import nothing_free, position_facts, purpose, threat_facts
 from luft.board.judge import follow, judge, standing_threat
-from luft.board.model import Fact, Names, Verdict
+from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.board.motifs import find_idea
 from luft.lessons import homework, plan, skills
 from luft.opponents.roster import REGULARS
@@ -34,6 +34,11 @@ STANDS = ((88, "winning"), (70, "better"), (57, "bit_better"), (43, "level"), (3
 _NTH = re.compile(r"\bmove (?:number |no\.? ?|nr\.? ?)?(\d{1,3}|[a-z]+)\b|\b(\d{1,3})(?:st|nd|rd|th) move\b", re.I)
 _SWAP = re.compile(r"\b(?:exchang|trad|swap|captur|tak|took|recaptur)\w*\b[^.?!]{0,30}?\bon ([a-h][1-8])\b", re.I)
 _GONE = re.compile(r"\b(?:lost|losing|dropp?(?:ed|ing)?|hung|hanging|blunder(?:ed|ing)?|gave (?:away|up)|giving (?:away|up)) (?:my |the |a )?(queen|rook|bishop|knight|horse|pawn)\b", re.I)
+# "When he got a rook on the second rank", "when his queen came to h2": a piece that arrives somewhere.
+_CAME = re.compile(r"\b(?:(my|his|her|their|\w+'s) |(i|he|she|they|\w+) (?:\w+ )?(?:got|get|had|put|brought|moved|played) (?:the |a |my |his |her |their )?)(queen|rook|bishop|knight|horse|pawn|king)\b[^.?!]{0,30}?"
+                   r"\b(?:on|to|into|at|onto) (?:the |my |his |her |their )?(?:([a-h][1-8])\b|(first|second|seventh|eighth|back|last|[1278](?:st|nd|th)?) (?:rank|row)|([a-h])[- ]?file)", re.I)
+_RANK = {"1": 0, "f": 0, "b": 0, "l": 0, "8": 0, "e": 0, "2": 1, "s": 1, "7": 1}  # how far from the edge; from whose side they count is anybody's guess
+_MATED = re.compile(r"\b(?:he|she|it|\w+) (?:check)?mated me\b|\bi (?:got|was|am) (?:check)?mated\b|\bthe (?:check)?mate\b|\bat the (?:very )?end\b", re.I)
 THEIRS = re.compile(r"\b(?:his|her|their|\w+'s) (?:last |first |next )?(?:\w+ )?move\b|\bdid (?:he|she|they)\b", re.I)
 
 
@@ -42,6 +47,10 @@ def named(text: str, start: chess.Board, moves: Sequence[chess.Move], names: Nam
     move itself. When it fits several, the one that cost the most. An index into `moves`."""
     curve, text = curve or {}, text.replace("’", "'")
     nth, swap, gone, theirs = _NTH.search(text), _SWAP.search(text), _GONE.search(text), bool(THEIRS.search(text))
+    if moves and _MATED.search(text):
+        return len(moves) - 1
+    if not nth and not gone and (i := _arrival(text, start, moves, names)) is not None:
+        return i
     count = next((g for g in nth.groups() if g), "") if nth else ""
     fits: list[int] = []
     b = start.copy()
@@ -59,7 +68,27 @@ def named(text: str, start: chess.Board, moves: Sequence[chess.Move], names: Nam
     own = [i for i in fits if (start.turn == names.you) == (i % 2 == 0)] if not theirs else []
     if swap and not gone:
         return min(own or fits)  # a trade is the move that began it
-    return max(own or fits, key=lambda i: (curve.get(i, 0) - curve.get(i + 1, 0), i))
+    return max(own or fits, key=lambda i: ((curve.get(i) or 0) - (curve.get(i + 1) or 0), i))
+
+
+def _arrival(text: str, start: chess.Board, moves: Sequence[chess.Move], names: Names) -> int | None:
+    """The first move that brings such a piece to that square, rank or file."""
+    m = _CAME.search(text)
+    if not m:
+        return None
+    whose, who, kind, square, rank, file = (g.lower() if g else "" for g in m.groups())
+    side = names.you if whose == "my" or who == "i" else not names.you
+    kind = chess.PIECE_NAMES.index(kind.replace("horse", "knight"))
+    b = start.copy()
+    for i, move in enumerate(moves):
+        to, was = move.to_square, move.from_square
+        far = chess.square_rank(to) if side == chess.BLACK else 7 - chess.square_rank(to)  # ranks from the other side's edge
+        fits = (chess.square_name(to) == square if square else far == _RANK[rank[0]] and chess.square_rank(to) != chess.square_rank(was) if rank
+                else chess.square_file(to) == ord(file) - 97 != chess.square_file(was))
+        if b.turn == side and b.piece_type_at(was) == kind and fits:
+            return i
+        b.push(move)
+    return None
 
 
 def points(text: str) -> bool:
@@ -69,7 +98,7 @@ def points(text: str) -> bool:
 
 def line(scene: Scene, kind: str, **fill: str) -> str:
     n = scene.names
-    return compose.pick(compose.lines(kind, foe=n.foe, he=n.he, him=n.him, his=n.his, **fill), scene.room.store.recent(n=60), scene.room.rng)
+    return scene.room.pick(compose.lines(kind, foe=n.foe, he=n.he, him=n.him, his=n.his, **fill))
 
 
 async def say(scene: Scene, act: str, text: str, facts: tuple[Fact, ...] = (), cues: list[dict] | None = None, now: chess.Board | None = None) -> None:
@@ -108,9 +137,21 @@ def worth(scene: Scene, v: Verdict, came_off: str = "", over: bool = False) -> s
 # -- who is better? --------------------------------------------------------------------------------------------------------
 
 
+WHY = re.compile(r"\bwhy\b|\bhow come\b|\bbecause\b|\breally (?:see|get|understand)\b|\bdon'?t (?:see|get|understand)\b|\bmore pieces\b|\bcounts? (?:for )?more\b|\bworth\b", re.I)
+
+
+def in_points(scene: Scene, board: chess.Board) -> Fact:
+    """Who has how much, counted in pawns: the answer to "why is that better?"."""
+    yours, theirs = (sum(VALUE[p.piece_type] for p in board.piece_map().values() if p.color == side and p.piece_type != chess.KING) for side in (scene.names.you, not scene.names.you))
+    return Fact("points", "count", line(scene, "in_points", yours=words.number(yours), theirs=words.number(theirs)), 0, board.fen(), data={"yours": yours, "theirs": theirs})
+
+
 async def standing(scene: Scene, board: chess.Board, win: float | None = None, silent: bool = False) -> None:
     """`silent`: in a puzzle only what everybody can count is said. That somebody is winning would give it away."""
     count = next(f for f in position_facts(board, scene.names) if f.id == "material")
+    if scene.room.store.last_act() == "standing" and not count.text.startswith("Both"):  # they ask again: then the same thing once more is no answer
+        fact = in_points(scene, board)
+        return await say(scene, "standing", fact.text, (fact,))
     if silent:
         return await say(scene, "standing", f"{count.text} {line(scene, 'rest_is_yours')}", (count,))
     if board.is_game_over():
@@ -161,7 +202,7 @@ async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], 
         blow = next(f for f in steps if f.reveals == 4)
         return await say(scene, act, f"{line(scene, tells)} {blow.text}", (blow,), draw((blow,)))
     fact = next(f for f in steps if f.reveals == min(level, 3))
-    question = compose.pick(fact.data["ask"], scene.room.store.recent(n=60), scene.room.rng)
+    question = scene.room.pick(fact.data["ask"])
     text = f"{line(scene, opens)} {question}" if level == 1 else f"{fact.text} {question}"
     await say(scene, act, text.strip(), (fact,), draw((fact,)) if level >= 2 else [])
 

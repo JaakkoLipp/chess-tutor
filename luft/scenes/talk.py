@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import chess
 
+from luft.board import words
 from luft.board.facts import position_facts
 from luft.board.hearsay import Hearsay
 from luft.board.leaks import given_away
@@ -26,10 +27,9 @@ if TYPE_CHECKING:
 def weighed(scene: Scene, h: Hearsay) -> tuple[str, list[dict]]:
     """They have said something about the board. Is it so? What would give the answer away stays out of it. Also what to draw."""
     room, names = scene.room, scene.names
-    recent = room.store.recent(n=60)
 
     def line(kind: str) -> str:
-        return compose.pick(compose.lines(kind, foe=names.foe, he=names.he, his=names.his), recent, room.rng)
+        return room.pick(compose.lines(kind, foe=names.foe, he=names.he, his=names.his))
 
     if h.true:
         if h.fact:  # who looks at a piece and who protects it says more than a yes
@@ -55,6 +55,9 @@ def _drawn(h: Hearsay) -> list[dict]:
     return [{"do": "ring", "squares": squares[:2], "tone": "idea"}]
 
 
+_LATER = re.compile(r"^\W*(?:(?:and|but|so|hm+|ok|okay|wait),? )*(?:after|if|once|when)\b[^?]*\b(?:is|are|can|could|would|will|does|do)\b[^?]*\?", re.I)
+
+
 async def reply(scene: Scene, heard: Heard) -> None:
     """Answer the student and leave everything on the board as it is."""
     room, view = scene.room, scene.view()
@@ -64,6 +67,14 @@ async def reply(scene: Scene, heard: Heard) -> None:
         text, cues = weighed(scene, heard.hearsay)
         await room.tell(Brief(act="weighed", job="", by_hand=True, fallback=(text,), **base), cues=[[CLEAR, *cues]] if cues else [[]])
         return await room.show()
+    if scene.on_board and room.store.last_act() == "standing" and asked.WHY.search(heard.text):  # "why is that better?"
+        return await asked.standing(scene, board)
+    if heard.intent in ("question", "why_not") and scene.on_board and _LATER.search(heard.text) and not any(m.own_moves or m.foe_moves for m in heard.mentions) and not glossary.find(heard.text):
+        from luft.scenes.explore import (
+            Explore,  # "after the trade, is my knight safe there?" That is best seen on the board
+        )
+
+        return await room.push(Explore(room, board, None, names, game=scene.game_id))
     if glossary.about_her(heard.text) or (scene.name in ("lobby", "lesson") and asked.WHO_NEXT.search(heard.text)):
         heard = replace(heard, intent="question" if glossary.about_her(heard.text) else "progress")
     match heard.intent:
@@ -71,10 +82,10 @@ async def reply(scene: Scene, heard: Heard) -> None:
             from luft.scenes.explore import Explore
 
             start, move = _which(scene, heard)
-            if move or not heard.mentions:
+            if move or not heard.mentions or words.open_ended(heard.mentions, start):
                 return await room.push(Explore(room, start, move, names, game=scene.game_id))
             why = next((m.illegal for m in heard.mentions if m.illegal), "")
-            text = compose.pick(compose.lines("illegal", why=why), room.store.recent(n=60), room.rng) if why else "That move is not possible here."
+            text = room.pick(compose.lines("illegal", why=why)) if why else "That move is not possible here."
             await room.tell(Brief(act="illegal", job="", by_hand=True, facts=(Fact("illegal", "move", text, 0, board.fen()),), fallback=(text,), **base))
         case "standing" if scene.game_id:
             return await asked.standing(scene, board)
@@ -120,8 +131,6 @@ def _which(scene: Scene, heard: Heard) -> tuple[chess.Board, chess.Move | None]:
             past.pop()
     looking_back = any(w in heard.text.lower() for w in ("instead", "should i have", "could i have", "had i", "would have", "had played", "why didn't", "not have"))
     for board in ([past, now] if looking_back else [now, past]):
-        for m in heard.mentions:
-            for move in (*m.own_moves, *m.foe_moves):
-                if move in board.legal_moves:
-                    return board, move
+        if move := words.definite(heard.mentions, board):
+            return board, move
     return now, None

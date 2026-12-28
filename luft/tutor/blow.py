@@ -14,20 +14,22 @@ async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move,
     their, square = f"{who.foe}'s {chess.piece_name(was.piece_type_at(blow.from_square))}", chess.square_name(blow.to_square)
     does, still = f"take on {square}" if was.is_capture(blow) else f"go to {square}", ""
     if was.is_capture(blow) and board.color_at(blow.to_square) != who.you:  # the piece that was lost there is not there this time
-        piece = chess.piece_name(taken or chess.PAWN)
-        text = rng.choice((f"This time your {piece} is not on {square}, so there is nothing to take there.", f"Nothing of yours stands on {square} now. {their} has nothing to take there.",
-                           f"No {piece} of yours on {square} this time, and nothing for {their} to take there.", f"Your {piece} is not on {square} any more, and that was the piece {their} was after.",
-                           f"There is no {piece} of yours on {square} now for {their} to take.", f"{their} was after your {piece} on {square}. It is not there any more.",
-                           f"{their} has nothing left to take on {square}."))
+        piece = f"your {chess.piece_name(taken or chess.PAWN)}"
+        if was.peek().to_square == blow.to_square:  # it was the first move that put it there
+            options = (f"This time {piece} stays away from {square}.", f"{piece} does not go to {square} this time.", f"Without {piece} on {square}, {their} has nothing to take there.", f"{their} does not get {piece} on {square} this time.")
+        elif board.peek().from_square == blow.to_square:
+            options = (f"{piece} has left {square}, so {their} has nothing to take there.", f"{piece} is away from {square} now.", f"{piece} is gone from {square} before {their} gets there.", f"{their} was after {piece} on {square}. It has moved.")
+        else:
+            options = (f"{piece} is not on {square} any more.", f"There is no {piece.split()[1]} of yours on {square} now.")
+        text = rng.choice(options)
+        text = text[:1].upper() + text[1:]
     elif blow not in board.legal_moves:
-        text = rng.choice((f"{their} can no longer {does}.", f"Now {their} cannot {does}.", f"That takes it away: {their} cannot {does} any more.", f"{their} would like to {does}, and cannot.",
-                           f"And {their} cannot {does} now.", f"With that on the board, {their} cannot {does}."))
+        text = rng.choice((f"{their} can no longer {does}.", f"Now {their} cannot {does}.", f"With that, {their} cannot {does} any more."))
     else:
         line = (await analyst.lines(board, 1, only=(blow,)))[0]
         if 100 - line.win < floor:
             return None
         doing = does.replace("take", "taking").replace("go", "going")
-        still = rng.choice((f"{their} can still {does}.", f"{their} may {does} all the same.", f"Nothing stops {their} from {doing}."))
-        text = rng.choice((f"{their} can still {does}, but it does not hurt you any more.", f"{their} can {does}, and nothing comes of it.", f"{their} may {does} now. You are fine after that.",
-                           f"If {their} wants to {does}, let it. It does not hurt you now."))
+        still = rng.choice((f"{their} can still {does}.", f"{their} can {does} as before.", f"Nothing stops {their} from {doing}."))
+        text = rng.choice((f"{their} can still {does}, but it does not hurt you any more.", f"{their} can {does}, and you are fine after that.", f"If {their} wants to {does}, let it. It does not hurt you now."))
     return Fact("solved", "line", text, 4, board.fen(), data={"move": blow.uci(), "legal": bool(still), "still": still})

@@ -19,6 +19,7 @@ from luft.scenes.game import Game
 from luft.scenes.lobby import Lobby
 from luft.scenes.moment import Moment
 from luft.store.db import Store
+from luft.tutor import compose
 from luft.tutor.llm import LLM
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
@@ -209,7 +210,7 @@ async def test_a_quiet_mistake_gets_a_plain_reason(analyst):
     assert "e5" not in d.last and "queen" not in d.last  # the first hint is general
     assert top.view().board.fen() == top.v.board.fen()  # it is about their own move, one move earlier
     await d.say("i could trade queens")
-    assert top.solved and d.acts[-1] == "why"
+    assert top.solved and d.acts[-1] in ("why", "close")
     assert d.room.store.value("select plain from mistakes") == "queens_off"
 
 
@@ -339,3 +340,71 @@ async def test_a_false_belief_is_put_right_without_giving_the_answer_away(analys
     assert d.acts[-1] == "weighed" and "queen" not in d.last and d.room.top.level == 1
     await d.say("my knight attacks his queen")  # true, but not what this is about: on to the next hint
     assert d.room.top.level == 2
+
+
+async def test_a_game_that_is_not_lost_is_not_given_up_without_a_question(analyst):
+    d = Desk(analyst)
+    game = await d.game(["e2e4", "e7e5", "g1f3", "b8c6"])
+    await d.press("resign")
+    assert game.result is None and "?" in d.last or "level" in d.last
+    assert [b.name for b in game.buttons()] == ["play_on", "resign"]
+    await d.press("play_on")
+    assert game.result is None and "resign" in [b.name for b in game.buttons()] and not game.unsure
+    await d.press("resign")
+    await d.press("resign")
+    assert (game.result, game.reason) == ("lost", "resignation") and "not lost" in d.last or "still a game" in d.last
+
+
+async def test_a_lost_game_may_be_resigned_at_once(analyst):
+    d = Desk(analyst)
+    game = await d.game([], "3qk3/8/8/8/8/8/r6P/6K1 w - - 0 1")
+    await d.press("resign")
+    assert game.result == "lost"
+
+
+async def test_a_word_to_the_person_comes_once_a_game(analyst):
+    d = Desk(analyst)
+    await d.game([], "r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
+    await d.move("c3d5")
+    await d.say("sorry, i just wanted the pawn")
+    said = [b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"]]
+    assert sum(any(a in t for a in compose.LINES["aside_sorry"]) for t in said) == 1
+    await d.say("sorry, no idea")
+    said = [b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"]]
+    assert sum(any(a in t for a in compose.LINES["aside_sorry"]) for t in said) == 1
+
+
+async def test_why_is_that_better_gets_a_count_and_not_the_same_line(analyst):
+    d = Desk(analyst)
+    await d.game([], "rnbqk2r/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 5")
+    await d.say("who is better here?")
+    first = d.last
+    await d.say("i dont really see why")
+    assert d.last != first and "nine" in d.last and "thirty-nine" in d.last
+
+
+async def test_a_move_that_was_just_played_out_is_not_news(analyst):
+    d = Desk(analyst)
+    await d.game([], "r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
+    await d.move("c3d5")
+    await d.press("takeback")
+    await d.say("why not queen takes a7?")
+    assert d.room.top.name == "explore"
+    await d.press("back")
+    await d.move("a4a7")
+    assert any(x in d.last for x in ("played out", "just seen", "a minute ago"))
+
+
+async def test_what_it_costs_is_said_even_when_nothing_is_better(analyst):
+    d = Desk(analyst)
+    await d.game([], "r5k1/p1p2ppp/1p6/2p5/2q2B2/5Q2/PP4PP/4R1K1 b - - 1 18", you="black")
+    await d.say("why not rook to d8?")
+    assert d.room.top.name == "explore" and "c7" in d.last and "pawn" in d.last.split("c7")[1], d.last
+    assert not any(x in d.last for x in ("That holds.", "That works.", "Nothing bad comes of it.")), d.last
+
+
+async def test_a_vague_move_is_asked_about_and_not_played(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "rnbk1b1r/ppp1q1pp/8/4Q3/3P4/8/PPP2PPP/RNB2RK1 b - - 2 10", "b8c6", "i didnt know what to do so i developed the knight")
+    await d.say("maybe push a pawn somewhere to get some space")
+    assert d.room.top.name == "moment" and not d.room.top.solved and d.acts[-1] != "why", d.last

@@ -3,15 +3,18 @@
   pen sits on an arm. High means you stood better. Maren's moments are rings on the line.
 -->
 <script lang="ts">
+  import { nth } from '../../lib/count';
   import { smooth } from './line';
 
   interface Props {
     curve: (number | null)[];
+    /** Half moves that lie before this game, for games from a set position. */
+    first?: number;
     moments: { id: number; ply: number; words: string; solved: number }[];
     foe: string;
     onopen: () => void;
   }
-  let { curve, moments, foe, onopen }: Props = $props();
+  let { curve, first = 0, moments, foe, onopen }: Props = $props();
 
   const last = $derived(Math.max(1, curve.length - 1));
   const known = $derived(curve.flatMap((win, ply) => (win === null ? [] : [{ ply, win }])));
@@ -19,9 +22,9 @@
   const y = (win: number) => 6 + (1 - win / 100) * 88; // a little air, so that a won game does not leave the paper
   const line = $derived(smooth(known.map((k) => [x(k.ply), y(k.win)])));
 
+  const marks = $derived(moments.map((m) => ({ ...m, here: m.ply - first })));
   const at = (ply: number) => curve[ply] ?? known.findLast((k) => k.ply <= ply)?.win ?? 50;
-  const tens = $derived(Array.from({ length: Math.floor((last - 6) / 20) }, (_, i) => (i + 1) * 20));
-  const move = (ply: number) => Math.floor(ply / 2) + 1;
+  const tens = $derived(Array.from({ length: last }, (_, i) => i).filter((i) => i >= 6 && i <= last - 6 && (first + i) % 20 === 0));
 </script>
 
 <div class="barograph">
@@ -32,16 +35,16 @@
   {#key line}<svg class="pen" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={line} /></svg>{/key}
   <span class="side" style:top="0">Better for you</span>
   <span class="side" style:bottom="0">Better for {foe}</span>
-  {#each tens as ply (ply)}<span class="ten tabular" style:left="{x(ply)}%">{ply / 2}</span>{/each}
-  {#each moments as m (m.id)}
+  {#each tens as ply (ply)}<span class="ten tabular" style:left="{x(ply)}%">{(first + ply) / 2}</span>{/each}
+  {#each marks as { here, ...m } (m.id)}
     <button
-      class={['moment', { solved: m.solved, right: x(m.ply) > 70 }]}
-      style:left="{x(m.ply)}%"
-      style:top="{y(at(m.ply))}%"
-      aria-label="Move {move(m.ply)}. {m.solved ? 'You have talked about it.' : 'Not talked about yet.'}"
+      class={['moment', { solved: m.solved, right: x(here) > 70 }]}
+      style:left="{x(here)}%"
+      style:top="{y(at(here))}%"
+      aria-label="Move {nth(m.ply)}. {m.solved ? 'You have talked about it.' : 'Not talked about yet.'}"
       onclick={onopen}
     >
-      <span class="tip"><b class="tabular">Move {move(m.ply)}</b>{#if m.words}<q>{m.words}</q>{:else if !m.solved} not talked about yet{/if}</span>
+      <span class="tip"><b class="tabular">Move {nth(m.ply)}</b>{#if m.words}<q>{m.words}</q>{:else if !m.solved} not talked about yet{/if}</span>
     </button>
   {/each}
 </div>

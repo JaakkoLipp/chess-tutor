@@ -22,6 +22,7 @@ from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
 from luft.scenes.base import Scene, draw
 from luft.store.db import Store
+from luft.tutor import compose, person
 from luft.tutor.listen import Heard, listen
 from luft.tutor.llm import LLM
 from luft.tutor.speak import Brief, Said, Writer
@@ -44,6 +45,10 @@ class Room:
         self.clips: dict[str, asyncio.Task] = {}
         self.mood, self.face, self.busy = "calm", "calm", False
         self.recalled: set[int | None] = set()  # the games in which she has already brought up an old mistake
+        self.played_out: set[tuple[str, str]] = set()  # ideas she has shown to fail: (position, move)
+        self.picked: list[str] = []  # lines chosen for what she says next
+        self.aside = ""  # a word to the person that goes before whatever comes next
+        self.asides: set[tuple[str, int]] = set()  # which of them there have been in this game
         self.greeting = False
         self.refused: tuple | None = None  # the last move that was not allowed and has been explained
         self.board_id = 0
@@ -100,7 +105,7 @@ class Room:
         self.greeting = True
         try:
             count = self.store.value("select count(*) from said")
-            said = await self.writer.write(brief, self.store.recent())
+            said = await self.writer.write(brief, self.store.recent(n=compose.FAR))
             async with self.lock:
                 if len(self.stack) == 1 and self.store.value("select count(*) from said") == count:
                     await self._say(brief, said, None)
@@ -207,6 +212,11 @@ class Room:
             state |= scene.extra()
         return state
 
+    def pick(self, options) -> str:
+        """One of these lines, with an eye on what she has said before."""
+        self.picked.insert(0, compose.pick(options, [*self.picked, *self.store.recent(n=compose.FAR)], self.rng))
+        return self.picked[0]
+
     async def look(self, face: str, busy: bool = False) -> None:
         """Maren reacts at once, before she has found her words."""
         if (face, busy) != (self.face, self.busy):
@@ -217,7 +227,11 @@ class Room:
         """Write, check, store and send one thing Maren says. `cues` gives the drawing per line; without it the facts draw."""
         brief.mood = self.mood if brief.mood == "calm" else brief.mood
         await self.look(self.face if self.face != "listening" else "thinking", True)
-        said = await self.writer.write(brief, self.store.recent(), " . ".join(self.store.recent("you", 6)))
+        if self.aside:
+            cues = [[], *cues] if cues and not brief.first else cues
+            brief.first, self.aside = f"{self.aside} {brief.first}".strip(), ""
+        said = await self.writer.write(brief, self.store.recent(n=compose.FAR), " . ".join(self.store.recent("you", 6)))
+        self.picked.clear()
         await self._say(brief, said, cues)
         return said
 
@@ -235,11 +249,17 @@ class Room:
         await self.look("listening", True)
         heard = await listen(self.llm, text, context)
         heard.mentions = words.moves_in(text, boards, self.top.names)
-        heard.hearsay = hearsay.weigh(text, [b for b in (tried, *boards) if b], self.top.names, next(iter(self.store.recent(n=1)), ""))
+        here = [b for b in (tried, *boards) if b]
+        heard.hearsay = hearsay.weigh(text, [*here, *hearsay.ahead(here, heard.mentions)], self.top.names, next(iter(self.store.recent(n=1)), ""))
         if heard.mood in ("frustrated", "tired", "amused", "unsure"):
             self.mood = heard.mood
         elif self.mood != "calm" and heard.mood in ("calm", "curious", "pleased"):
             self.mood = "calm"
+        key = (person.mood(text), self.top.game_id or -self.began)
+        self.aside = ""
+        if key[0] and heard.intent != "feeling" and key not in self.asides:
+            self.asides.add(key)
+            self.aside = self.pick(compose.lines(f"aside_{key[0]}"))
         if heard.goal and heard.intent == "goal":
             self.store.add("notes", at=self.store.stamp(), kind="goal", text=heard.goal, source="said")
         if heard.about_me:

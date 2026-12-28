@@ -146,7 +146,7 @@ class Story:
         if i.id == "loose":
             sq = i.targets[0]
             theirs, own = before.attackers(self.hunter, sq), before.attackers(foe, sq)
-            out |= {"alone": not own, "pawn": before.piece_type_at(sq) == chess.PAWN, "outnumbered": len(theirs) > len(own),
+            out |= {"alone": not own, "pawn": before.piece_type_at(sq) == chess.PAWN, "outnumbered": len(theirs) > len(own), "several": len(theirs) >= 2,
                     "cheaper": VALUE[before.piece_type_at(move.from_square)] < VALUE[before.piece_type_at(sq)]}
         if i.id == "pin":
             out["standing"] = any(p.pinned == self.hit()[0] and p.king == king for p in pins(start, foe))

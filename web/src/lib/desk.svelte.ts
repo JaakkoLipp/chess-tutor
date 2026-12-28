@@ -142,6 +142,8 @@ export class Desk {
     });
   }
 
+  private clicked = { name: '', at: 0 };
+
   disconnect() {
     this.player.cut();
     this.mic.cancel();
@@ -178,6 +180,9 @@ export class Desk {
   }
 
   act(name: string, args?: Record<string, unknown>) {
+    const at = performance.now();
+    if (name !== 'goto' && name === this.clicked.name && at - this.clicked.at < 500) return; // a double click is one click
+    this.clicked = { name, at };
     this.interrupt();
     this.wire?.send({ t: 'act', name, args });
   }

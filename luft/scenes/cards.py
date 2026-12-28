@@ -166,7 +166,7 @@ class Cards(Scene):
         await self._not_yet(v, asked)
 
     def _pick(self, options) -> str:
-        return compose.pick(options, self.room.store.recent(n=80), self.room.rng)
+        return self.room.pick(options)
 
     async def _solved(self, v: Verdict, ms: int) -> None:
         before, task = self.board.copy(), self.task
@@ -319,11 +319,11 @@ class Cards(Scene):
             self.facts = await self._chance()
         if self.done:
             return await (self.on_act("next", {}) if heard.intent == "play_on" else talk.reply(self, heard))
-        named = [m for x in heard.mentions for m in x.own_moves if m in self.board.legal_moves]
-        if named and heard.intent == "why_not":  # "can my queen take it?" is an answer with a question mark
-            return await self.on_move(named[-1], 0, asked=True)
-        if named and heard.intent in ("answers", "explains"):
-            return await self.on_move(named[0], 0)
+        if (named := words.definite(heard.mentions, self.board, foe=False)) and heard.intent in ("why_not", "answers", "explains"):  # "can my queen take it?" is an answer with a question mark
+            return await self.on_move(named, 0, asked=heard.intent == "why_not")
+        if not named and heard.intent in ("why_not", "answers", "explains") and words.open_ended(heard.mentions, self.board):
+            await self.room.tell(Brief(act="where_to", job="", by_hand=True, names=self.names, now=self.board, fallback=compose.LINES["which_square"]))
+            return await self.room.show()
         if heard.intent == "standing":
             return await asked.standing(self, self.board, silent=True)
         if heard.intent in ("hint", "no_idea", "simpler", "threat", "was_it_ok"):

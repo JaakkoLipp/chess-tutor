@@ -3,7 +3,8 @@
 import chess
 import pytest
 
-from luft.board.hearsay import weigh
+from luft.board import words
+from luft.board.hearsay import ahead, weigh
 from luft.board.model import Names
 
 BEFORE = chess.Board("r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
@@ -62,3 +63,23 @@ def test_the_other_side_of_the_board():
     n = Names(chess.BLACK, "Rosa", "she", "her", "her")
     assert weigh("her rook can take on d8", [b], n) is None or weigh("her rook can go to d8", [b], n).true
     assert weigh("nothing attacks my pawn on g7", [b], n).true and not weigh("her rook on d1 is attacked", [b], n).true
+
+
+def test_what_is_said_after_a_named_move_is_about_the_board_after_it():
+    """"Her queen comes to a5, checking me. And she hits the knight at the same time." So she does, from a5."""
+    b = chess.Board("rnbqkb1r/ppp2ppp/3p1n2/1N2p3/4P3/8/PPPP1PPP/R1BQKBNR b KQkq - 0 4")
+    names = Names(chess.WHITE, "Rosa", "she", "her", "her")
+    text = "Right, her queen comes to a5. And her queen hits the knight on b5."
+    b.remove_piece_at(chess.C7)
+    assert not weigh(text, [b], names).true
+    mentions = words.moves_in(text, [b], names)
+    assert weigh(text, [b, *ahead([b], mentions)], names).true
+
+
+def test_a_piece_does_not_take_its_own_side():
+    b = chess.Board("rnbqkb1r/ppp2ppp/3p1n2/3Pp1B1/4P3/8/PPP2PPP/RN1QKBNR b KQkq - 2 4")
+    b.push_san("Bg4")
+    h = weigh("Oh, my bishop on g4 is taking the knight on f6?", [b], Names(chess.BLACK, "Rosa", "she", "her", "her"))
+    assert h and not h.true and h.fact == "Both of those are yours."
+    h = weigh("her bishop on g5 attacks the knight on f6", [b], Names(chess.BLACK, "Rosa", "she", "her", "her"))
+    assert h and h.true

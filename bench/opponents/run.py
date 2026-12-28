@@ -2,9 +2,9 @@
 
     python -m bench.opponents.run --games 2 [--only rosa,magpie] [--part 0/3]
 
-Reported for each: how much win chance a move costs on average (next to a plain Maia-3 of the same rating in the same
-positions), how many of their blunders almost nobody of their rating would make (should be none), how often their
-trademark shows, and for visitors how many traps of their own kind they set, next to the same positions without a style.
+Reported for each: how much win chance a move costs on average, how many of their blunders almost nobody of their rating
+would make (should be none), and how likely their trademark is, against a plain Maia-3 of the same rating in the same
+positions. For visitors, who start from their own positions, also: how likely it is that a move sets a trap of their own kind.
 """
 
 from __future__ import annotations
@@ -19,11 +19,13 @@ import chess
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
 from luft.home import MODELS
-from luft.opponents.play import choose, features, hope
+from luft.opponents import starts
+from luft.opponents.play import features, hope, weigh
 from luft.opponents.roster import EVERYONE, Person
 
 LEVEL = 800
-TRADEMARK = {"pekka": "capture", "rosa": "queen_early", "tomasz": "threat", "ines": "quiet", "kwame": "trade", "birgit": "knight", "anton": "quiet", "leila": "king_hunt", "sorin": "restrict"}
+TRADEMARK = {"pekka": "capture", "rosa": "queen_early", "tomasz": "threat", "ines": "quiet", "kwame": "trade", "birgit": "knight", "anton": "small_step", "leila": "king_hunt", "sorin": "restrict", "mei": "check",
+             "locksmith": "back", "magpie": "attack_loose", "juggler": "double", "tailor": "pins", "fencer": "in_line", "whisperer": "threat", "accountant": "pile", "auctioneer": "threat", "gardener": "trade"}
 
 
 async def lost(analyst: Analyst, board: chess.Board, move: chess.Move) -> float:
@@ -34,39 +36,47 @@ async def lost(analyst: Analyst, board: chess.Board, move: chess.Move) -> float:
 async def watch(p: Person, games: int, analyst: Analyst, people: People) -> dict:
     rng, rating = random.Random(p.id), p.rating or LEVEL + 60
     plain = replace(p, style={}, openings=(), attacks=None)
-    mark = TRADEMARK.get(p.id)
-    t = {"moves": 0, "cost": 0.0, "plain cost": 0.0, "blunders": 0, "absurd": 0, "mark": 0.0, "plain mark": 0.0, "traps": 0, "plain traps": 0}
+    mark = TRADEMARK[p.id]
+    t = dict.fromkeys(("moves", "cost", "blunders", "absurd", "sampled", "mark", "plain mark", "plain cost", "traps", "plain traps"), 0.0)
+    expect = lambda w, f: sum(x * f(m) for m, x in w.items()) / sum(w.values())  # noqa: E731
     for g in range(games):
         board, side = chess.Board(), chess.WHITE if g % 2 else chess.BLACK
-        while not board.is_game_over(claim_draw=True) and board.ply() < 90:
+        if p.visitor:  # they bring a position of their own, with Black for themselves
+            board = chess.Board(starts.everybody()[p.id][g % len(starts.everybody()[p.id])])
+            board = board.mirror() if side else board
+        while not board.is_game_over(claim_draw=True) and len(board.move_stack) < (40 if p.visitor else 80):
             if board.turn != side:
                 odds = people.policy(board, LEVEL, rating)
                 board.push(rng.choices(list(odds), list(odds.values()))[0])
                 continue
-            c = await choose(p, rating, board, people, analyst, rng, LEVEL)
-            cost = await lost(analyst, board, c.move)
+            w = await weigh(p, rating, board, people, analyst, LEVEL)
+            move = rng.choices(list(w.weights), list(w.weights.values()))[0]
+            cost = await lost(analyst, board, move)
             t["moves"] += 1
             t["cost"] += cost
             t["blunders"] += cost >= 15
-            t["absurd"] += cost >= 25 and c.share < 0.1
-            t["traps"] += c.trap is not None
-            if board.ply() % 3 == 0:  # the same positions without the character, on every third move
-                other = await choose(plain, rating, board, people, analyst, rng, LEVEL)
-                t["plain cost"] += 3 * await lost(analyst, board, other.move)
-                after = board.copy(stack=False)
-                after.push(other.move)
-                t["plain traps"] += 3 * (p.visitor and await hope(after, p, analyst) is not None)
-                if mark:
-                    t["plain mark"] += 3 * features(board, other.move).get(mark, 0)
-            if mark:
-                t["mark"] += features(board, c.move).get(mark, 0)
-            board.push(c.move)
-    n = max(1, t["moves"])
-    out = {"moves": n, "cost": round(t["cost"] / n, 1), "plain": round(t["plain cost"] / n, 1), "blunders per 100": round(100 * t["blunders"] / n, 1), "absurd": t["absurd"]}
-    if mark:
-        out[mark] = f"{100 * t['mark'] / n:.0f} against {100 * t['plain mark'] / n:.0f}"
+            t["absurd"] += cost >= 25 and w.odds[move] < 0.1
+            if t["moves"] % 3 == 1:  # the same position without the character: what would be likely then?
+                other = await weigh(plain, rating, board, people, analyst, LEVEL)
+                shows = {m: features(board, m).get(mark, 0) for m in {*w.weights, *other.weights}}
+                t["sampled"] += 1
+                t["mark"] += expect(w.weights, shows.get)
+                t["plain mark"] += expect(other.weights, shows.get)
+                t["plain cost"] += await lost(analyst, board, max(other.weights, key=other.weights.get))
+                if p.visitor:
+                    hopes = {m: w.traps.get(m) is not None for m in w.weights}
+                    for m in other.weights.keys() - hopes.keys():
+                        after = board.copy(stack=False)
+                        after.push(m)
+                        hopes[m] = await hope(after, p, analyst) is not None
+                    t["traps"] += expect(w.weights, hopes.get)
+                    t["plain traps"] += expect(other.weights, hopes.get)
+            board.push(move)
+    n, k = max(1, t["moves"]), max(1, t["sampled"])
+    out = {"moves": int(n), "cost of a move": round(t["cost"] / n, 1), "blunders per 100": round(100 * t["blunders"] / n), "absurd": int(t["absurd"]),
+           mark: f"{100 * t['mark'] / k:.0f} against {100 * t['plain mark'] / k:.0f}"}
     if p.visitor:
-        out["traps per 100"] = f"{100 * t['traps'] / n:.0f} against {100 * t['plain traps'] / n:.0f}"
+        out["traps per 100 moves"] = f"{100 * t['traps'] / k:.0f} against {100 * t['plain traps'] / k:.0f}"
     return out
 
 
@@ -81,7 +91,7 @@ async def main() -> None:
     people = People(MODELS / "maia3_23m.onnx", threads=1)
     async with Analyst(slots=1) as analyst:
         for p in chosen:
-            print(f"{p.name:16}", await watch(p, a.games, analyst, people), flush=True)
+            print(f"{p.name:16}", ", ".join(f"{k} {v}" for k, v in (await watch(p, a.games, analyst, people)).items()), flush=True)
 
 
 asyncio.run(main())

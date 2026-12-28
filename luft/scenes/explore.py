@@ -43,8 +43,7 @@ class Explore(Scene):
     async def enter(self) -> None:
         if self.first:
             return await self.play_out(self.first)
-        await self.room.tell(Brief(act="which", ask=True, words=16, names=self.who, now=self.start, job="They want to try another move but have not said which. Ask them to play it on the board.",
-                                   fallback=("Show me: which move do you mean?", "Put it on the board. Which one?")))
+        await self.room.tell(Brief(act="which", job="", by_hand=True, names=self.who, now=self.start, fallback=compose.LINES["play_it_out"]))
         await self.room.show()
 
     async def play_out(self, move: chess.Move, heard: str = "") -> None:
@@ -64,24 +63,26 @@ class Explore(Scene):
         count = steps[-1] if steps and steps[-1].kind == "count" else None
         hurts = v.is_mistake and count is not None and (bool(count.data["lost"]) or "mate" in str(count.data["proof"]) or "ends the game" in count.text)
         if hurts:
+            self.room.played_out.add((self.start.fen(), move.uci()))
             await self._costly([first, *steps], v)
         else:
-            await self._harmless(v, first, steps[:1], after, heard)
+            await self._harmless(v, first, steps[:1], after, count if count and count.data["lost"] and not count.data["got"] else None)
         self.room.face, self.room.busy = "calm", False
         await self.room.show()
 
     def _verdict(self, v: Verdict) -> str:
         """An honest word about a move that loses nothing at once."""
-        pick, recent = self.room.rng, self.room.store.recent(n=60)
         if v.move == v.best[0].moves[0]:
-            return compose.pick(compose.BEST, recent, pick)
+            return self.room.pick(compose.BEST)
         if not v.is_mistake:
-            return compose.pick(compose.PLAYABLE, recent, pick)
-        return compose.pick(compose.WALKS_PAST if v.kind == "missed" else compose.SLOWLY, recent, pick)
+            return self.room.pick(compose.PLAYABLE)
+        return self.room.pick(compose.WALKS_PAST if v.kind == "missed" else compose.SLOWLY)
 
-    async def _harmless(self, v: Verdict, first: Fact, reply: list[Fact], after: chess.Board, heard: str) -> None:
-        """Nothing falls: one likely answer and a plain word are enough."""
+    async def _harmless(self, v: Verdict, first: Fact, reply: list[Fact], after: chess.Board, cost: Fact | None) -> None:
+        """No worse than other moves: one likely answer and a plain word are enough. When it costs something all the same, that is said."""
         verdict = Fact("verdict", "verdict", self._verdict(v), 0, data={"drop": v.drop})
+        if cost and not v.is_mistake:
+            verdict = Fact("verdict", "verdict", f"{cost.text} {self.room.pick(compose.LINES['no_better' if v.drop < 5 else 'a_bit_better_there'])}", 0, after.fen(), data={"drop": v.drop, "proof": cost.data["proof"]})
         cue = [CLEAR, play(self.start, v.move), *draw([first])]
         if reply:
             cue += [{"do": "wait", "ms": 1400 if first.arrows else 500}, CLEAR, play(after, v.reply.moves[0]), *draw(reply)]
@@ -100,7 +101,7 @@ class Explore(Scene):
                 board.push(m)
             cues.append([*beat, *draw([f])])
             boards.append(board)
-        verdict = Fact("verdict", "verdict", compose.pick(compose.THAT_IS_WHY, self.room.store.recent(n=60), self.room.rng), 0, data={"drop": v.drop})
+        verdict = Fact("verdict", "verdict", self.room.pick(compose.THAT_IS_WHY), 0, data={"drop": v.drop})
         await self.room.tell(Brief(act="explore", job="", by_hand=True, steps=(*steps, verdict), facts=(*steps, verdict), names=self.who, now=self.start, before=self.start, after=(*boards, board)),
                              cues=[*cues, [{"do": "wait", "ms": 700}, CLEAR, place(self.start, "whatif")]])
 
@@ -109,10 +110,8 @@ class Explore(Scene):
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are trying out moves on the board; nothing counts.", self.start, tried=self.after)
-        for m in heard.mentions:
-            for move in (*m.own_moves, *m.foe_moves):
-                if move in self.start.legal_moves:
-                    return await self.play_out(move, text)
+        if move := words.definite(heard.mentions, self.start):
+            return await self.play_out(move, text)
         if heard.intent in ("play_on", "takeback"):
             return await self.room.pop()
         await talk.reply(self, heard)

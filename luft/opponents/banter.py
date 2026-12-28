@@ -1,6 +1,6 @@
 """What the opponents say across the board. Written by hand, and never about the position, so nothing here can be false.
 
-Keys: hello (sitting down), took (they have won a piece), ouch (they have lost one), won, lost, drawn (from their side).
+Keys: hello (sitting down), table (a visitor has set up a position; it has been checked to be level), took (they have won a piece), ouch (they have lost one), won, lost, drawn (from their side).
 """
 
 from __future__ import annotations
@@ -51,30 +51,39 @@ LINES: dict[str, dict[str, tuple[str, ...]]] = {
         "hello": ("Hello.", "Ready.", "Your move, or mine?"), "took": ("Yes.",), "ouch": ("Hm.", "Good."),
         "won": ("Thank you.", "Again, some time."), "lost": ("You played well.", "I will think about this one."), "drawn": ("Correct.",)},
     "locksmith": {
+        "table": ("I've set up my own. It's level, and my rooks are both in the house.", "We start here. Both of my rooks are on, and nobody is better."),
         "hello": ("I only look at the back door. Do go on.", "People buy the big lock and leave the window open. Let's see about you.", "I'm patient. Doors are, too."),
         "took": ("Click.",), "ouch": ("Good lock.",), "won": ("The back door. It's always the back door.",), "lost": ("You had a window open for him. Clever.", "I'll put my tools away."), "drawn": ("Locked on both sides.",)},
     "magpie": {
+        "table": ("I've brought a table of my own. It's level, and not very tidy.", "Somebody left these lying about. It's level, you may check."),
         "hello": ("Lovely things you have here. All looked after, are they?", "Don't mind me. Just browsing.", "I'll take whatever nobody's holding."),
         "took": ("Going spare, was it?", "Shiny."), "ouch": ("Hey. I had that in my pocket.",), "won": ("Closing time. Pleasure doing business.",), "lost": ("Everything nailed down. No fun at all.",), "drawn": ("I leave as I came. Nearly.",)},
     "juggler": {
+        "table": ("We start in the middle, with everything still in the air. It's level.", "My own set-up. Nobody is ahead. Yet."),
         "hello": ("Watch my left hand. Or the right one. Up to you.", "Two things in the air, always. That's the trick, and I've just told you.", "Catch!"),
         "took": ("You caught the other one!",), "ouch": ("Dropped it.",), "won": ("And that's the show.",), "lost": ("You kept your eye on both. Nobody does that.",), "drawn": ("Everything landed. A miracle.",)},
     "tailor": {
+        "table": ("I've laid it out for you already. It is level.", "We begin in the middle of the cloth. Nobody is better."),
         "hello": ("Do hold still. It won't hurt.", "One pin and it all stays in place.", "Let me take your measurements."),
         "took": ("A small alteration.",), "ouch": ("I seem to have pricked my finger.",), "won": ("A perfect fit.",), "lost": ("You simply wouldn't stand still.",), "drawn": ("We shall need a second fitting.",)},
     "fencer": {
+        "table": ("My own piste, if you don't mind. Long lines, and level.", "We start where the lines are. It is level."),
         "hello": ("On guard. I shall aim at the one in front.", "Straight lines. I'm very fond of straight lines.", "Whenever you're ready."),
         "took": ("Touché.",), "ouch": ("A hit. I acknowledge it.",), "won": ("Through and through.",), "lost": ("You stepped off the line. Well done.",), "drawn": ("Honours are even.",)},
     "whisperer": {
+        "table": ("We begin at my chapter. It is level.", "This is where I stopped reading. Nobody is better."),
         "hello": ("Shh. I only say things once.", "Everything I do means something. That's all I'll tell you.", "It's a reading room. Read."),
         "took": ("I did mention it.",), "ouch": ("You were listening.",), "won": ("It was all written down.",), "lost": ("You heard every word. How nice.",), "drawn": ("Closing quietly.",)},
     "accountant": {
+        "table": ("I've opened the books in the middle. The account is level.", "A running account. It balances, for now."),
         "hello": ("I trust you've counted.", "Let us see whether the numbers agree.", "Everything adds up in the end. For one of us."),
         "took": ("Entered in the books.",), "ouch": ("An unexpected expense.",), "won": ("It was one short, you see. On your side.",), "lost": ("I have checked it twice. You counted correctly.",), "drawn": ("The books balance.",)},
     "auctioneer": {
+        "table": ("Lot number one, already opened! Level, going once!", "We start in the middle, saves time! It's level!"),
         "hello": ("Quick now, quick, who'll start me off?", "Going fast today! Everything must go!", "Don't think, bid!"),
         "took": ("Sold!",), "ouch": ("Withdrawn, withdrawn!",), "won": ("Gone! To the gentleman with the hammer.",), "lost": ("You simply sat there and thought. It's very bad for business.",), "drawn": ("No sale today.",)},
     "gardener": {
+        "table": ("I've cleared most of it already. It is level.", "The beds are nearly empty. Nobody is better, and I've got all afternoon."),
         "hello": ("I only need one of them to come up.", "Let's clear the beds first, shall we?", "I've got all afternoon."),
         "took": ("Weeding.",), "ouch": ("Slugs.",), "won": ("Look at that. It flowered.",), "lost": ("You pulled it up early. Quite right.",), "drawn": ("Bare ground. Next spring, then.",)},
 }
@@ -87,8 +96,10 @@ def line(store: Store, person: str, event: str, rng: random.Random) -> str | Non
     return rng.choice(options) if options else None
 
 
-def hello(store: Store, person: str, rng: random.Random) -> str | None:
+def hello(store: Store, person: str, rng: random.Random, table: bool = False) -> str | None:
     """When you have met before, sometimes they remember how it stands between you. The numbers are looked up."""
+    if table:
+        return line(store, person, "table", rng)
     if (r := record(store, person)) and rng.random() < 0.4:
         you, me = r.data["won"], r.data["lost"]
         if you + me >= 2 and person != "mei":

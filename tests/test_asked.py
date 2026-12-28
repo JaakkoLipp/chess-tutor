@@ -18,6 +18,7 @@ GAME = ("e2e4 e7e5 d1h5 d8e7 h5e2 b8c6 b1c3 c6d4 e2d1 d7d6 g1f3 c8g4 h2h3 g4f3 g
 @pytest.mark.parametrize("text,ply", [
     ("was the trade on d5 ok", 24), ("i thought the exchange on d5 was fine, was it?", 24), ("what about move 12?", 22), ("was his move 12 good?", 23), ("the 20th move", 38),
     ("was knight f3 ok", 10), ("where i lost my queen", 28), ("was the trade on a1 ok", None), ("i dont know", None),
+    ("it ended when he got a rook on the second rank", 31), ("when his queen came to h2", 39), ("when he mated me", 39), ("when my bishop went to d5", 24), ("his knight on f6 was strong", 21),
 ])
 async def test_which_move_do_they_mean(text, ply):
     moves = [chess.Move.from_uci(u) for u in GAME]
@@ -93,3 +94,23 @@ async def test_she_says_what_she_is(analyst):  # noqa: F811
         await d.say(text)
         assert "program" in d.last or "software" in d.last
     assert not glossary.about_her("are you sure?") and not glossary.about_her("is that a real threat")
+
+
+async def test_where_it_turned_is_looked_up(analyst):  # noqa: F811
+    """They name the place where they felt it. She knows from the curve that it was decided before that."""
+    d = Desk(analyst)
+    s = d.room.store
+    curve = [50] * 29 + [8] * 12
+    id = s.add("games", started=s.stamp(), ended=s.stamp(), foe="tomasz", foe_rating=830, you="white", moves=GAME, result="lost", reason="checkmate", curve=curve)
+    before = chess.Board()
+    for u in GAME[:28]:
+        before.push_uci(u)
+    s.add("mistakes", game=id, ply=28, at=s.stamp(), source="game", fen=before.fen(), played="c2c4", reply="d5e5", better="e2e7", idea="pin", kind="allowed", win_before=50, win_after=8, ms=1500, hints=0, solved=0, told=0, pieces="[]")
+    await d.room.push(Lobby(d.room))
+    await d.room.go(Review(d.room, id))
+    await d.quiet()
+    await d.say("in the opening i was fine. it ended when he got a rook on the second rank")
+    said = next(m for m in d.got if m["t"] == "tutor" and m["act"] == "review_answer")["beats"]
+    text = " ".join(b["text"] for b in said)
+    assert "one move" in text.lower() and ("opening" in text or "move" in text)
+    assert d.room.top.name == "moment" and d.room.top.v.move.uci() == "c2c4"

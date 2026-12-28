@@ -39,6 +39,8 @@ export interface Game {
   open: number;
   /** Your chance to win before each half move; null where nobody looked. */
   curve: (number | null)[];
+  /** Half moves that lie before this game, for games from a set position. */
+  first: number;
   lesson: boolean;
 }
 export interface GameDetail {

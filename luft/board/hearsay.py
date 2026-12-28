@@ -59,6 +59,8 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
                 continue
             if ghost := _ghost(said, boards, names):
                 return replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
+            if same := _same_side(said, boards, names):
+                return same
             for pattern, word in _TURN:
                 said = pattern.sub(word, said)
             if len(spoken_of) == 1 and not _NAMES_ONE.search(text[: text.find(part)]):  # "nobody can take it": the piece she has just spoken of
@@ -83,6 +85,17 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
     return None
 
 
+def ahead(boards: Sequence[chess.Board], mentions: Sequence) -> list[chess.Board]:
+    """The positions after the moves they name. "Her queen comes to a5. And she hits the knight." is about that one."""
+    out = []
+    for b in boards:
+        for move in [m for x in mentions for m in (*x.own_moves, *x.foe_moves)][:4]:
+            if move in b.legal_moves:
+                out.append(b.copy(stack=False))
+                out[-1].push(move)
+    return out[:4]
+
+
 def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
     """A piece they see that is not there. If one could get there with a single move, they may be a move ahead, and she is silent."""
     for m in _WHERE.finditer(said):
@@ -101,6 +114,20 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
         meant = said.replace(m.group(0), re.sub(rf"\b{m.group(2)}\b", chess.piece_name(p.piece_type), m.group(0))) if p and p.piece_type != kind and colour in (None, p.color) else ""
         return Hearsay(_sentence(said), False, fact, bool(_ASKS.match(said)), colour == names.you, colour != names.you, boards[0], meant)
     return None
+
+
+_TAKES = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8]) (?:(?:is|can|could|just|now|simply) )*(?:tak(?:e|es|ing)|captur(?:e|es|ing)|attack(?:s|ing)?|hit(?:s|ting)?) (?:the |my |your |his |her |their )?(?:king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I)
+
+
+def _same_side(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
+    """"My bishop on g4 takes the knight on f6." Both of them are the student's."""
+    if not (m := _TAKES.search(said)):
+        return None
+    a, b = (chess.parse_square(g.lower()) for g in m.groups())
+    if any(None in (x := board.color_at(a), y := board.color_at(b)) or x != y for board in boards):
+        return None
+    side = boards[0].color_at(a)
+    return Hearsay(_sentence(said), False, f"Both of those are {'yours' if side == names.you else names.foe + chr(39) + 's'}.", bool(_ASKS.match(said)), side == names.you, side != names.you, boards[0])
 
 
 def _can_get(board: chess.Board, side: chess.Color, kind: chess.PieceType, square: chess.Square) -> bool:

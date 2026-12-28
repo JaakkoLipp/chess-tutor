@@ -201,6 +201,9 @@ def second_look(h: Heard) -> Heard:
         if kind in PLAIN and kind not in h.reasons:
             same = next((k for k, q in h.reasons.items() if k not in PLAIN and (said(q, quote) or said(quote, q))), None)
             h.reasons = {kind if k == same else k: q for k, q in h.reasons.items()} if same else {**h.reasons, kind: quote}
+    if (m := _SURE.search(h.text)) and "expected" not in h.reasons:
+        clause = next((c.strip(" .,") for c in re.split(r"(?<=[.!?;])\s+", h.text) if m.group(0) in c), m.group(0))
+        h.reasons = {"expected": clause} | {k: q for k, q in h.reasons.items() if not (k in ("carried_on", "line", "first_look", "vague") and (said(q, clause) or said(clause, q)))}
     if "line" in h.reasons:  # "I did not look past that" is where the line ended, and no reason of its own
         h.reasons = {k: q for k, q in h.reasons.items() if k in PLAIN or not _NO_FURTHER.search(q)}
     return h
@@ -271,6 +274,8 @@ def _has(text: str, keys: tuple[str, ...]) -> bool:
 
 
 _NO_FURTHER = re.compile(r"\b(?:not|n't|never) (?:\w+ ){0,2}(?:look|think|go|see|follow|calculat|play)\w* (?:it |any )?(?:past|beyond|further|to the end)\b(?! than (?:my|the)\b)", re.I)
+# "I figured that's what he would do", "I already had my reply ready": an answer they were sure of, whatever else it sounds like.
+_SURE = re.compile(r"\b(?:thought|figured|knew|sure|guess(?:ed)?|assumed)\b[^.?!]{0,16}\b(?:what|how) \w+ (?:would|will|was going to)\b|\b(?:had|have) (?:already )?(?:my|the|an) (?:reply|answer|next move) (?:all )?(?:ready|planned|prepared)\b|\balready (?:had|knew|have|know) (?:my (?:reply|answer|next move)|what to (?:do|play))\b", re.I)
 PLAIN = {"count", "guard", "lost_track", "upset", "winning", "took_back", "in_between", "carried_on", "line"}
 
 

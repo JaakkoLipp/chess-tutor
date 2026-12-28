@@ -22,13 +22,14 @@ from luft.engine.stockfish import Analyst
 from luft.opponents.roster import Person
 
 RARE = 0.03  # moves fewer people than this play are left out, unless hardly any are left
+ODD = 0.008  # a move that is very much to somebody's taste may be rarer than that: Rosa's queen on move two
 NODES = 60_000
 CENTRE = (chess.D4, chess.E4, chess.D5, chess.E5)
 
 
 # What each visitor is after: the ideas that count as their speciality.
 TACTICS = {"loose", "fork", "pin", "skewer", "backrank", "mate", "discovered", "trapped", "defender"}
-SPECIALITY = {"backrank": {"backrank"}, "loose": {"loose", "trapped"}, "fork": {"fork"}, "pin": {"pin"}, "skewer": {"skewer"}, "threats": TACTICS, "calculation": {"defender", "discovered", "loose"}, "patience": TACTICS, "endgame": {"promotion"}}
+SPECIALITY = {"backrank": {"backrank"}, "loose": {"loose", "trapped"}, "fork": {"fork"}, "pin": {"pin"}, "skewer": {"skewer", "pin"}, "threats": TACTICS, "calculation": {"defender", "discovered", "loose"}, "patience": TACTICS, "endgame": {"promotion"}}
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,15 @@ class Choice:
     ms: int  # how long the person seems to think
     share: float  # how many people of this rating play it, 0-1
     trap: Idea | None = None  # visitors: what they are now hoping for
+
+
+@dataclass(frozen=True)
+class Weighed:
+    """The moves this person considers, and how much they feel like each of them."""
+
+    weights: dict[chess.Move, float]
+    odds: dict[chess.Move, float]  # how many people of this rating play each move
+    traps: dict[chess.Move, Idea | None]
 
 
 async def hope(board: chess.Board, person: Person, analyst: Analyst) -> Idea | None:
@@ -58,6 +68,47 @@ def _attacked_value(board: chess.Board, square: chess.Square, by: chess.Color) -
         if kind == chess.KING or VALUE[kind] > me or not board.is_attacked_by(not by, target):
             total += 4 if kind == chess.KING else VALUE[kind]
     return min(total, 9) / 3
+
+
+def _worth(board: chess.Board, square: chess.Square) -> int:
+    return 100 if board.piece_type_at(square) == chess.KING else VALUE[board.piece_type_at(square)]
+
+
+def _lines(board: chess.Board, me: chess.Color) -> tuple[float, float, int]:
+    """What the line pieces of one side do: pins, skewers, and pairs of enemy pieces that stand on one of their lines at all."""
+    pins, skewers, pairs = 0.0, 0.0, 0
+    for s in chess.SquareSet(board.occupied_co[me] & (board.bishops | board.rooks | board.queens)):
+        seen = board.attacks(s)
+        for target in seen & board.occupied_co[not me]:
+            through = board.copy(stack=False)
+            through.remove_piece_at(target)
+            behind = next(iter((through.attacks(s) - seen) & board.occupied_co[not me]), None)
+            if behind is None:
+                continue
+            front, back = _worth(board, target), _worth(board, behind)
+            if front >= 3 and back > front:
+                pins += 1 if back >= 9 else 0.6
+            elif front >= 5 and back >= 3 and front > _worth(board, s):
+                skewers += 1
+        empty = chess.Board(None)
+        empty.set_piece_at(s, board.piece_at(s))
+        for ray in {chess.ray(s, t) for t in empty.attacks(s)}:
+            for side in (chess.SquareSet(ray & (chess.BB_ALL << s)), chess.SquareSet(ray & ((1 << s) - 1))):
+                on = [x for x in (side if min(side, default=0) >= s else reversed(side)) if x != s and board.piece_at(x)][:3]
+                pairs += sum(board.color_at(x) != me and _worth(board, x) >= 5 for x in on) >= 2
+    return pins, skewers, pairs
+
+
+def _to_the_back(board: chess.Board, me: chess.Color) -> int:
+    """How many heavy pieces look at the enemy's back rank while the king there has no way forward."""
+    king = board.king(not me)
+    home, ahead = (7, -8) if me else (0, 8)
+    if king is None or chess.square_rank(king) != home:
+        return 0
+    front = [king + ahead + d for d in (-1, 0, 1) if 0 <= chess.square_file(king) + d <= 7]
+    if any(board.color_at(s) != (not me) and not board.is_attacked_by(me, s) for s in front):
+        return 0
+    return sum(bool(board.attacks(s) & chess.BB_RANKS[home]) for s in chess.SquareSet(board.occupied_co[me] & (board.rooks | board.queens)))
 
 
 def features(board: chess.Board, move: chess.Move) -> dict[str, float]:
@@ -104,12 +155,21 @@ def features(board: chess.Board, move: chess.Move) -> dict[str, float]:
     if piece == chess.PAWN:
         rank = chess.square_rank(move.to_square) if me else 7 - chess.square_rank(move.to_square)
         f["space"] = 0.3 * max(0, rank - 2)
+        f["small_step"] = float(abs(move.to_square - move.from_square) == 8 and rank <= 3)
         if not any(after.pieces(chess.PAWN, not me) & chess.BB_FILES[file] for file in range(max(0, chess.square_file(move.to_square) - 1), min(7, chess.square_file(move.to_square) + 1) + 1)):
             f["passed_pawn"] = 1.0
         if move.to_square in CENTRE and ply < 12 and after.is_attacked_by(not me, move.to_square):
             f["gambit"] = 1.0
     if piece in (chess.ROOK, chess.QUEEN) and not after.pieces(chess.PAWN, me) & chess.BB_FILES[chess.square_file(move.to_square)]:
         f["heavy_file"] = 1.0
+    hit = [s for s in after.attacks(move.to_square) & after.occupied_co[not me]]
+    if sum(_worth(after, s) > VALUE[piece] or not after.is_attacked_by(not me, s) for s in hit) >= 2 and piece != chess.KING:
+        f["double"] = 1.0
+    if any(after.is_attacked_by(not me, s) and len(after.attackers(me, s)) >= 2 and after.piece_type_at(s) != chess.KING for s in hit):
+        f["pile"] = 1.0
+    new, old = _lines(after, me), _lines(board, me)
+    f["pins"], f["skewers"], f["in_line"] = (min(2.0, max(0.0, a - b)) for a, b in zip(new, old, strict=True))
+    f["back"] = float(max(0, _to_the_back(after, me) - _to_the_back(board, me)))
     if not after.is_check():
         mine = after.copy(stack=False)
         f["restrict"] = max(0.0, (30 - mine.legal_moves.count()) / 30)
@@ -137,19 +197,26 @@ def _book(person: Person, board: chess.Board) -> set[chess.Move]:
 
 
 async def choose(person: Person, rating: int, board: chess.Board, people: People, analyst: Analyst, rng: random.Random, student: int = 800, slower: float = 1.0) -> Choice:
-    odds = await asyncio.to_thread(people.policy, board, rating, student)
-    likely = {m: p for m, p in odds.items() if p >= RARE}
-    if len(likely) < 2:
-        likely = dict(sorted(odds.items(), key=lambda x: -x[1])[:3])
-    if len(odds) == 1:
-        return Choice(next(iter(odds)), int(700 * person.pace * slower), 1.0)
+    w = await weigh(person, rating, board, people, analyst, student)
+    if len(w.odds) == 1:
+        return Choice(next(iter(w.odds)), int(700 * person.pace * slower), 1.0)
+    moves = list(w.weights)
+    move = rng.choices(moves, [w.weights[m] for m in moves])[0]
+    return Choice(move, _ms(person, board, move, w.odds, rng, slower), w.odds[move], w.traps.get(move))
 
-    weights = {}
-    for m, p in likely.items():
-        taste = sum(person.style.get(k, 0.0) * v for k, v in features(board, m).items()) if person.style else 0.0
-        weights[m] = p * math.exp(max(-1.6, min(1.6, taste)))
+
+async def weigh(person: Person, rating: int, board: chess.Board, people: People, analyst: Analyst, student: int = 800) -> Weighed:
+    odds = await asyncio.to_thread(people.policy, board, rating, student)
+    if len(odds) == 1:
+        return Weighed(dict(odds), odds, {})
+    most = 2.2 if person.visitor else 1.8
+    taste = {m: sum(person.style.get(k, 0.0) * v for k, v in features(board, m).items()) if person.style else 0.0 for m, p in odds.items() if p >= ODD}
+    usual = sum(odds[m] * t for m, t in taste.items()) / (sum(odds[m] for m in taste) or 1)  # only what sets a move apart from the others counts
+    weights = {m: odds[m] * math.exp(max(-1.6, min(most, t - usual))) for m, t in taste.items() if odds[m] >= RARE or t - usual >= 1.2}
+    if len(weights) < 2:
+        weights = dict(sorted(odds.items(), key=lambda x: -x[1])[:3])
     for m in _book(person, board):
-        weights[m] = max(weights.get(m, 0), 0.02) * 12
+        weights[m] = max(weights.get(m, 0), 0.04) * 12
 
     # Is any of this absurd? Compare with the best of them, from the engine's point of view.
     lines = await analyst.lines(board, len(weights), NODES, only=tuple(weights))
@@ -161,14 +228,22 @@ async def choose(person: Person, rating: int, board: chess.Board, people: People
             del weights[m]
         elif lost > 12:
             weights[m] *= 0.75  # a good day more often than a bad one
+        elif lost <= 4 and person.style.get("bait") and _tempting(board, m):
+            weights[m] *= math.exp(person.style["bait"])
     if not weights:
         weights = {max(win, key=win.get): 1.0}
     traps: dict[chess.Move, Idea | None] = {}
     if person.visitor:
         traps = await _speciality(person, board, weights, lines, analyst)
-    moves = list(weights)
-    move = rng.choices(moves, [weights[m] for m in moves])[0]
-    return Choice(move, _ms(person, board, move, odds, rng, slower), odds[move], traps.get(move))
+    return Weighed(weights, odds, traps)
+
+
+def _tempting(board: chess.Board, move: chess.Move) -> bool:
+    """After this move something can be taken that looks free or dear. The engine has said already that it is neither."""
+    after = board.copy(stack=False)
+    after.push(move)
+    return any(not after.is_attacked_by(board.turn, x.to_square) or _worth(after, x.to_square) > _worth(after, x.from_square)
+               for x in after.legal_moves if after.is_capture(x) and after.piece_type_at(x.to_square))
 
 
 async def _speciality(person: Person, board: chess.Board, weights: dict[chess.Move, float], lines: list, analyst: Analyst) -> dict[chess.Move, Idea | None]:

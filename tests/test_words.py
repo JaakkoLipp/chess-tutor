@@ -76,3 +76,12 @@ def test_a_piece_that_is_not_there():
     assert invented("I looked at whether the knight on d4 was protected", [b], chess.WHITE)
     assert not invented("I looked at whether the knight on g1 was protected", [b], chess.WHITE)
     assert not invented("my bishop needs a better square", [b], chess.WHITE)
+
+
+@pytest.mark.parametrize("text, move, open_", [
+    ("maybe just push a pawn somewhere to get some space?", None, True), ("move the knight", None, True), ("knight to d2", "b1d2", False), ("queen to h5", "f3h5", False), ("maybe the pawn", None, False)])
+def test_a_move_without_a_square_is_no_move(text, move, open_):
+    b = chess.Board("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9")
+    named = words.moves_in(text, [b], words.Names(chess.WHITE, "Tomasz", "he", "him", "his"))
+    assert (m := words.definite(named, b)) == (chess.Move.from_uci(move) if move else None), m
+    assert words.open_ended(named, b) == open_

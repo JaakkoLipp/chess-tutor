@@ -429,6 +429,21 @@ class Mention:
         return both[0] if len(both) == 1 else None
 
 
+def definite(mentions: Iterable[Mention], board: chess.Board, foe: bool | None = None) -> chess.Move | None:
+    """The move they name on this board. "Push a pawn somewhere" names none, because it leaves the square open.
+    `foe`: only moves of the other side (True) or only their own (False)."""
+    for x in mentions:
+        moves = [m for m in (*(x.own_moves if foe is not True else ()), *(x.foe_moves if foe is not False else ())) if m in board.legal_moves]
+        if moves and len({m.to_square for m in moves}) == 1:
+            return moves[0]
+    return None
+
+
+def open_ended(mentions: Iterable[Mention], board: chess.Board) -> bool:
+    """They speak of a move of their own and leave open where to."""
+    return any(len({m.to_square for m in x.own_moves if m in board.legal_moves}) > 1 for x in mentions)
+
+
 @dataclass(frozen=True)
 class _Want:
     """What the words ask of a move."""

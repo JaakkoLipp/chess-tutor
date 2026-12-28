@@ -3,6 +3,7 @@
   below her words is one thing to do now. Everything else is small. On the first visit there is nothing else at all.
 -->
 <script lang="ts">
+  import { before, nth } from '../lib/count';
   import { fade } from 'svelte/transition';
   import { ask, type Offer } from '../lib/api';
   import type { Desk } from '../lib/desk.svelte';
@@ -40,7 +41,7 @@
     const { scene, game, lesson } = desk.room!;
     if (lesson) return { title: `${lesson.title} is not over yet.`, line: lesson.goal };
     if (scene === 'review' && game) return { title: `You were talking about your game with ${game.foe.name}.`, line: 'It is still on the board.' };
-    if (game) return { title: `Your game with ${game.foe.name} is still on the board.`, line: game.result ? 'It is over; the board is as you left it.' : `Move ${Math.floor(game.moves.length / 2) + 1}.` };
+    if (game) return { title: `Your game with ${game.foe.name} is still on the board.`, line: game.result ? 'It is over; the board is as you left it.' : `Move ${nth(before(game.start) + game.moves.length)}.` };
     return { title: 'Your positions are still on the board.', line: 'You can go on where you stopped.' };
   });
 
@@ -171,9 +172,9 @@
       <div class="title">
         <h2>{cap(last.when)}, against {last.foe}</h2>
         <p class="small">{outcome(last)}</p>
-        <Way onclick={() => start(desk, 'start_review', { game: last.id })}>Talk it through</Way>
+        {#if main?.kind !== 'review' || open}<Way onclick={() => start(desk, 'start_review', { game: last.id })}>{last.open ? 'Talk it through' : 'Look at it again'}</Way>{/if}
       </div>
-      <div class="chart"><Barograph curve={last.curve} moments={detail?.data?.moments ?? []} foe={last.foe} onopen={() => start(desk, 'start_review', { game: last.id })} /></div>
+      <div class="chart"><Barograph curve={last.curve} first={last.first} moments={detail?.data?.moments ?? []} foe={last.foe} onopen={() => start(desk, 'start_review', { game: last.id })} /></div>
     </div>
   {/if}
 
