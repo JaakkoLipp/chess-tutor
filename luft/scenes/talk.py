@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 import chess
 
 from luft.board.facts import position_facts
+from luft.board.hearsay import Hearsay
+from luft.board.leaks import given_away
 from luft.board.model import Fact
+from luft.scenes.base import CLEAR, draw
 from luft.store import memory
 from luft.tutor import compose, glossary
 from luft.tutor.listen import Heard
@@ -17,11 +21,44 @@ if TYPE_CHECKING:
     from luft.scenes.base import Scene
 
 
+def weighed(scene: Scene, h: Hearsay) -> tuple[str, list[dict]]:
+    """They have said something about the board. Is it so? What would give the answer away stays out of it. Also what to draw."""
+    room, names = scene.room, scene.names
+    recent = room.store.recent(n=60)
+
+    def line(kind: str) -> str:
+        return compose.pick(compose.lines(kind, foe=names.foe, he=names.he, his=names.his), recent, room.rng)
+
+    if h.true:
+        yes = line("yes_asked" if h.asked else "so_it_is")
+        if reply := scene.answer_to_it():
+            return f"{yes} {line('his_turn')} {reply.text}", draw((reply,))
+        return (yes, []) if h.asked else (f"{yes} {line('and_then')}", [])
+    known, secret = scene.held_back()
+    if not h.fact or given_away(h.fact, names, h.board, None, known, secret):
+        return line("look_closer"), []
+    return f"{line('no_asked' if h.asked else 'not_so')} {h.fact}", _drawn(h)
+
+
+def _drawn(h: Hearsay) -> list[dict]:
+    """Rings on the pieces a correction speaks of, and arrows from those that attack."""
+    squares = [m.group(0) for m in re.finditer(r"\b[a-h][1-8]\b", h.fact) if h.board.piece_at(chess.parse_square(m.group(0)))]
+    if not squares:
+        return []
+    if " is attacked by " in h.fact:
+        return [{"do": "ring", "squares": squares[:1], "tone": "danger"}, *({"do": "arrow", "from": s, "to": squares[0], "tone": "danger"} for s in squares[1:])]
+    return [{"do": "ring", "squares": squares[:2], "tone": "idea"}]
+
+
 async def reply(scene: Scene, heard: Heard) -> None:
     """Answer the student and leave everything on the board as it is."""
     room, view = scene.room, scene.view()
     board, names = view.board, scene.names
     base = {"names": names, "now": board, "heard": heard.text}
+    if heard.hearsay and heard.intent in ("chat", "answers", "explains", "question", "why_not", "no_idea"):
+        text, cues = weighed(scene, heard.hearsay)
+        await room.tell(Brief(act="weighed", job="", by_hand=True, fallback=(text,), **base), cues=[[CLEAR, *cues]] if cues else [[]])
+        return await room.show()
     match heard.intent:
         case "why_not":
             from luft.scenes.explore import Explore

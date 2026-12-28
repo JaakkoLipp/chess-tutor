@@ -71,6 +71,11 @@ def check(text: str, ctx: Context) -> list[Problem]:
     return problems
 
 
+def judge_of(ctx: Context) -> _Judge:
+    """A judge for single claims, whoever makes them."""
+    return _Judge(ctx)
+
+
 # ---------------------------------------------------------------- positions, and how one follows from another
 
 

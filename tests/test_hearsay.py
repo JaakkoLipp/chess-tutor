@@ -1,0 +1,60 @@
+"""Is it true what the student says about the board? A wrong correction would be worse than none, so doubt means silence."""
+
+import chess
+import pytest
+
+from luft.board.hearsay import weigh
+from luft.board.model import Names
+
+BEFORE = chess.Board("r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
+AFTER = BEFORE.copy()
+AFTER.push_uci("c3d5")  # the queen can take on e5 with check now
+NAMES = Names(chess.WHITE, "Tomasz", "he", "him", "his")
+
+
+@pytest.mark.parametrize("text, true, fact", [
+    ("hmm. the knight hits the queen though?", True, ""),
+    ("but my knight attacks the queen", True, ""),
+    ("i am attacking his queen!", True, ""),
+    ("isn't his knight pinned?", True, ""),
+    ("my queen pins the knight on d7", True, ""),
+    ("his pawn on c5 is protected", True, ""),
+    ("can his queen take my bishop?", True, ""),
+    ("my bishop on e5 is protected", False, "Your bishop on e5 has no protection."),
+    ("is my bishop on e5 safe?", False, "Your bishop on e5 is attacked by Tomasz's knight on d7 and Tomasz's queen on e7."),
+    ("his queen is pinned", False, "Tomasz's queen on e7 is not pinned."),
+    ("nothing can take my bishop", False, "Somebody can: Tomasz's queen takes e5, check."),
+    ("i mean nobody can take it right", False, "Somebody can: Tomasz's queen takes e5, check."),
+    ("his king can't move", False, "It can: Tomasz's king to d8."),
+    ("the knight on e5 is hanging", False, "On e5 stands your bishop, not a knight."),
+    ("my queen protects the bishop on e5", False, "Your queen on a4 does not defend your bishop on e5."),
+])
+def test_what_a_look_at_the_board_can_settle(text, true, fact):
+    h = weigh(text, [AFTER, BEFORE], NAMES, "Your bishop on e5. What could take it?")
+    assert h and (h.true, h.fact) == (true, fact)
+
+
+@pytest.mark.parametrize("text", [
+    "my bishop is protected",  # one is, the other is not
+    "i wanted to attack his queen",
+    "if he takes i take back",
+    "then my queen is lost",
+    "i thought the bishop was protected",
+    "maybe his knight can take it",
+    "it's the knight. it can go to c7",
+    "my position is fine",
+    "i will protect the bishop next",
+    "that one is protected",
+    "he is better at this than me",
+    "i did not see that his queen can take the bishop",
+    "why is my bishop on e5 so weak",
+])
+def test_doubt_means_silence(text):
+    assert weigh(text, [AFTER, BEFORE], NAMES, "Your bishop on e5. What could take it?") is None
+
+
+def test_the_other_side_of_the_board():
+    b = chess.Board("6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1")
+    n = Names(chess.BLACK, "Rosa", "she", "her", "her")
+    assert weigh("her rook can take on d8", [b], n) is None or weigh("her rook can go to d8", [b], n).true
+    assert weigh("nothing attacks my pawn on g7", [b], n).true and not weigh("her rook on d1 is attacked", [b], n).true

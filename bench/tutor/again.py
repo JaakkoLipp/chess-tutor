@@ -27,16 +27,23 @@ from luft.tutor.llm import LLM
 
 
 def answers(r: dict) -> list[tuple[str, str, str]]:
-    """(what it answers: ask, probe or split; her question; the student's words), up to the moment they have found it."""
-    out, last = [], None
+    """(what it answers: ask, probe, split or something later; her line; the student's words), for the first talk of the game."""
+    out, last, first = [], None, True
     for x in r["talk"]:
         if x["who"] == "maren":
-            last = x
-        elif last and last["text"].endswith("?") and not x["text"].startswith(("(", "[")):
-            if last["act"] in ("ask", "probe"):
+            if x["act"] in ("kept", "close"):
+                break
+            if x["scene"] != "moment":
+                last = None  # trying something out, or the game itself
+                continue
+            last, first = x, x["act"] in ("ask", "probe")
+        elif last and not x["text"].startswith(("(", "[")):
+            if first:
                 out.append((last["act"], last["text"], x["text"]))
-            elif last["act"] == "found" and any(w in last["text"].lower() for w in ("see", "seen", "saw", "news")):
+            elif last["act"] == "found" and any(w in last["text"].lower() for w in ("see", "seen", "saw", "news", "cross your mind", "surprise", "plans", "map", "thought")):
                 out.append(("split", last["text"], x["text"]))
+            else:
+                out.append(("later", last["text"], x["text"]))
     return out
 
 
@@ -44,6 +51,8 @@ async def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folders", nargs="+", type=Path)
     p.add_argument("--show", action="store_true")
+    p.add_argument("--both", action="store_true")
+    p.add_argument("--later", action="store_true")
     a = p.parse_args()
     store = a.folders[0].parent / "again.pickle"
     kept = pickle.loads(store.read_bytes()) if store.exists() else {}
@@ -75,10 +84,13 @@ async def main() -> None:
                     key = (form, question, text, r["move"])
                     if key not in kept:
                         kept[key] = await listen.listen(llm, text, f'The student played {words.say(board, move)}. The tutor just said: "{question}"')
+                    heard = listen.second_look(kept[key]) if a.both else kept[key]
                     if kind == "split":
-                        diagnosis.split(d, listen.had_seen(kept[key]))
-                    else:
-                        diagnosis.from_words(d, kept[key], v)
+                        diagnosis.split(d, listen.had_seen(heard))
+                    if kind in ("ask", "probe"):
+                        diagnosis.from_words(d, heard, v)
+                    elif a.later:
+                        diagnosis.later(d, heard, v)
             right[r["error"]] += d.error == r["error"]
             close[r["error"]] += d.family == FAMILY[r["error"]]
             if d.family != FAMILY[r["error"]]:

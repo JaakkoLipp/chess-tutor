@@ -19,3 +19,10 @@ from luft.tutor.listen import lasting
 ])
 def test_what_is_worth_a_page(quote, text, kept):
     assert lasting(quote, text) is kept
+
+
+def test_there_is_no_ugh_in_though():
+    from luft.tutor.listen import _by_keywords
+
+    assert _by_keywords("the knight hits the queen though").mood == "calm"
+    assert _by_keywords("ugh, not again").mood == "frustrated"

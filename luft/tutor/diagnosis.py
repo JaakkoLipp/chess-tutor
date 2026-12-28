@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import chess
@@ -233,6 +233,8 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
             d.add("one_move_threat", 2.5, "a threat, and no thought of the answer to it")
         elif known := {CONFIRMS[k] for k in d.heard & set(CONFIRMS)} & d.signs:
             d.add(max(known, key=d.scores.get), 2.0, "the board bears out what they said")
+    if "weakened_own_king" in d.signs and _MY_KING.search(h.text):
+        d.add("weakened_own_king", 2.2, "they name their own king")
     if h.intent == "no_idea" and not h.reasons:
         d.add("first_idea_only", 1.0, "cannot say why")
 
@@ -240,7 +242,21 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
 # These reasons name one particular error by themselves, once the board shows that it could have happened.
 CONFIRMS = {"free": "grabbed_material", "took_back": "automatic_recapture", "trade": "traded_without_reason", "guard": "moved_the_guard", "winning": "relaxed_when_winning", "upset": "rushed_after_setback",
             "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange"}
+_MY_KING = re.compile(r"\b(?:my|our) (?:own )?king\b|\bopen(?:ed|s|ing)? (?:up )?my \w*side\b", re.I)
 _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |her )?back|\brecaptur|\b(?:something|anything) else first|\bin between", re.I)
+
+
+_LOOKING_BACK = re.compile(r"\b(?:before|earlier|at first|the first (?:time|move|one)|last time|(?:did|had|was|were|could|would)(?:n'?t| not)|never|forg[eo]t\w*|missed|only (?:really )?(?:looked|saw|thought)|just (?:stopped|looked|took|saw|grabbed|pushed|played|wanted)|stopped (?:there|looking)|"
+                           r"i was (?:\w+ )?(?:\w+ing|busy)|(?:was|were) still)\b", re.I)
+
+
+def later(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
+    """What they say about the first move once they have seen what was wrong with it. Often that is where the truth comes out.
+    That they missed something is no news by then, so it does not count."""
+    sentences = re.split(r"(?<=[.!?])\s+", h.text)
+    back = {k: q for k, q in h.reasons.items() if k not in ("unseen", "own_side", "vague") and any(q.strip(" .,!") in s and _LOOKING_BACK.search(s) for s in sentences)}
+    if back:
+        from_words(d, replace(h, reasons=back), v)
 
 
 def split(d: Diagnosis, seen: bool | None) -> None:

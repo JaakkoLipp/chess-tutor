@@ -4,16 +4,20 @@ import asyncio
 import json
 import re
 
+import chess
 import numpy as np
 import pytest
 import pytest_asyncio
 
+from luft.board.judge import judge
+from luft.board.model import Names
 from luft.engine.stockfish import Analyst
 from luft.lessons.cards import due
 from luft.room import Room
-from luft.scenes.cards import Cards, own
+from luft.scenes.cards import Cards, Task, own
 from luft.scenes.game import Game
 from luft.scenes.lobby import Lobby
+from luft.scenes.moment import Moment
 from luft.store.db import Store
 from luft.tutor.llm import LLM
 
@@ -252,6 +256,26 @@ async def test_she_does_not_claim_an_empty_notebook_after_a_talk(analyst):
     assert not any(line in d.last for line in compose.lines("no_notes")), d.last
 
 
+async def test_the_truth_may_come_out_at_the_end(analyst):
+    """At first they only say what they wanted. When they explain the better move, they say what had slipped their mind."""
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    board = chess.Board("r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 16")
+    talk = Moment(d.room, await judge(analyst, board, chess.Move.from_uci("e5e2")), Names(chess.BLACK, "Pekka", "he", "him", "his"), ms=9000)
+    await d.room.push(talk)
+    await d.say("the queen looked strong there and i wanted to grab that")
+    while talk.stage in ("ask", "probe"):
+        await d.say("i wanted to grab that")
+    await d.say("the bishop takes my knight")
+    if talk.stage == "split":
+        await d.say("no")
+    await d.move("f6d5")
+    assert talk.stage == "why"
+    await d.say("my queen was still guarding the knight on f6 the first time, and i forgot that")
+    assert talk.diagnosis.error == "moved_the_guard" and any("still guarding" in quote for _, _, quote in talk.diagnosis.why)
+    assert d.acts[-1] == "kept" and re.search("job|guard|protect|old", d.last)
+
+
 async def test_a_lesson_that_is_broken_off_does_not_swallow_the_homework(analyst):
     from luft.lessons import homework
     from luft.scenes.lesson import Lesson
@@ -270,3 +294,33 @@ async def test_a_lesson_that_is_broken_off_does_not_swallow_the_homework(analyst
     old = s.row("select * from homework where id = ?", task["id"])
     assert old["checked"] and old["done"] == 1 and homework.open_task(s)["id"] == new["id"]
     assert new["kind"] == "game"  # they alternate
+
+
+BISHOP = "r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11"  # after 11.Nxd5 the queen takes on e5 with check
+
+
+async def test_an_objection_is_weighed_and_answered(analyst):
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await d.room.go(Cards(d.room, [Task(BISHOP, "own", "loose", card=None)]))
+    await d.quiet()
+    await d.move("c3d5")
+    assert d.acts[-1] == "not_yet"
+    await d.say("hmm. the knight hits the queen though?")  # so it does, and it does not help
+    assert d.acts[-1] == "weighed" and "Tomasz" not in d.last and "queen takes your bishop on e5" in d.last
+    await d.say("my knight protects the bishop on e5")
+    assert d.acts[-1] == "weighed" and "knight on" in d.last and "does not defend" in d.last
+
+
+async def test_a_false_belief_is_put_right_without_giving_the_answer_away(analyst):
+    d = Desk(analyst)
+    await d.game([], BISHOP)
+    await d.move("c3d5")
+    await d.say("i win a pawn and hit the queen")
+    while d.room.top.stage in ("ask", "probe"):
+        await d.say("i win a pawn and hit the queen")
+    assert d.room.top.stage == "hint" and d.room.top.level == 1
+    await d.say("nothing can take my bishop on e5")
+    assert d.acts[-1] == "weighed" and "queen" not in d.last and d.room.top.level == 1
+    await d.say("my knight attacks his queen")  # true, but not what this is about: on to the next hint
+    assert d.room.top.level == 2

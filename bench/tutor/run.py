@@ -138,7 +138,7 @@ class Evening:
         s = self.room.store
         return {"student": self.s.name, "manner": self.s.manner, "error": self.s.error, "note": self.note, "later": later, "found": row["error"], "family": row["family"], "solved": row["solved"], "hints": row["hints"],
                 "fen": moment.v.board.fen(), "move": moment.v.move.uci(), "reply": moment.v.reply.moves[0].uci() if moment.v.reply.moves else None, "you": x["you"], "foe": self.foe, "today": self.today.isoformat(), "talk": self.talk,
-                "games": s.rows("select id, started, foe, result, (select group_concat(idea) from mistakes m where m.game = g.id) as ideas from games g"), "log": moment.log,
+                "games": s.rows("select id, started, foe, you, moves, result, (select group_concat(idea) from mistakes m where m.game = g.id) as ideas from games g"), "log": moment.log,
                 "why": moment.diagnosis.why, "tally": dict(self.room.writer.tally), "rejected": [list(r) for r in self.room.writer.rejected], "seconds": round(time.monotonic() - started)}
 
     async def _harmless(self, m) -> chess.Move | None:

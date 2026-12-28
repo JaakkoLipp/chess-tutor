@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from luft.board.hearsay import Hearsay
 from luft.tutor.llm import LLM
 
 INTENTS = {
@@ -125,6 +126,7 @@ class Heard:
     goal: str = ""
     about_me: str = ""
     mentions: list = field(default_factory=list)  # moves found by luft.board.words, not by the model
+    hearsay: Hearsay | None = None  # what they say about the board, and whether it is so (luft.board.hearsay)
 
 
 # "I didn't think about what she would do" expects nothing.
@@ -179,7 +181,17 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
             kind = "own_side" if r["kind"] == "expected" and _NO_THOUGHT.search(r["quote"]) else r["kind"]
             reasons.setdefault(kind, r["quote"])
     goal = form["goal"] if len(_words(form["goal"])) >= 2 and set(_words(form["goal"])) <= set(_words(text)) else ""
-    return Heard(text, form["intent"], reasons, form["problem"], form["mood"], goal, form["about_me"] if lasting(form["about_me"], text) else "")
+    return second_look(Heard(text, form["intent"], reasons, form["problem"], form["mood"], goal, form["about_me"] if lasting(form["about_me"], text) else ""))
+
+
+def second_look(h: Heard) -> Heard:
+    """Some phrases leave no doubt: "I stopped there", "it was guarding my knight". The model walks past them now and then,
+    or gives them another name. Then the phrase decides."""
+    for kind, quote in _by_keywords(h.text).reasons.items():
+        if kind in PLAIN and kind not in h.reasons:
+            same = next((k for k, q in h.reasons.items() if k not in PLAIN and (said(q, quote) or said(quote, q))), None)
+            h.reasons = {kind if k == same else k: q for k, q in h.reasons.items()} if same else {**h.reasons, kind: quote}
+    return h
 
 
 # -- without a language model ------------------------------------------------------------------------------------------
@@ -202,7 +214,7 @@ _THEY = r"(?:he|she|they|you|it|(?!the |my |a |i )\w+)"
 _THEIR = r"(?:his|her|their|the)"
 _REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {
     "count": r"\bcount\w*|\b(?:attackers?|defenders?)\b|\btakes? takes?\b",
-    "guard": r"\b(?:was|were|been|still|it's|is) (?:\w+ )?(?:guard|protect|defend|cover|hold)ing\b|\bforgot\b.*\b(?:guard|protect|defend|cover|hold)\w*|\bnot think about my \w+ on\b",
+    "guard": r"\b(?:was|were|been|still|it's|is) (?:\w+ ){0,2}(?:guard|protect|defend|cover|hold)ing\b|\bforgot\b.*\b(?:guard|protect|defend|cover|hold)\w*|\bnot think about my \w+ on\b",
     "lost_track": r"\blost track\b|\bstill (?:had|saw|thought)\b.*\bin my head\b|\bin my head\b.*\bstill\b|\bthought (?:my|the|his|her|their) \w+ was (?:still )?(?:on|there)\b",
     "upset": r"\bstill (?:\w+ ){0,2}(?:annoyed|angry|mad|upset|fuming|stuck on|thinking about (?:losing|that|the last))\b|\bafter (?:i )?los(?:t|ing)\b|\btilt\w*",
     "winning": r"\b(?:was|am|i'm|were) (?:just |already |totally |way )?(?:winning|ahead|up)\b|\balready won\b|\bgame was (?:over|won)\b",
@@ -227,15 +239,23 @@ _REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {
 }.items()}
 
 
+def _has(text: str, keys: tuple[str, ...]) -> bool:
+    """Whole words, or their beginning: there is no "ugh" in "though"."""
+    return any(re.search(rf"\b{re.escape(k)}", text) for k in keys)
+
+
+PLAIN = {"count", "guard", "lost_track", "upset", "winning", "took_back", "in_between", "carried_on", "line"}
+
+
 def _by_keywords(text: str) -> Heard:
     """Rougher than the model, but she still understands the usual reasons. The quotes are the student's words, as always."""
     low = text.lower().replace("’", "'")
-    h = Heard(text, intent=next((name for name, keys in _KEYS if any(k in low for k in keys)), "explains"))
+    h = Heard(text, intent=next((name for name, keys in _KEYS if _has(low, keys)), "explains"))
     for clause in re.split(r"(?<=[.!?;])\s+|,\s+(?=(?:so|but|and i|i )\b)", text.replace("’", "'")):
         for kind, pattern in _REASONS.items():
             if len(h.reasons) < 3 and kind not in h.reasons and pattern.search(clause):
                 h.reasons[kind] = clause.strip(" .,")
                 break  # one reason for each clause, the most telling one
-    if any(k in low for k in ("ugh", "stupid", "hate", "frustrat", "annoy")):
+    if _has(low, ("ugh", "stupid", "hate", "frustrat", "annoy")):
         h.mood = "frustrated"
     return h

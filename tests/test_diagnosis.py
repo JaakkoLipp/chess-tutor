@@ -75,3 +75,24 @@ def test_every_reason_has_an_error_it_speaks_for():
 
     assert set(diagnosis.WITNESS) == set(REASONS)
     assert set(diagnosis.CONFIRMS) <= set(REASONS) and set(diagnosis.CONFIRMS.values()) <= set(diagnosis.ERRORS)
+
+
+def test_an_unmistakable_phrase_overrules_the_label():
+    from luft.tutor.listen import Heard, second_look
+
+    h = second_look(Heard("Before I just stopped there, it looked fine, so I didn't bother going further.", reasons={"one_step": "Before I just stopped there, it looked fine, so I didn't bother going further"}))
+    assert list(h.reasons) == ["line"]
+    h = second_look(Heard("I wanted to grab that. It was still guarding my knight and I forgot that.", reasons={"free": "I wanted to grab that"}))
+    assert list(h.reasons) == ["free", "guard"]
+
+
+def test_what_they_say_afterwards_about_the_first_move_counts_and_the_rest_does_not():
+    from luft.tutor.listen import Heard
+
+    d = diagnosis.Diagnosis()
+    diagnosis.later(d, Heard("I checked what was hitting the square this time.", reasons={"count": "I checked what was hitting the square"}))
+    assert not d.why
+    diagnosis.later(d, Heard("It was still guarding my knight, and I forgot that.", reasons={"guard": "It was still guarding my knight"}))
+    assert d.error == "moved_the_guard"
+    diagnosis.later(d, Heard("Oh, I missed that.", reasons={"unseen": "I missed that"}))
+    assert not d.scores["missed_far_piece"]  # no news by now

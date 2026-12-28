@@ -596,6 +596,17 @@ LINES: dict[str, tuple[str, ...]] = {
         "You can leave that one there.",
         "That keeps.",
     ),
+    # They say something about the board, and the board can settle it.
+    "so_it_is": ("So it is.", "That is so.", "True.", "You see that right.", "Yes, the board agrees.", "I see it too.", "Agreed.", "That is how it stands."),
+    "yes_asked": ("Yes.", "Yes, you can see it from here.", "It is so, yes.", "Yes, look for yourself.", "As it stands, yes."),
+    "no_asked": ("No.", "No, look again.", "Not as it stands.", "No, and you can see why.", "I am afraid not."),
+    "not_so": ("Look again.", "The board says something else.", "Check that once more.", "Not so.", "Have another look at that.", "Are you sure?", "That is not what I see."),
+    "look_closer": (  # the same, when the reason would give the answer away
+        "Are you sure? Look at that one again.", "I would check that once more, piece by piece.", "Go round {his} pieces once and see whether that is still true.", "That is not what I see. Look again.",
+        "Check that one against every piece {he} has.", "Say that again when you have looked at each of {his} pieces.",
+    ),
+    "his_turn": ("But it is {foe}'s turn then.", "Only {foe} moves next.", "And then {foe} gets a move.", "It does not come to that, because {foe} moves first.", "Now sit on the other side for a moment."),
+    "and_then": ("What do you make of it?", "And what follows from that?", "What does that tell you?", "Go on from there.", "And now?", "Keep that. What else do you see?"),
     "unsure": (
         "Say that once more, in other words?",
         "I did not catch what you mean. Which piece are you talking about?",

@@ -14,7 +14,7 @@ decided here, by code; the language model only finds the words. The order follow
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import chess
 
@@ -189,6 +189,8 @@ class Moment(Scene):
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, self._context(), self.after, self.v.board)
+        if self.stage not in ("ask", "probe"):
+            diagnosis.later(self.diagnosis, heard, self.v)
         match self.stage:
             case "ask" | "probe":
                 return await self._thinking(heard)
@@ -256,6 +258,9 @@ class Moment(Scene):
 
     # -- hints ------------------------------------------------------------------------------------------------------------
 
+    def held_back(self) -> tuple[tuple[Fact, ...], tuple[Fact, ...]]:
+        return ladder(self.facts, 4 if self.stage in ("retry", "then", "why") else self.level)
+
     def _truth(self) -> list[Fact]:
         """The answer in words, to compare the student's answer with."""
         return [f for f in self.facts if f.reveals == 4 and "move" in f.data][:1] + [f for f in self.facts if f.reveals in (2, 3)]
@@ -304,6 +309,11 @@ class Moment(Scene):
 
     async def _answer(self, heard: Heard) -> None:
         """They say what the opponent can do, or what they walked past."""
+        h = heard.hearsay
+        if h and not h.true:  # they see something that is not there: that comes first
+            return await talk.reply(self, replace(heard, intent="chat"))
+        if h and h.mine and not self.missed and self.level < 3:  # it is so, and it is their own side of the board again
+            return await self._hint(heard, first=self._fresh_line("so_it_is"))
         a = await answers.assess(self.room.llm, self.v, heard, self._truth(), shown=self.level >= 2, names=self.who)
         if a.verdict == "found":
             return await self._found(heard, barred=a.barred)

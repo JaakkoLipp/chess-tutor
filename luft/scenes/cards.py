@@ -88,6 +88,7 @@ class Cards(Scene):
         self.facts: list[Fact] = []
         self.board = chess.Board(tasks[0].fen) if tasks else chess.Board()
         self.tried: chess.Board | None = None  # their move on the board, while she looks at it
+        self.slipped: tuple[chess.Board, Fact] | None = None  # where their last wrong move led, and what the other side does then
 
     @classmethod
     def due(cls, room) -> Cards:
@@ -144,6 +145,7 @@ class Cards(Scene):
         self.board = chess.Board(self.task.fen)
         self.wrong = self.hints = self.level = 0
         self.done, self.facts = False, []
+        self.slipped = None
         await self.room.show()
         self.room.spawn(self.room.analyst.lines(self.board.copy(), 3))
         if first and not self.quick:
@@ -224,6 +226,7 @@ class Cards(Scene):
         elif v.kind == "allowed" and v.reply.moves and (answer := [f for f in self.facts if f.reveals == 4 and f.data.get("move")][:1]):
             shown += [{"do": "wait", "ms": 450}, play(after, v.reply.moves[0]), *draw(answer)]
             facts, text = tuple(answer), answer[0].text
+            self.slipped = after, answer[0]
         else:
             facts = (Fact("more", "verdict", self._pick(compose.WALKS_PAST), 1, self.board.fen()),)
             text = facts[0].text
@@ -250,6 +253,15 @@ class Cards(Scene):
             cues.append([*beat, *draw([f])])
         await self.room.tell(Brief(act="noted", job="", by_hand=True, steps=tuple(steps), facts=tuple(steps), names=self.names, now=after, before=self.board), cues=cues)
         await self.room.show()
+
+    def held_back(self) -> tuple[tuple[Fact, ...], tuple[Fact, ...]]:
+        if self.done:
+            return (), ()
+        known, secret = ladder(self.facts, self.level)
+        return (*known, *((self.slipped[1],) if self.slipped else ())), secret  # what they have been shown is no secret
+
+    def answer_to_it(self) -> Fact | None:
+        return self.slipped[1] if self.slipped and not self.done else None
 
     async def _hint(self, heard: str = "") -> None:
         if not self.facts:
@@ -302,7 +314,9 @@ class Cards(Scene):
         self.log.append({"source": t.source, "right": clean and not self.hints})
 
     async def on_say(self, text: str) -> None:
-        heard = await self.room.hear(text, "They are solving a position. The tutor waits for their move.", self.board)
+        heard = await self.room.hear(text, "They are solving a position. The tutor waits for their move.", self.board, tried=self.slipped[0] if self.slipped else None)
+        if heard.hearsay and not self.facts and not self.done:
+            self.facts = await self._chance()
         if self.done:
             return await (self.on_act("next", {}) if heard.intent == "play_on" else talk.reply(self, heard))
         named = [m for x in heard.mentions for m in x.own_moves if m in self.board.legal_moves]

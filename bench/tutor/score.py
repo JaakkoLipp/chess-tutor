@@ -50,41 +50,55 @@ def asked_first(r: dict) -> list[str]:
     return out
 
 
+def meant(r: dict, text: str) -> list[dict] | None:
+    """The stored games that a line can be about. None when it speaks of no old game."""
+    today = datetime.fromisoformat(r["today"])
+    games = [g | {"days": (today.date() - datetime.fromisoformat(g["started"]).date()).days, "day": DAYS[datetime.fromisoformat(g["started"]).weekday()]} for g in r["games"] if g["result"] and (today - datetime.fromisoformat(g["started"])).days >= 0]
+    low = text.lower()
+    days = [d for d in DAYS if re.search(rf"\b{d}\b", low)]
+    foes = [f for f in CLUB if re.search(rf"\b{f}\b", low) and f != r["foe"].lower()]
+    marks = [w for w in ("yesterday", "last week", "last time", "days ago", "earlier today", "a week ago", "once before", "you did this before", "the other day") if w in low]
+    if not (days or foes or marks):
+        return None
+    fits = [g for g in games if g["days"] > 0]
+    if days:
+        fits = [g for g in fits if g["day"] in days]
+    if foes:
+        fits = [g for g in fits if g["foe"] in foes]
+    if "yesterday" in marks:
+        fits = [g for g in fits if g["days"] == 1]
+    if "last week" in marks or "a week ago" in marks:
+        fits = [g for g in fits if 5 <= g["days"] <= 14]
+    if "earlier today" in marks:
+        fits = [g for g in games if g["days"] == 0]
+    return fits
+
+
 def past_claims(r: dict) -> tuple[int, list[str]]:
     """How many lines speak of old games, and which of them match no stored game."""
-    today = datetime.fromisoformat(r["today"])
-    games = [{"days": (today.date() - datetime.fromisoformat(g["started"]).date()).days, "day": DAYS[datetime.fromisoformat(g["started"]).weekday()], "foe": g["foe"]} for g in r["games"] if g["result"] and (today - datetime.fromisoformat(g["started"])).days >= 0]
-    old = [g for g in games if g["days"] > 0]
-    n, wrong = 0, []
-    for t in r["talk"]:
-        if t["who"] != "maren":
-            continue
-        low = t["text"].lower()
-        days = [d for d in DAYS if re.search(rf"\b{d}\b", low)]
-        foes = [f for f in CLUB if re.search(rf"\b{f}\b", low) and f != r["foe"].lower()]
-        marks = [w for w in ("yesterday", "last week", "last time", "days ago", "earlier today", "a week ago", "once before", "you did this before", "the other day") if w in low]
-        if not (days or foes or marks):
-            continue
-        n += 1
-        fits = old
-        if days:
-            fits = [g for g in fits if g["day"] in days]
-        if foes:
-            fits = [g for g in fits if g["foe"] in foes]
-        if "yesterday" in marks:
-            fits = [g for g in fits if g["days"] == 1]
-        if "last week" in marks or "a week ago" in marks:
-            fits = [g for g in fits if 5 <= g["days"] <= 14]
-        if "earlier today" in marks:
-            fits = [g for g in games if g["days"] == 0]
-        if not fits:
-            wrong.append(t["text"])
-    return n, wrong
+    about = [(t["text"], meant(r, t["text"])) for t in r["talk"] if t["who"] == "maren"]
+    return sum(fits is not None for _, fits in about), [text for text, fits in about if fits == []]
+
+
+def positions(moves: str) -> list[chess.Board]:
+    out = [chess.Board()]
+    for uci in json.loads(moves):
+        out.append(out[-1].copy())
+        out[-1].push_uci(uci)
+    return out
 
 
 def board_errors(r: dict) -> list[str]:
-    you = r["you"] == "white"
-    return [f"{t['text']}  [{why}]" for t in r["talk"] if t["who"] == "maren" for why in false_statements(t["text"], [chess.Board(f) for f in t["fens"]], you, r["foe"])]
+    """What is true neither on the boards she was talking about nor, when she speaks of an old game, in that game."""
+    out = []
+    for t in r["talk"]:
+        if t["who"] != "maren":
+            continue
+        wrong = false_statements(t["text"], [chess.Board(f) for f in t["fens"]], r["you"] == "white", r["foe"])
+        for g in (meant(r, t["text"]) or []) if wrong else []:
+            wrong = [w for w in wrong if w in false_statements(t["text"], positions(g["moves"]), g["you"] == "white", g["foe"])]
+        out += [f"{t['text']}  [{why}]" for why in wrong]
+    return out
 
 
 def phrases(rs: list[dict], size: int = 5, least: int = 4) -> list[tuple[str, int]]:

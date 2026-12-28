@@ -71,6 +71,14 @@ class Scene:
         """More keys for the `state` message."""
         return {}
 
+    def held_back(self) -> tuple[tuple[Fact, ...], tuple[Fact, ...]]:
+        """What the student has been told about this position, and what they are still to find out by themselves."""
+        return (), ()
+
+    def answer_to_it(self) -> Fact | None:
+        """What the other side does about the move they have just tried, when they have seen it already."""
+        return None
+
     def overlays(self) -> dict:
         """What is drawn on the board without being asked. Nothing, unless a scene says otherwise."""
         return {"threats": [], "weak": [], "strength": 0, "after": 0}

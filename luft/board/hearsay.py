@@ -1,0 +1,136 @@
+"""Is it true what the student says about the board?
+
+The judge that reads Maren's sentences reads theirs, too, with "my" and "I" turned round. Only what a look at the board can
+settle counts: who attacks, protects or pins what, what is safe, what can be taken. Plans, wishes and lines are not hearsay.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+
+import chess
+
+from luft.board.claims import Context, judge_of
+from luft.board.model import Names
+from luft.board.reading import Claim, Thing, read, sentences
+
+SETTLED = {"attack", "defend", "guard", "state", "pin", "fork", "event"}  # what the board can settle by itself
+STATES = re.compile(r"\b(?:un)?(?:protected|defended|guarded|covered|attacked|safe|hanging|loose|free|trapped|pinned|in check)\b")
+_TURN = [(re.compile(p, re.I), r) for p, r in (
+    (r"\bi'?m\b", "you are"), (r"\bi'?ve\b", "you have"), (r"\bmy\b", "your"), (r"\bmine\b", "yours"), (r"\bme\b", "you"), (r"\bi\b", "you"), (r"\bam\b", "are"),
+    (r"\b(?:ain'?t|isnt)\b", "isn't"), (r"\bcant\b", "can't"), (r"\bdoesnt\b", "doesn't"), (r"\bit's\b", "it is"), (r"\bthe (king|queen|rook|bishop|knight|pawn)'s\b", r"the \1 is"), (r"\bnothing's\b", "nothing is"), (r"\bnobody's\b", "nobody is"))]
+# Lines, wishes and what they did or thought: not a statement about the position in front of them.
+_NOT_NOW = re.compile(r"\b(?:if|when|once|would|could|might|may|maybe|perhaps|was|were|had|did|will|then|after|before|thought|think|guess|hope|suppose|wish|want\w*|should|unless|until|instead|not sure|looked|checked|saw|counted|"
+                      r"played|moved|took|gone|lost|won|(?:don't|can't|do not|cannot|didn't) (?:\w+ )?see|going to|gonna|next)\b|\b(?:i|you)'(?:d|ll)\b", re.I)
+_LEAD = re.compile(r"^(?:(?:well|but|and|so|hm+|um+|uh+|oh|ah|ok(?:ay)?|yes|yeah|no|look|because|cause|cos|right|wait|now|also|honestly|sorry|actually|i mean|like|i see(?: that)?|surely)\b[\s,.:\u2013\u2014-]*)+", re.I)
+_TAIL = re.compile(r"(?:[\s,]+(?:though|tho|right|no|yes|yeah|(?:is|does|can|has)n'?t (?:it|he|she)|can't (?:it|he|she)|too|as well|now|anyway|already|here|or not|huh|just))+$", re.I)
+_ASKS = re.compile(r"^(is|are|does|do|can|has|have)(n't)?\b", re.I)
+_POINTS = re.compile(r"\b(?:it|this|that|these|those|they|them|there|one|him|her(?! (?:own |last |other )?(?:king|queen|rook|bishop|knight|pawn|piece)s?\b))\b", re.I)
+_ON_IT = re.compile(r"\b((?:tak|attack|protect|defend|guard|cover|hit|reach|captur|threaten)\w*) it\b", re.I)
+_NAMES_ONE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn)\b", re.I)
+_PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
+
+
+@dataclass(frozen=True)
+class Hearsay:
+    said: str  # their sentence, as one would say it to them
+    true: bool
+    fact: str  # when it is not true: what is, as a sentence
+    asked: bool  # a question that wants a yes or a no
+    mine: bool  # it is about what their own pieces do
+    board: chess.Board  # the position on which it was decided
+
+
+def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = "") -> Hearsay | None:
+    """The first thing they say that the board can settle. It is true if it holds in one of the positions; the first position
+    is the one they most likely mean. `before` is what Maren has just said, for "it"."""
+    spoken_of = {(x := m.group(0)).lower(): re.sub(r"^(?:Your|His|Her|Their|The)\b", lambda w: w.group(0).lower(), x) for m in _PIECE_ON.finditer(before)}
+    for raw in sentences(text.replace("\u2019", "'")):
+        for part in re.split(r";|\s+[\u2013\u2014-]\s+|,\s+(?:but|and|so)\s+", raw):
+            said = _TAIL.sub("", _LEAD.sub("", part.strip(" ,?!.\u2026"))).strip(" ,")
+            if len(said.split()) < 3 or _NOT_NOW.search(said):
+                continue
+            for pattern, word in _TURN:
+                said = pattern.sub(word, said)
+            if len(spoken_of) == 1 and not _NAMES_ONE.search(text[: text.find(part)]):  # "nobody can take it": the piece she has just spoken of
+                said = _ON_IT.sub(rf"\1 {next(iter(spoken_of.values()))}", said, count=1)
+            if _POINTS.search(said):
+                continue  # nobody can tell for certain what that is
+            asks = _ASKS.match(said)
+            claims = [c for c in read(f"why {said}?" if asks else f"{said}.", names) if c.what != "exists"]
+            if asks and asks.group(2):  # "isn't his knight pinned?" says that it is
+                claims = [replace(c, no=False) for c in claims]
+            if not claims or len(claims) > 2 or not all(_settled(c) for c in claims):
+                continue
+            real = [b for b in boards if all(_there(t, b, names) for c in claims for t in (*c.a, *c.b))] or boards[:1]
+            found = [(f, b) for b in real if (f := _settle(claims, b, names))]
+            if found:
+                (true, fact), board = next((x for x in found if x[0][0]), found[0])
+                mine = any(t.colour == names.you for c in claims for t in _readings(c, board, names)[0].a if t.sort in ("piece", "side", "who"))
+                return Hearsay(_sentence(said), true, fact, bool(asks), mine, board)
+    return None
+
+
+def _there(t: Thing, board: chess.Board, names: Names) -> bool:
+    """Is there such a piece on this board?"""
+    if t.sort != "piece":
+        return True
+    return any(p.piece_type in t.kinds and (t.colour is None or p.color == t.colour) for s, p in board.piece_map().items() if chess.BB_SQUARES[s] & t.where)
+
+
+def _settled(c: Claim) -> bool:
+    return (c.what in SETTLED and c.when in ("now", "can") and (c.what != "event" or c.when == "can") and (c.what != "state" or bool(STATES.search(c.more.get("state", ""))))
+            and not (c.what == "defend" and any(t.sort == "square" for t in c.b)) and all(t.sort in ("piece", "square", "side", "who", "nobody", "somebody") and not t.general for t in (*c.a, *c.b)))
+
+
+def _sentence(s: str) -> str:
+    return f"{s[:1].upper()}{s[1:].rstrip('.')}."
+
+
+def _settle(claims: list[Claim], board: chess.Board, names: Names) -> tuple[bool, str] | None:
+    """(True, "") or (False, what is so instead) or None when the board cannot tell."""
+    for claim in claims:
+        found = [(one, *judge_of(Context(names, now=board)).decide(one)) for one in _readings(claim, board, names)]
+        good, bad = [f for f in found if f[1]], [f for f in found if f[1] is False]
+        never = claim.no or any(t.sort == "nobody" for t in claim.a)
+        if good and (not bad or claim.what in ("attack", "event", "fork", "pin") and not never):  # some knight of theirs hits the queen, and that is all they say
+            continue
+        if len(good) + len(bad) < len(found) or good and not never:
+            return None  # one bishop is protected and the other is not: which one do they mean?
+        return next(((False, fact) for one, _, why in bad if (fact := _fact(one, why, names))), None)
+    return True, ""
+
+
+def _readings(c: Claim, board: chess.Board, names: Names) -> list[Claim]:
+    """"The knight hits the queen": which knight, whose queen? One claim for every pair of pieces they can mean."""
+
+    def options(things: tuple[Thing, ...]) -> list[tuple[Thing, ...]]:
+        if c.what == "fork" and things is c.b and c.a and c.a[0].colour is not None:
+            return [tuple(replace(t, colour=not c.a[0].colour) if t.colour is None else t for t in things)]
+        if len(things) != 1 or things[0].sort != "piece" or len(things[0].kinds) != 1:
+            return [things]
+        t = things[0]
+        return [(replace(t, where=chess.BB_SQUARES[s], colour=p.color),) for s, p in sorted(board.piece_map().items())
+                if p.piece_type in t.kinds and (t.colour is None or p.color == t.colour) and chess.BB_SQUARES[s] & t.where] or [things]
+
+    pairs = [replace(c, a=a, b=b) for a in options(c.a) for b in options(c.b)]
+    if c.what in ("attack", "fork", "pin", "event", "defend"):  # friends protect each other, the others do not
+        friends = c.what == "defend"
+        fit = [p for p in pairs if not (p.a and p.b and None not in (x := p.a[0].colour, y := p.b[0].colour) and (x == y) != friends)]
+        pairs = fit or pairs
+    return pairs
+
+
+def _fact(c: Claim, why: str, names: Names) -> str:
+    """The judge's reason as a sentence to the student. Empty when it is only a note to the writer."""
+    who = c.a[0].sort if c.a else ""
+    if why.startswith("that can be played: "):
+        return f"{'Somebody can' if who == 'nobody' else 'It can' if who == 'piece' else 'There is a way'}: {why.split(': ', 1)[1]}."
+    if c.what == "attack" and who in ("side", "who") and " does not attack " in why:
+        return f"Nothing of {'yours' if c.a[0].colour == names.you else names.foe + chr(39) + 's'} attacks {why.split(' does not attack ', 1)[1]}."
+    why = re.sub(r" like that$", "", why).replace("is not defended by anything", "has no protection")
+    if re.search(r"\b(?:you mean|name (?:it|the piece)|nothing you were told|there is no|not clear|that is|cannot be proven|they are|before either|use plainer|pieces can do|it can be|other moves|there is one|cannot play)\b", why):
+        return ""
+    return _sentence(why)

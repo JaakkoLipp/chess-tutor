@@ -24,6 +24,7 @@ class Explore(Scene):
         super().__init__(room)
         self.start, self.first, self.who, self.game = board.copy(), move, names, game
         self.tried = 0
+        self.after: chess.Board | None = None  # what their last idea led to
 
     @property
     def names(self) -> Names:
@@ -53,6 +54,7 @@ class Explore(Scene):
         v = await judge(self.room.analyst, self.start, move)
         after = self.start.copy()
         after.push(move)
+        self.after = after
         foe_too = self.start.turn != self.who.you
         own = words.say(self.start, move, self.who if foe_too else None)
         first = Fact("idea", "line", f"{own[:1].upper()}{own[1:]}." if foe_too else f"You play {own}.", 0, after.fen(), data={"move": move.uci()})
@@ -106,7 +108,7 @@ class Explore(Scene):
         await self.play_out(move)
 
     async def on_say(self, text: str) -> None:
-        heard = await self.room.hear(text, "They are trying out moves on the board; nothing counts.", self.start)
+        heard = await self.room.hear(text, "They are trying out moves on the board; nothing counts.", self.start, tried=self.after)
         for m in heard.mentions:
             for move in (*m.own_moves, *m.foe_moves):
                 if move in self.start.legal_moves:

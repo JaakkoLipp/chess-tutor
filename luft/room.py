@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable, Coroutine
 
 import chess
 
-from luft.board import words
+from luft.board import hearsay, words
 from luft.board.model import Names
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
@@ -229,11 +229,13 @@ class Room:
         self.busy = False
         await self.send({"t": "tutor", "id": uuid.uuid4().hex[:8], "act": brief.act, "beats": beats})
 
-    async def hear(self, text: str, context: str, *boards: chess.Board) -> Heard:
-        """Understand the student. Moves are found by code, the rest by the language model."""
+    async def hear(self, text: str, context: str, *boards: chess.Board, tried: chess.Board | None = None) -> Heard:
+        """Understand the student. Moves and statements about the board are read by code, the rest by the language model.
+        `tried` is the position after a move they have just tried and that is off the board again."""
         await self.look("listening", True)
         heard = await listen(self.llm, text, context)
         heard.mentions = words.moves_in(text, boards, self.top.names)
+        heard.hearsay = hearsay.weigh(text, [b for b in (tried, *boards) if b], self.top.names, next(iter(self.store.recent(n=1)), ""))
         if heard.mood in ("frustrated", "tired", "amused", "unsure"):
             self.mood = heard.mood
         elif self.mood != "calm" and heard.mood in ("calm", "curious", "pleased"):

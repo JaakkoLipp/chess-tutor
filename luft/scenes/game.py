@@ -221,13 +221,15 @@ class Game(Scene):
         return int(statistics.median(long)) if len(long) >= 4 else None
 
     def _setback(self, before: chess.Board, move: chess.Move) -> bool:
-        """Have they lost something with their last two moves? Material counts, unless they are just taking it back, and so does the curve."""
+        """Has something gone wrong with their last two moves? Material counts, unless they are just taking it back, and so does
+        the curve, even when the other side has given some of it back since."""
         earlier, after = before.copy(), before.copy()
         for _ in range(min(4, len(earlier.move_stack))):
             earlier.pop()
         after.push(move)
         then, now = self.curve.get(earlier.ply()), self.curve.get(before.ply())
-        return material(after, self.you) < material(earlier, self.you) or then is not None and now is not None and then - now >= 10
+        slipped = any(self.curve.get(i, 0) - self.curve.get(i + 1, 100) >= 12 for i in range(max(0, before.ply() - 4), before.ply()) if (i % 2 == 0) == self.you)
+        return slipped or material(after, self.you) < material(earlier, self.you) or then is not None and now is not None and then - now >= 10
 
     def _write_down(self, v: Verdict, ms: int) -> int:
         return memory.note(self.room.store, v, "game", self.id, ms)
