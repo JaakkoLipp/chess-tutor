@@ -1108,8 +1108,9 @@ LINES: dict[str, tuple[str, ...]] = {
         "You put your finger on it yourself.",
         "You told me yourself how it came about.",
         "You knew how that happened before I did.",
-        "I can use your own words for it.",
-        "You have explained it better than I could.",
+        "It was already in what you said at the start.",
+        "You gave me the reason yourself.",
+        "You were on to it yourself.",
     ),
     "second_time": (  # the same thinking error twice on one day, both in the notebook
         "That is the second time today: {about}",
@@ -1582,11 +1583,11 @@ ABOUT_FIRST = ("One more thing about {first}.", "{First} was not the first of it
 # The move is another one, and the thinking behind it is the same. The words are theirs, from that day (memory.alike).
 # She has just said what the thinking was: then it is clear what "that" is.
 ECHO = (
-    "It was like that {when}, against {foe}, too. \"{words}\", you said.",
+    "It was like that {when}, against {foe}, too. \"{Words}\", you said.",
     "I have heard that before. {When}, after {foe}: \"{words}\".",
     "Same as {when}, against {foe}. Your words then: \"{words}\".",
-    "That was {foe}, too, {when}. \"{words}\", you told me.",
-    "Remember {foe}, {when}? \"{words}\", you said.",
+    "That was {foe}, too, {when}. \"{Words}\", you told me.",
+    "Remember {foe}, {when}? \"{Words}\", you said.",
     "You told me about one like that {when}, after {foe}: \"{words}\".",
     "{When}, against {foe}, it was no different. You said: \"{words}\".",
     "~We are building a collection. {When}, after {foe}: \"{words}\".",
@@ -1595,9 +1596,9 @@ ECHO_LATE = (
     "Behind {first} was the same thought as {when}, against {foe}: \"{words}\".",
     "The thought behind {first} is one I know. {When}, after {foe}: \"{words}\".",
     "One thing about {first}. {When}, against {foe}, you told me: \"{words}\". It fits here, too.",
-    "{First} came from the same place as a move against {foe}, {when}. \"{words}\", you said.",
+    "{First} came from the same place as a move against {foe}, {when}. \"{Words}\", you said.",
     "It was the same with {first} as with a move {when}, against {foe}. You said then: \"{words}\".",
-    "\"{words}\", you said {when}, after {foe}. Put {first} next to that.",
+    "\"{Words}\", you said {when}, after {foe}. Put {first} next to that.",
 )
 # The word at the end of "why not this move?".
 THAT_IS_WHY = (

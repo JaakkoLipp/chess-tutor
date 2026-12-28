@@ -136,6 +136,7 @@ def _not_the_old_check(v: Verdict, text: str) -> str:
     return " ".join(s for s in _sentences(text) if "check" not in s.lower() or landing in (there := set(words.read_squares(s))) or not (there & given or _PAST.search(s)))
 
 
+_BY = re.compile(rf"\b(?:in front of|next to|beside|behind|near|around|by|close to) (?:my|his|her|their|the|\w+'s) ({_KIND})\b", re.I)
 _PAST = re.compile(r"\b(?:was|were|gave|had)\b", re.I)
 
 
@@ -149,6 +150,7 @@ def parts(v: Verdict, text: str) -> Parts:
     targets, striker, others, stray, safe, gone = squares & hit, blow.from_square in squares, [], "", [], []
     involved = {board.piece_type_at(s) for s in (*hit, blow.from_square)}
     mine, vague = {p.kind for p in spoken if p.whose == "me"}, False
+    only_where = {chess.PIECE_NAMES.index(m.group(1).lower()) for m in _BY.finditer(text) if m.group(1).lower() not in _BY.sub("", text).lower()}  # "the pawn in front of my king"
     for p in spoken:
         if not p.whose and p.kind in mine:  # "The rook. It's my own rook.": the second word settles the first
             p = replace(p, squares=tuple(s for s in p.squares if board.color_at(s) == v.board.turn))
@@ -163,6 +165,8 @@ def parts(v: Verdict, text: str) -> Parts:
                 others.append(p.kind)
             elif p.whose != "me" and not board.pieces(p.kind, board.turn):
                 gone.append(p.kind)
+            if p.kind in only_where:
+                continue
             if p.kind not in involved:
                 stray = chess.piece_name(p.kind)
             elif len(p.squares) == 1:
@@ -250,7 +254,7 @@ def hands(v: Verdict, heard: Heard) -> set[chess.PieceType]:
     return {kind for kind, theirs in kinds if theirs or kind not in mine}
 
 
-_I_DID = re.compile(rf"\b(?:i|we)(?:'d|'ll|'m|'ve)?\b(?:(?!\b(?:he|she|they|it|{_THEIR} \w+)\b)[^.?!;])*$", re.I)  # "I wanted to get at her king with the queen"
+_I_DID = re.compile(rf"\b(?:i|we)(?:'d|'ll|'m|'ve)?\b(?:(?!\b(?:he|she|they|it|{_THEIR} \w+|{_NAME})\b)[^.?!;])*$", re.I)  # "I wanted to get at her king with the queen"
 
 
 def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names) -> str:

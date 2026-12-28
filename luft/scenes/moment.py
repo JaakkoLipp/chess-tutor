@@ -349,7 +349,7 @@ class Moment(Scene):
         if self.stage == "hint":  # the hint they already have, asked another way; never the next one
             fact = next(f for f in self.facts if f.reveals == self.level)
             question = self.room.pick([q for q in fact.data["ask"] if q != self.asking] or fact.data["ask"])
-            return f"{fact.text} {question}" if self.level >= 2 else question
+            return f"{fact.text} {question}" if self.level >= 2 and not re.search(r"\b[a-h][1-8]\b", question) else question
         if self.stage == "simple":
             small = chess.Board(self.simple.fen)
             return self._fresh_line("simple_again", who="you" if small.turn == self.who.you else self.who.foe)
@@ -785,6 +785,8 @@ class Moment(Scene):
         if self.room.rng.random() < (0.75 if simple else 0.3 if not self.v.idea.ply and len(rest.split()) < 16 else 0) and (traced := self._traced()):
             return " ".join(x for x in (yes, bare, traced) if x), []
         rest, plays = (rest, []) if rest else self._what_follows(heard)
+        if rest.startswith("It also") and (does := chess.piece_name(board.piece_type_at(reply.from_square))) not in yes.lower():  # "Yes, the knight on c3. It also attacks": it is the queen that does
+            rest = f"The {does}{rest[2:]}"
         return f"{yes} {rest}".strip(), plays
 
     async def _why_not_back(self) -> tuple[Fact | None, list[dict]]:

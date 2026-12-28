@@ -2,7 +2,7 @@
 
 import pytest
 
-from luft.tutor.listen import _by_keywords, lasting
+from luft.tutor.listen import Heard, _by_keywords, lasting, second_look
 
 
 @pytest.mark.parametrize(("quote", "text", "kept"), [
@@ -80,3 +80,17 @@ def test_a_habit_is_no_goal():
 def test_a_wish_is_short_or_comes_first(text, wish):
     """Without the language model a few words decide. In the middle of a long sentence they mean something else."""
     assert _by_keywords(text).intent == wish
+
+
+def test_where_the_looking_ended_beats_what_was_there_to_take():
+    """"It was just sitting there … I did not go past that point." The pawn was the bait; that they stopped looking is the reason."""
+    h = second_look(Heard("I saw it was just sitting there. Then their rook comes to e8 with check, that looked fine for me, so I grabbed it. Didn't really go past that point, honestly.",
+                          "explains", {"free": "I saw it was just sitting there", "line": "their rook comes to e8 with check, that looked fine for me"}))
+    assert next(iter(h.reasons)) == "line"
+
+
+def test_whose_recapture_it_was():
+    h = second_look(Heard("I just assumed the recapture was automatic. Turns out he had other plans.", "explains", {"took_back": "just assumed the recapture was automatic"}))
+    assert "in_between" in h.reasons and "took_back" not in h.reasons
+    for text in ("They took on f4 so I took back, it was automatic.", "I figured I'd just take back."):
+        assert "took_back" in second_look(Heard(text, "explains", {"took_back": text.rstrip(".")})).reasons

@@ -227,6 +227,12 @@ def test_what_they_say_about_something_else_is_no_answer(v, text, found):
     ("I took it with the bishop, I didn't look further.", set()),
     ("I think he can take it with the knight", {chess.KNIGHT}),
     ("he just takes it with the queen", {chess.QUEEN}),
+    ("I was so locked on that, but if Ines just takes the knight with her pawn", {chess.PAWN}),
 ])
 def test_what_they_do_with_a_piece_is_no_guess_at_his(text, hands):
     assert answers.hands(BISHOP, Heard(text)) == hands
+
+
+def test_a_piece_that_only_says_where_is_not_the_one_they_mean():
+    assert answers.parts(BISHOP, "maybe the pawn in front of my king?").stray == "pawn"
+    assert answers.parts(BISHOP, "maybe my king?").stray == "king"

@@ -210,6 +210,21 @@ async def _talk_about(d: Desk, fen: str, played: str, words: str, once: bool = F
             break
 
 
+async def test_it_is_the_queen_that_attacks_the_rook_as_well(analyst):
+    """"Yes, the knight on c3. It also attacks your rook": the knight does nothing of the kind."""
+    for seed in range(6):
+        d = Desk(analyst)
+        await _talk_about(d, "rnb1kb1r/p2pp1pp/2p5/qp4B1/8/1P1P1Q2/P1P2PPP/RN2K1NR w KQkq - 1 9", "b1c3", "it looked natural")
+        d.room.rng.random = lambda seed=seed: 0.4 + seed / 10
+        d.got.clear()
+        await d.move("a5c3")
+        said = [b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"]]
+        if hits := [x for x in said if "rook on a1" in x]:
+            assert not re.search(r"(?:knight|c3)[^.]*\. It also", hits[0]), hits
+            return
+    raise AssertionError("she never says what else it hits")
+
+
 async def test_why_they_moved_is_no_guess_at_what_comes(analyst):
     """"I did not like that knight on c6." She has not asked yet what the trouble is."""
     d = Desk(analyst)

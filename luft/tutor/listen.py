@@ -225,8 +225,10 @@ def second_look(h: Heard) -> Heard:
         h.reasons = {("alone" if k in ("own_side", "aimless", "vague", "unseen", "first_look") and _NO_HELP.search(q) else k): q for k, q in h.reasons.items()}
     if "line" in h.reasons:  # "I did not look past that" is where the line ended, and no reason of its own
         h.reasons = {k: q for k, q in h.reasons.items() if k in PLAIN or not _NO_FURTHER.search(q)}
+    if "took_back" in h.reasons and _GRANTED.search(h.reasons["took_back"]):  # "I assumed the recapture was automatic": the other side's, and something else came first
+        h.reasons = {("in_between" if k == "took_back" else k): q for k, q in h.reasons.items()}
     # What they own up to tells more than what they describe: "I had a line, and then I lost track of the board."
-    if owned := next((k for k in ("lost_track", "line") if k in h.reasons and (k == "lost_track" or _ENDED.search(h.reasons[k]))), None):
+    if owned := next((k for k in ("lost_track", "line") if k in h.reasons and (k == "lost_track" or _ENDED.search(h.reasons[k]) or _NO_FURTHER.search(h.text.replace("\u2019", "'")))), None):
         h.reasons = {owned: h.reasons[owned]} | h.reasons
     return h
 
@@ -305,13 +307,14 @@ def _has(text: str, keys: tuple[str, ...]) -> bool:
     return any(re.search(rf"\b{re.escape(k)}", text) for k in keys)
 
 
-_NO_FURTHER = re.compile(r"\b(?:not|n't|never) (?:\w+ ){0,2}(?:look|think|go|see|follow|calculat|play)\w* (?:it |any )?(?:past|beyond|further|to the end)\b(?! than (?:my|the)\b)", re.I)
+_NO_FURTHER = re.compile(r"(?:\bnot|n'?t|\bnever) (?:\w+ ){0,2}(?:look|think|go|see|follow|calculat|play)\w* (?:it |any )?(?:past|beyond|further|to the end)\b(?! than (?:my|the)\b)", re.I)
 # "I figured that's what he would do", "I already had my reply ready": an answer they were sure of, whatever else it sounds like.
 _SURE = re.compile(r"\b(?:thought|figured|knew|sure|guess(?:ed)?|assumed)\b[^.?!]{0,16}\b(?:what|how) \w+ (?:would|will|was going to)\b|\b(?:had|have) (?:already )?(?:my|the|an) (?:reply|answer|next move) (?:all )?(?:ready|planned|prepared)\b|\balready (?:had|knew|have|know) (?:my (?:reply|answer|next move)|what to (?:do|play))\b", re.I)
 _HELP = re.compile(r"\b(?:help\w*|join\w*|alone|by (?:it|him|her)self|on (?:its|his|her) own|only|support\w*|back(?:ed)? up|pitch\w* in|others?|others|nobody|no one|no ?thing|rest|with (?:it|her|him)|just (?:the|that|my|one|a)|along)\b", re.I)
 _NO_HELP = re.compile(r"\b(?:what|who|which) else\b[^.?!]{0,30}\b(?:bring|brought|join|help|come|came|coming|support|back|use)\w*|\b(?:other|rest of (?:my|the)) pieces\b[^.?!]{0,30}\b(?:help|join|come|bring|support|back)\w*|"
                       r"\b(?:have|had|bring|brought|with) (?:any(?:one|body|thing)|nobody|no one|nothing)(?: else)? (?:to (?:help|support|join)|with (?:it|her|him)|in mind|behind)\b|\b(?:just|only) (?:my |the )?(?:queen|knight|bishop|rook) (?:and (?:nothing|nobody|no one|vibes|hope)|alone|by (?:it|her|him)self)\b|"
                       r"\b(?:without|no) (?:any )?(?:help|helpers|support|back-?up)\b", re.I)
+_GRANTED = re.compile(r"\b(?:assum\w+|figured|expected|counted on|took (?:it|that) for granted)\b(?! (?:that )?(?:i|we)\b)", re.I)
 _ENDED = re.compile(r"\bstop(?:ped|ping)?\b|\b(?:didn'?t|did not|never|not) (?:\w+ ){0,2}(?:further|past that|beyond|to the end)\b", re.I)
 PLAIN = {"count", "guard", "near", "lost_track", "upset", "winning", "took_back", "in_between", "carried_on", "line"}
 
