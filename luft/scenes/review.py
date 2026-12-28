@@ -89,7 +89,7 @@ class Review(Scene):
         n = len(self.moments)
         await self.room.show()
         if not n:
-            return await self._tell("review", self._line("no_notes"))
+            return await self._tell("review", self._line("talked" if any(r["told"] for r in self.all) else "no_notes"))
         text = compose.moments(n, number(n), self.room.store.recent(n=40), self.room.rng)
         await self._tell("review", f"{text}\n{self._line('where_turned')}", (Fact("count", "moment", text, 0),))
 

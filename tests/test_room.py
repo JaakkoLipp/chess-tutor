@@ -88,7 +88,7 @@ async def test_mating_move_ends_the_game_and_she_says_so(analyst):
     game = await d.game(["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6"])
     await d.move("h5f7")
     assert (game.result, game.reason) == ("won", "checkmate")
-    assert d.acts[-1] == "game_over" and re.search("you won|yours|goes to you", d.last, re.I)
+    assert d.acts[-1] == "game_over" and "checkmate" in d.last.lower() and not re.search("Tomasz (?:won|wins|has)", d.last)
     assert not d.room.busy
     curve = json.loads(d.room.store.value("select curve from games"))
     assert len(curve) == 8 and None not in curve and curve[-1] == 100  # no holes, and mate is a hundred for whoever gives it
@@ -110,7 +110,7 @@ async def test_a_mistake_is_talked_about_until_it_is_understood(analyst):
     while d.room.top.stage in ("ask", "probe"):
         await d.say("i win a pawn and hit the queen")
     await d.say("the bishop")
-    assert d.acts[-1] == "half" and d.last.endswith("?")
+    assert d.acts[-1] == "half" and "bishop" in d.last and "queen" not in d.last  # that part is right, and the rest is still theirs to find
     await d.say("his queen takes the bishop")
     assert "found" in d.acts
     if d.room.top.stage == "split":

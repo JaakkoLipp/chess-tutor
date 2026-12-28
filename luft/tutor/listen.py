@@ -155,8 +155,8 @@ def lasting(quote: str, text: str) -> bool:
     return bool(_HABIT.search(quote)) or bool(_LIFE.search(quote)) and not _CHESS.search(quote)
 
 
-_NOT_SEEN = re.compile(r"^\W*(?:(?:oh|um+|uh|hm+|ehm?|well|honestly|haha|sorry|ugh|actually|okay|ok),?\s+)*(?:no|nope|nah|na|not|news|never|neither)\b|\bnews\b|\bmiss(?:ed)?\b|\bonly now\b|\bsurpris|\bjust now\b|\b(?:did|had|have|was|do)(?:n'?t| not| never)\b(?:\W+\w+){0,3}?\W+(?:see|seen|spot|spotted|notice|noticed|look|looked|looking|think|thinking|consider|considered|realise|realize|aware|register|registered)\b|(?:\bnever|n'?t|\bnot)\W+(?:\w+\W+)?(?:saw|even|cross(?:ed)?|occur(?:red)?|noticed|register(?:ed)?|come to mind)\b", re.I)
-_SEEN = re.compile(r"^\W*(?:(?:oh|um+|uh|hm+|ehm?|well|honestly|haha|sorry|ugh|actually|okay|ok),?\s+)*(?:yes|yeah|yep|yup|sure|i did|i had|i saw|saw it|seen it)\b|\bi (?:saw|did see|had seen|knew|noticed|spotted|did notice)\b|\blet it go\b|\bthought it was (?:ok|fine|nothing|safe)", re.I)
+_NOT_SEEN = re.compile(r"^\W*(?:(?:oh|um+|uh|hm+|ehm?|well|honestly|haha|sorry|ugh|actually|okay|ok),?\s+)*(?:no|nope|nah|na|not|news|never|neither)\b|\bnews\b|\bout of the blue\b|\bnowhere\b|\bnot (?:on|in|anywhere in) my (?:map|plans?|list|head)\b|\bgiven? (?:it|that)(?: \w+){0,2} (?:no|any|a) thought\b|\bmiss(?:ed)?\b|\bonly now\b|\bsurpris|\bjust now\b|\b(?:did|had|have|was|do)(?:n'?t| not| never)\b(?:\W+\w+){0,3}?\W+(?:see|seen|spot|spotted|notice|noticed|look|looked|looking|think|thinking|consider|considered|realise|realize|aware|register|registered)\b|(?:\bnever|n'?t|\bnot)\W+(?:\w+\W+)?(?:saw|even|cross(?:ed)?|occur(?:red)?|noticed|register(?:ed)?|come to mind)\b", re.I)
+_SEEN = re.compile(r"^\W*(?:(?:oh|um+|uh|hm+|ehm?|well|honestly|haha|sorry|ugh|actually|okay|ok),?\s+)*(?:yes|yeah|yep|yup|sure|i did|i had|i saw|saw it|seen it)\b|\bi (?:saw|did see|had seen|knew|noticed|spotted|did notice)\b|\blet it go\b|\bharmless\b|\bforg[eo]t (?:it|about)\b|\bseen and (?:forgotten|waved)|\bwaved (?:it|that) off\b|\bthought it was (?:ok|fine|nothing|safe)", re.I)
 
 
 def had_seen(heard: Heard) -> bool | None:

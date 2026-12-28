@@ -38,8 +38,8 @@ def game(store: Store, g: dict, foe: str, you: str, families: dict[int, tuple[st
             continue
         family, error, words = (families or {}).get(m["at"], (None, None, ""))
         store.add("mistakes", game=id, ply=m["at"], at=store.stamp(minutes=-10), source="game", fen=fens[m["at"]], played=m["move"], reply=m["reply"], better=m["better"], idea=m["idea"], kind=m["kind"],
-                  win_before=m["before"], win_after=m["after"], ms=9000, family=family, error=error, words=words, solved=int(bool(words)), told=int(bool(words)), pieces=m.get("pieces", []))
-        skills.learn(store, m["idea"], False, 800, 0.6)
+                  win_before=m["before"], win_after=m["after"], ms=9000, family=family, error=error, words=words, solved=int(bool(words)), told=int(bool(words)), pieces=m.get("pieces", []), plain=m.get("plain") or None)
+        skills.learn(store, m.get("plain") or m["idea"], False, 800, 0.6)
         if family:
             skills.learn(store, family, False, 800, 0.6)
     cards.from_game(store, id)

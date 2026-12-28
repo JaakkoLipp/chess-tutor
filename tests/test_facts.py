@@ -375,12 +375,12 @@ def test_a_line_is_told_until_it_is_decided():
     board = chess.Board("r3k3/8/8/1N6/8/8/8/4K3 w q - 0 1")
     line = Line(tuple(map(chess.Move.from_uci, ["b5c7", "e8d8", "c7a8", "d8c8", "e1d2"])), 500)
     facts = line_facts(board, line, Names(chess.BLACK, "Rosa", "she", "her", "her"))
-    assert [f.text for f in facts] == [
+    assert [f.text for f in facts[:-1]] == [
         "Rosa's knight to c7, check. It also attacks your rook on a8.",
         "Your king steps away to d8.",
         "Rosa's knight takes your rook on a8.",
-        "After that you have a rook less.",
     ]
+    assert facts[-1].text in ("After that you have a rook less.", "That leaves you a rook down.", "When it is over, you have lost a rook.")
     assert facts[-1].data["count"] is True
 
 
@@ -436,7 +436,7 @@ def test_a_line_does_not_end_in_the_middle_of_an_exchange():
     b = chess.Board("r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
     line = Line(tuple(chess.Move.from_uci(u) for u in "e1c1 e7e5 d1d5 e5e1 d5d1 e1d1 c3d1 e8c8".split()), 520, None)
     count = next(f for f in line_facts(b, line, Names(chess.WHITE, "Tomasz", "he", "him", "his")) if f.kind == "count")
-    assert "got a queen" in count.text
+    assert re.search("(?:got|for) a queen", count.text)
 
 
 def test_why_a_piece_is_safe():

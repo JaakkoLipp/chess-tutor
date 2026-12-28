@@ -323,6 +323,12 @@ CALM: tuple[str, ...] = (
     "Then {foe} cannot win anything by taking.",
     "Nothing of yours can be won with a simple capture then.",
 )
+# The end of a line that is played out. {Who} is "You" or a name; {lost} and {got} are what each side has given.
+NO_RETAKE: tuple[str, ...] = ("{Who} cannot recapture.", "{Who} cannot take back there.", "There is nothing {who} can take back with.")
+MATED: tuple[str, ...] = ("That ends the game.", "And that ends the game.", "Mate ends the game.")
+LOST: tuple[str, ...] = ("After that you have {lost} less.", "That leaves you {lost} down.", "When it is over, you have lost {lost}.")
+GOT: tuple[str, ...] = ("After that {foe} {has} {got} less.", "That leaves {foe} {got} down.", "When it is over, {foe} {has} lost {got}.")
+SWAPPED: tuple[str, ...] = ("You have given {lost} and got {got} for it.", "When it is over, you have given {lost} for {got}.", "That is {lost} of yours for {got}.")
 AFTER_ASK: tuple[str, ...] = (
     "Which of your moves would have dealt with that?",
     "Now that you have seen it: what would you change one move earlier?",

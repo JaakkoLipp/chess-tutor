@@ -289,7 +289,7 @@ def _why(s: Story, ply: int) -> tuple[str, list[tuple[int, int]], list[int], lis
         if any(m.to_square == move.to_square for m in after.legal_moves):
             return "", [(move.from_square, move.to_square)], [], []
         who = "you" if s.hunter != n.you else n.foe
-        text = "" if after.is_checkmate() else f"{_cap(who)} cannot recapture."
+        text = "" if after.is_checkmate() else hints.fill(hints.pick(list(hints.NO_RETAKE), after.fen())[0], {"who": who})
         return text, [(move.from_square, move.to_square)], [], [["no_retake", _name(move.to_square)]]
     if i.id == "defender" and ply == i.ply + 1:
         guard, falls = i.targets
@@ -401,14 +401,9 @@ def _count(before: chess.Board, s: Story) -> Fact:
     both = mine & theirs
     lost, got = mine - both, theirs - both
     fresh = [f"{who} a new {chess.piece_name(max(new))}" for who, new in ((f"{names.foe} has", their_new), ("you have", my_new)) if new]
-    if end.is_checkmate():
-        text = "That ends the game."
-    elif lost and got:
-        text = f"You have given {_pieces(lost)} and got {_pieces(got)} for it."
-    elif lost:
-        text = f"After that you have {_pieces(lost)} less."
-    elif got:
-        text = f"After that {names.foe} {'have' if names.foe == 'they' else 'has'} {_pieces(got)} less."
+    says = hints.MATED if end.is_checkmate() else hints.SWAPPED if lost and got else hints.LOST if lost else hints.GOT if got else ()
+    if says:
+        text = hints.fill(hints.pick(list(says), end.fen())[0], {"lost": _pieces(lost), "got": _pieces(got), "foe": names.foe, "has": "have" if names.foe == "they" else "has"})
     elif fresh:
         text = f"After that {fresh.pop(0)}."
     elif both:
