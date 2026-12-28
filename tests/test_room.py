@@ -250,3 +250,23 @@ async def test_she_does_not_claim_an_empty_notebook_after_a_talk(analyst):
         game.board.push_uci(m)
     await d.press("resign")
     assert not any(line in d.last for line in compose.lines("no_notes")), d.last
+
+
+async def test_a_lesson_that_is_broken_off_does_not_swallow_the_homework(analyst):
+    from luft.lessons import homework
+    from luft.scenes.lesson import Lesson
+
+    d = Desk(analyst)
+    s = d.room.store
+    await d.room.push(Lobby(d.room))
+    s.add("lessons", number=1, started=s.stamp(days=-1), ended=s.stamp(days=-1), goal="fork", why="", takeaway="When I move, I look at the squares his knights can reach.")
+    task = homework.give(s, 1, "fork", d.room.rng)
+    s.add("attempts", at=s.stamp(), source="own", skill="fork", right=1)
+    for _ in range(2):  # sat down, got up again, sat down once more
+        await d.room.go(Lesson(d.room))
+        assert d.acts[-1] == "recap" and "three positions" in d.last.lower() and "one" in d.last.lower()
+        await d.room.home()
+    new = homework.give(s, 2, "fork", d.room.rng)
+    old = s.row("select * from homework where id = ?", task["id"])
+    assert old["checked"] and old["done"] == 1 and homework.open_task(s)["id"] == new["id"]
+    assert new["kind"] == "game"  # they alternate

@@ -49,6 +49,7 @@ class Room:
         self.board_id = 0
         self._shown = ""
         self.noted = 0
+        self.began = store.value("select max(id) from said") or 0  # the last line that was said before the student sat down for what they are doing now
         self.tempo, self.answers = 1.0, True  # for the tests: opponents' thinking time, and whether they answer at all
         self.working_on: set[str] = set()  # the ideas today's lesson is about
 
@@ -81,6 +82,7 @@ class Room:
         """Leave everything above the lobby and start something new."""
         while len(self.stack) > 1:
             await self.stack.pop().leave()
+        self.began = self.store.value("select max(id) from said") or 0
         await self.push(scene)
 
     async def home(self) -> None:
@@ -107,8 +109,9 @@ class Room:
             self.greeting = False
 
     def log(self, n: int = 40) -> list[dict]:
-        rows = self.store.rows("select who, text, at, scene, act from said order by id desc limit ?", n)
-        return rows[::-1]
+        """The last lines, for a browser that has just opened. `now` marks those that belong to what is going on."""
+        rows = self.store.rows("select id, who, text, at, scene, act from said order by id desc limit ?", n)
+        return [r | {"now": r["id"] > self.began} for r in rows[::-1]]
 
     async def new_model(self) -> None:
         from luft.app import model_settings

@@ -6,7 +6,7 @@ import type { Landing } from '../board/glide';
 import { checked, sayMove } from '../board/moves';
 import { Mic } from './mic.svelte';
 import { Player } from './player';
-import type { Button, Color, Connect, Cue, Frame, Mark, Mood, RoomState, ServerMessage, Square, TutorMessage, Wire } from './protocol';
+import type { Button, Color, Connect, Cue, Frame, LogEntry, Mark, Mood, RoomState, ServerMessage, Square, TutorMessage, Wire } from './protocol';
 import { prefs } from './prefs.svelte';
 import * as sounds from './sounds';
 
@@ -259,10 +259,11 @@ export class Desk {
     }
     if (next.board.check && moved) sounds.check();
     if (before && (before.tutor.mood !== next.tutor.mood || moved)) this.nods++;
-    if (before && before.game?.id !== next.game?.id) {
+    const sits = before?.scene === 'lobby' && next.scene !== 'lobby';
+    if (before && (sits || before.game?.id !== next.game?.id)) {
       this.foeLine = '';
-      // A new game begins with a clean table: what was said before belongs to the past.
-      if (next.game && !this.speaking) this.stepBack();
+      // A new game, a lesson or a round of positions begins with a clean table: what was said before belongs to the past.
+      if ((next.game || sits) && !this.speaking) this.stepBack();
       this.since = this.lines + (this.speaking ? 0 : 1);
     }
     // What she said about the last position does not belong under the next one.
@@ -291,10 +292,12 @@ export class Desk {
     this.aloud = `${next.game.foe.name}: ${sayMove(foes.uci, position, !!next.board.check)}`;
   }
 
-  private recall(entries: { who: string; text: string }[]) {
+  private recall(entries: LogEntry[]) {
     if (this.now) return; // only useful after a reload
     const lines = entries.map((e): Line => ({ id: ++this.lines, who: e.who === 'maren' || e.who === 'you' ? e.who : 'foe', text: e.text }));
-    this.now = lines.pop() ?? null;
+    const first = entries.findIndex((e) => e.now);
+    this.since = first < 0 ? this.lines + 1 : lines[first].id;
+    this.now = first < 0 ? null : lines.pop()!;
     this.past = lines;
     this.shown = 1;
   }

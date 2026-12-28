@@ -13,7 +13,10 @@ from luft.store.memory import number
 
 
 def give(store: Store, lesson: int, skill: str, rng: random.Random) -> dict:
-    """One task, about five minutes. It gets smaller when the last one was not done."""
+    """One task, about five minutes. It gets smaller when the last one was not done. The old task is closed only now, so a
+    lesson that was broken off does not swallow it."""
+    if old := open_task(store):
+        store.set("homework", old["id"], done=progress(store, old), checked=store.stamp())
     last = store.row("select * from homework where checked is not null order by id desc limit 1")
     small = bool(last) and last["done"] < last["target"]
     kind = "game" if last and last["kind"] == "positions" else "positions"
@@ -46,9 +49,8 @@ def progress(store: Store, task: dict) -> int:
 
 
 def check(store: Store, task: dict) -> Fact:
-    """Look at it once, at the start of the next lesson, and say what is true about it."""
+    """What is true about it, for the start of the next lesson."""
     done, target = progress(store, task), task["target"]
-    store.set("homework", task["id"], checked=store.stamp())
     if task["kind"] == "game":
         foe = EVERYONE[json.loads(task["data"])["foe"]].name
         g = store.row("select result from games where result is not null and lesson is null and started >= ? and foe = ? order by id limit 1", task["at"], json.loads(task["data"])["foe"])

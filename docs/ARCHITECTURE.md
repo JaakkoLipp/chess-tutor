@@ -105,7 +105,7 @@ Server to browser:
 | `tutor` | `id, act, beats, chips` | the tutor speaks. Each beat: `text`, `audio` (URL or null), `cues` played when the beat starts |
 | `foe` | `text` | the opponent says something |
 | `noted` | `count` | the tutor wrote something in the notebook, for after the game |
-| `log` | `entries` | the recent conversation, for a reload |
+| `log` | `entries` | the recent conversation, for a reload; `now` marks what belongs to the current activity |
 | `error` | `text` | something went wrong, in plain words |
 
 `state`:

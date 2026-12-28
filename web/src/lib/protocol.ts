@@ -134,6 +134,7 @@ export interface TutorMessage {
 export interface LogEntry {
   who: string; // 'maren', 'you' or the id of an opponent
   text: string;
+  now?: boolean; // said since the student sat down for what is going on
 }
 
 export type ServerMessage =
