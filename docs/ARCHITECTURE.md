@@ -30,13 +30,18 @@ luft/
     judge.py      was this move a mistake, how bad, why
     facts.py      Verdict -> facts, sorted into a hint ladder
     words.py      moves to words, words to moves
-    claims.py     does this sentence say something false? does it leak?
+    plans.py      plain reasons for mistakes that lose nothing (a bad trade, a rook that never moves)
+    claims.py     does this sentence say something false? (reading.py: from a sentence to claims; leaks.py: does it give the answer away?)
+    hearsay.py    is it true what the student says about the board?
+    credit.py     what was right about their idea
     simplify.py   the same idea with fewer pieces
     overlay.py    threats and weak squares for the overlays
   engine/     stockfish.py (Analyst), maia.py (People)
-  tutor/      llm.py, listen.py, speak.py, style.py (repetition, praise, stock phrases), moment.py (one mistake, from
-              question to retry), persona.py, diagnosis.py (thinking errors), compose.py (words without an LLM)
-  scenes/     what is happening at the desk: lobby, game, moment, explore, cards, lesson, review
+  tutor/      llm.py, listen.py, speak.py, style.py (repetition, praise, stock phrases), persona.py, diagnosis.py (thinking
+              errors), moments.py (is it worth interrupting?), compose.py (words without an LLM), glossary.py (general questions)
+  scenes/     what is happening at the desk: lobby, game, moment (one mistake, from question to retry), explore, cards, lesson,
+              review. talk.py answers what belongs to no scene, asked.py the usual questions: was that okay, who is better, what
+              does he want, how am I doing
   lessons/    plan.py, homework.py, cards.py (1 day, 1 week, 1 month), skills.py, level.py
   opponents/  roster.py (who), play.py (how they choose a move)
   voice/      tts.py, stt.py, speech_text.py

@@ -208,7 +208,7 @@
 <style>
   .desk {
     --strip: 48px;
-    --gap: 18px;
+    --gap: 24px;
     --pad: clamp(8px, 1.6vh, 24px);
     --side: clamp(320px, 29vw, 500px);
     --board: round(down, min(100dvh - 2 * (var(--pad) + var(--strip) + var(--gap)), 100vw - var(--rail) - var(--side) - 84px), 8px);

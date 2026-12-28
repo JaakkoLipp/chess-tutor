@@ -22,7 +22,7 @@ from luft.board import words
 from luft.board.credit import credit
 from luft.board.facts import mistake_facts, safe_because
 from luft.board.judge import judge
-from luft.board.model import MATE_GAIN, Fact, Line, Names, Verdict
+from luft.board.model import MATE_GAIN, VALUE, Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
 from luft.board.simplify import library, simplify
 from luft.scenes import talk
@@ -577,7 +577,8 @@ class Moment(Scene):
         board.push(move)
         blow = self.v.reply.moves[0]
         fact = await answered(self.room.analyst, self.room.rng, self.who, self.after, blow, board, self.v.win_before - 6)
-        if fact and fact.data["legal"]:
+        busy = VALUE.get(self.v.board.piece_type_at(move.to_square), 0) >= 3 and blow.to_square != move.to_square  # they have just lost a piece and will want to take back
+        if fact and fact.data["legal"] and not busy:
             await self._prepare(board, blow)
         return fact
 

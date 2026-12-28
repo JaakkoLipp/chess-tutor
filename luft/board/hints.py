@@ -193,6 +193,8 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
         "How many pieces protect {it}, and how many could take it?",
         "Which of {Hs} pieces can reach {sq}?",
         "Start at {sq} and look outwards along every line. What do you meet?",
+        "Which lines lead to {sq}, and who stands on them?",
+        "If {it} could look around, who would it see looking back?",
         "Suppose it gets taken on {sq}. What could {V} recapture with?",
         "Who has {it} in sight at the moment?",
     ),

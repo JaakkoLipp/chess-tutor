@@ -92,7 +92,7 @@ async def notebook(request: Request) -> dict:
     """Everything Maren knows about the student, with where it comes from. Nothing is kept anywhere else."""
     s = _room(request).store
     now = s.now()
-    notes = [{"id": n["id"], "kind": n["kind"], "text": n["text"], "when": memory.when(n["at"], now), "source": n["source"]} for n in s.rows("select * from notes order by id desc")]
+    notes = [{"id": n["id"], "kind": n["kind"], "text": n["text"], "when": memory.when(n["at"], now), "source": _source(s, n["source"])} for n in s.rows("select * from notes order by id desc")]
     errors = s.rows("select family, error, count(*) as n from mistakes where words != '' group by family, error order by n desc")
     lately = [{"id": m["id"], "when": memory.when(m["at"], now), "foe": memory.foe_name(m["foe"]), "what": memory.happened(m["idea"], json.loads(m["pieces"]))[0], "words": m["words"], "solved": bool(m["solved"]), "game": m["game"], "ply": m["ply"]}
               for m in s.rows("select m.*, g.foe from mistakes m left join games g on g.id = m.game order by m.at desc limit 40")]
@@ -167,8 +167,18 @@ async def today(request: Request) -> dict:
         offers.append(_offer("positions", "Homework", f"{memory.number(left).capitalize()} position{'' if left == 1 else 's'} to go.", "Do it now", "start_cards"))
     foe = task["foe"] if task and task["foe"] and task["done"] < task["target"] else min(REGULARS, key=lambda p: abs(p.rating - room.rating)).id
     offers.append(_offer("play", f"A game with {memory.foe_name(foe)}", next(p.line for p in REGULARS if p.id == foe), "Play", "start_game", opponent=foe, foe=foe))
+    took = s.row("select text, source from notes where kind='takeaway' order by id desc limit 1")
     return {"name": room.settings["name"], **_level(s), "lessons": lesson["number"] if lesson else 0, "waiting": waiting, "homework": task, "offers": offers, "last": last,
-            "takeaway": s.row("select text, source from notes where kind='takeaway' order by id desc limit 1"), "goal": plan.GOALS[lesson["goal"]][0] if lesson and lesson["goal"] else None}
+            "takeaway": {**took, "source": _source(s, took["source"])} if took else None, "goal": plan.GOALS[lesson["goal"]][0] if lesson and lesson["goal"] else None}
+
+
+def _source(s, source: str | None) -> str:
+    """Where a note comes from, for people: "lesson 2", "your game with Tomasz"."""
+    kind, _, id = (source or "").partition(" ")
+    if kind != "mistake":
+        return source or ""
+    foe = s.value("select g.foe from mistakes m join games g on g.id = m.game where m.id = ?", id)
+    return f"your game with {memory.foe_name(foe)}" if foe else "one of your positions"
 
 
 def _offer(kind: str, title: str, line: str, button: str, act: str, **args) -> dict:

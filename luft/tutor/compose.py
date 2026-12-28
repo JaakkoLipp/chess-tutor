@@ -414,6 +414,9 @@ LINES: dict[str, tuple[str, ...]] = {
         "You have let this one go. {foe} takes it.",
         "Then that is that. {foe} wins.",
         "So this is where it ends. {foe} takes it.",
+        "You offer your hand, and {foe} takes it.",
+        "Enough for one game. The point goes to {foe}.",
+        "The clocks are stopped. {foe} has this one.",
     ),
     "drawn": (
         "A draw: {how}.", "{How}. Half a point each.", "Nobody won this one: {how}.", "It ends in {how}. A draw.", "{How}, and you share the point.",
@@ -797,13 +800,21 @@ MOMENTS = ("{n} from this game {is_are} in the notebook.", "I wrote down {n} whi
     "I would like to show you {n}.",
     "There {is_are} {n} with a cross in the margin.",
     "{n} from it {is_are} worth talking about.",
+    "Before you put the pieces away: {n}.",
+    "{n}, and we can close the book on this one.",
+    "My pencil stopped {n_times} in this game.",
+    "{n} from today, and I am curious what you were thinking.",
+    "Not the whole game, only {n}.",
+    "{n} would make this game worth twice as much.",
+    "I kept {n} for you.",
 )
 
 
 def moments(n: int, number: str, recent: list[str], rng) -> str:
     """How many moments of a finished game there are to talk about."""
     what = f"{number} moment{'' if n == 1 else 's'}"
-    text = pick([t.format(n=what, is_are="is" if n == 1 else "are") for t in MOMENTS], recent, rng)
+    times = "once" if n == 1 else "twice" if n == 2 else f"{number} times"
+    text = pick([t.format(n=what, n_times=times, is_are="is" if n == 1 else "are") for t in MOMENTS], recent, rng)
     return text[:1].upper() + text[1:]
 
 
