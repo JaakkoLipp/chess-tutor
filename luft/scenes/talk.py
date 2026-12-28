@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import chess
@@ -11,6 +12,7 @@ from luft.board.facts import position_facts
 from luft.board.hearsay import Hearsay
 from luft.board.leaks import given_away
 from luft.board.model import Fact
+from luft.scenes import asked
 from luft.scenes.base import CLEAR, draw
 from luft.store import memory
 from luft.tutor import compose, glossary
@@ -30,13 +32,16 @@ def weighed(scene: Scene, h: Hearsay) -> tuple[str, list[dict]]:
         return compose.pick(compose.lines(kind, foe=names.foe, he=names.he, his=names.his), recent, room.rng)
 
     if h.true:
+        if h.fact:  # who looks at a piece and who protects it says more than a yes
+            known, secret = scene.held_back()
+            return (line("find_out" if h.asked else "look_at_his"), []) if given_away(h.fact, names, h.board, None, known, secret) else (h.fact, _drawn(h))
         yes = line("yes_asked" if h.asked else "so_it_is")
         if reply := scene.answer_to_it():
             return f"{yes} {line('his_turn')} {reply.text}", draw((reply,))
         return (yes, []) if h.asked else (f"{yes} {line('and_then')}", [])
     known, secret = scene.held_back()
     if not h.fact or given_away(h.fact, names, h.board, None, known, secret):
-        return line("look_at_his" if h.his else "look_closer"), []
+        return line("find_out" if h.asked else "look_at_his" if h.his else "look_closer"), []
     return f"{line('no_asked' if h.asked else 'not_so')} {h.fact}", _drawn(h)
 
 
@@ -59,6 +64,8 @@ async def reply(scene: Scene, heard: Heard) -> None:
         text, cues = weighed(scene, heard.hearsay)
         await room.tell(Brief(act="weighed", job="", by_hand=True, fallback=(text,), **base), cues=[[CLEAR, *cues]] if cues else [[]])
         return await room.show()
+    if glossary.about_her(heard.text) or (scene.name in ("lobby", "lesson") and asked.WHO_NEXT.search(heard.text)):
+        heard = replace(heard, intent="question" if glossary.about_her(heard.text) else "progress")
     match heard.intent:
         case "why_not":
             from luft.scenes.explore import Explore
@@ -69,12 +76,23 @@ async def reply(scene: Scene, heard: Heard) -> None:
             why = next((m.illegal for m in heard.mentions if m.illegal), "")
             text = compose.pick(compose.lines("illegal", why=why), room.store.recent(n=60), room.rng) if why else "That move is not possible here."
             await room.tell(Brief(act="illegal", job="", by_hand=True, facts=(Fact("illegal", "move", text, 0, board.fen()),), fallback=(text,), **base))
-        case "question":
+        case "standing" if scene.game_id:
+            return await asked.standing(scene, board)
+        case "threat" if scene.game_id:
+            return await asked.threat(scene, board)
+        case "progress":
+            return await asked.progress(scene, heard.text)
+        case "question" | "was_it_ok" | "standing" | "threat":
             entries = glossary.find(heard.text)
-            facts = tuple(Fact(e.id, "general", e.text) for e in entries) or tuple(position_facts(board, names)[:4])
+            if entries and entries[0].more:
+                await room.tell(Brief(act="answer", job="", by_hand=True, facts=(Fact(entries[0].id, "general", entries[0].text),), fallback=(entries[0].text, *entries[0].more), **base))
+                return await room.show()
+            known, secret = scene.held_back()
+            seen = [f for f in position_facts(board, names) if not given_away(f.text, names, board, None, known, secret)] if scene.on_board else []
+            facts = tuple(Fact(e.id, "general", e.text) for e in entries) or tuple(seen[:4])
             job = "They have asked you something. Answer from the facts, in your own words, as short as it can be." if entries else (
-                "They have asked you something. If the facts answer it, say so in your own words. If they do not, say plainly that you do not want to guess, and offer to look at the board together instead.")
-            await room.tell(Brief(act="answer", facts=facts, ask=None, words=48, lines=2, job=job, fallback=tuple(e.text for e in entries) or ("I would rather not guess at that one.",), **base))
+                "They have asked you something. If the facts answer it, say so in your own words. If they do not, say in a few plain words that you do not know that one, without excuses.")
+            await room.tell(Brief(act="answer", facts=facts, ask=None, words=48, lines=2, job=job, fallback=tuple(e.text for e in entries) or compose.lines("no_answer"), **base))
         case "goal":
             await room.tell(Brief(act="goal", ask=None, words=26, job="They have told you what they want from their chess. You are writing it in your notebook. Take it seriously, in a few words.", fallback=compose.lines("goal"), **base))
         case "quiet":

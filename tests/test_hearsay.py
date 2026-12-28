@@ -21,7 +21,7 @@ NAMES = Names(chess.WHITE, "Tomasz", "he", "him", "his")
     ("his pawn on c5 is protected", True, ""),
     ("can his queen take my bishop?", True, ""),
     ("my bishop on e5 is protected", False, "Your bishop on e5 has no protection."),
-    ("is my bishop on e5 safe?", False, "Your bishop on e5 is attacked by Tomasz's knight on d7 and Tomasz's queen on e7."),
+    ("is my bishop on e5 safe?", False, "Tomasz's queen on e7 attacks your bishop on e5, and nothing protects it."),  # the knight on d7 is pinned
     ("his queen is pinned", False, "Tomasz's queen on e7 is not pinned."),
     ("nothing can take my bishop", False, "Somebody can: Tomasz's queen takes e5, check."),
     ("i mean nobody can take it right", False, "Somebody can: Tomasz's queen takes e5, check."),

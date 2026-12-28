@@ -619,6 +619,12 @@ def mistake_facts(verdict: Verdict, names: Names, ms: int | None = None) -> list
     return [*out, *_better(v, names, story, plain)]
 
 
+def threat_facts(passed: chess.Board, line: Line, idea: Idea, names: Names) -> list[Fact]:
+    """What the opponent would do if it were their move, as a hint ladder. `passed`: the position with them to move."""
+    story = Story(passed, line, idea, names)
+    return [*_hints(story), *_steps(story)]
+
+
 def _passed(board: chess.Board) -> chess.Board:
     passed = board.copy(stack=False)
     passed.push(chess.Move.null())
@@ -753,6 +759,36 @@ def safe_because(board: chess.Board, square: chess.Square, names: Names) -> Fact
     more = f" once and {'twice' if len(own) == 2 else words.number(len(own)) + ' times'} protected" if len(theirs) == 1 and len(own) > 1 else ""
     text = f"{_cap(here)} is attacked{more}." if more else f"{_cap(here)} is attacked, but {_piece(board, own[0], names)} protects it."
     return Fact("safe", "square", text, 1, board.fen(), (square,), ((own[0], square),), "you")
+
+
+def in_danger(board: chess.Board, square: chess.Square, names: Names) -> Fact | None:
+    """What can happen to the student's piece on this square, when something can: who takes it, and that nothing protects it."""
+    if exchange(board, square, not names.you) <= 0:
+        return None
+    a = next(takers(board, square, not names.you))
+    bare = not board.attackers_mask(names.you, square)
+    return Fact("danger", "danger", f"{_cap(_piece(board, a, names))} attacks {_piece(board, square, names)}{', and nothing protects it' if bare else ', and what protects it is not enough'}.", 3, board.fen(), (square,), ((a, square),), "danger")
+
+
+def purpose(board: chess.Board, names: Names) -> Fact | None:
+    """What the opponent's last move does, as far as a look at the board can tell: what it attacks, what it brings out."""
+    if not board.move_stack or board.turn != names.you or board.is_check():
+        return None
+    move, before = board.peek(), board.copy()
+    before.pop()
+    kind = board.piece_type_at(move.to_square)
+    who = f"{_cap(names.his)} {chess.piece_name(kind)} on {_name(move.to_square)}"
+    if before.is_castling(move):
+        return Fact("purpose", "move", f"{_cap(names.foe)} has castled. That is about {names.his} own king.", 1, board.fen(), tone="idea")
+    hits = [s for s in board.attacks(move.to_square) if board.color_at(s) == names.you and board.piece_type_at(s) != chess.KING and s not in before.attacks(move.from_square)]
+    if hits:
+        s = max(hits, key=lambda s: (exchange(board, s, not names.you) > 0, VALUE[board.piece_type_at(s)]))
+        safe = f", and {_piece(board, next(takers(board, s, names.you)), names)} protects it" if exchange(board, s, not names.you) <= 0 and board.attackers_mask(names.you, s) else ""
+        return Fact("purpose", "move", f"{who} attacks {_piece(board, s, names)} now{safe}.", 1, board.fen(), (s,), ((move.to_square, s),), "danger")
+    home = chess.square_rank(move.from_square) == (7 if names.you else 0)
+    if kind in (chess.KNIGHT, chess.BISHOP) and home and not before.is_capture(move):
+        return Fact("purpose", "move", f"{who} has left its first square. That is all it does for now.", 1, board.fen(), tone="idea")
+    return None
 
 
 def victims(v: Verdict) -> list[list[str]]:

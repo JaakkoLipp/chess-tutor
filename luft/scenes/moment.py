@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 import chess
 
 from luft.board import words
+from luft.board.credit import credit
 from luft.board.facts import mistake_facts, safe_because
 from luft.board.judge import judge
 from luft.board.model import MATE_GAIN, Fact, Line, Names, Verdict
@@ -34,6 +35,7 @@ from luft.tutor.listen import Heard, had_seen
 from luft.tutor.speak import Brief
 
 # In the question about their thinking: nothing that tells them what she thinks of the move, and no answer that has not been played yet.
+_PIECES = re.compile(r"\b(?:queen|rook|bishop|knight|pawn)\b")
 GIVES_IT_AWAY = (r"\bwhat did (?:she|he|they|[A-Z]\w+) (?:do|play|answer|reply|say)\b|\b(mistakes?|wrong|blunders?|bad|careful|trouble|danger\w*|problems?|unfortunate\w*|are you sure|oops|regret|threat\w*|miss(?:ed|ing)?|overlook\w*|costs? you|los(?:e|es|ing|t))\b", "it tells them what you think of the move")
 # When they have found it: she hands the position back herself, in the next sentence.
 HANDS_OVER = (r"\b(?:your (?:move|turn)|try (?:it |that )?again|have another (?:go|look|try)|what (?:now|next|instead)|what (?:would|will|do|could) you play|go on|play on)\b", "do not hand the move back to them yet, only confirm what they found")
@@ -78,7 +80,9 @@ class Moment(Scene):
         self.stage, self.level, self.hints, self.tries = "ask", 0, 0, 0
         self.probed = self.told = self.solved = self.simple_done = False
         self.halves: set[str] = set()  # the parts of the answer they have found and been told are right
+        self.begged = False  # they asked what the move was worth, and she asked them to go first
         self.words = ""  # how the student explained the move, in their own words
+        self.reasons: dict[str, str] = {}  # and the reasons in it, the most important first
         self.simple = None
         self.then: Then | None = None
         self.second: Verdict | None = None  # the latest second try that did not work
@@ -155,7 +159,7 @@ class Moment(Scene):
         await self.room.look("leaning", True)
         known, secret = ladder(self.facts, 0)
         await self._tell(
-            "ask", "ask", "You have stopped the game after their move. Find out what they were thinking when they played it. You are curious, nothing more: do not say or hint that anything is wrong with the move, and do not comment on it.",
+            "ask", "ask", f"{'The game is over, and the two of you are looking at one move of it.' if self.source == 'review' else 'They have just played this move.'} Find out what they were thinking when they played it. You are curious, nothing more: do not say or hint that anything is wrong with the move, and do not comment on it.",
             facts=known, secret=secret, ask=True, words=22, forbid=GIVES_IT_AWAY, fallback=self._lines("ask"), cues=[[]])
 
     async def _tell(self, act: str, angle: str, job: str, *, cues=None, now: chess.Board | None = None, stage: str | None = None, blind: bool = False, **more):
@@ -223,11 +227,11 @@ class Moment(Scene):
                 await (self._show() if self.level >= 2 or self.stage == "retry" else self._hint(heard))
             case "simpler":
                 await self._simpler(heard)
-            case "hint" | "no_idea":
+            case "hint" | "no_idea" | "was_it_ok" | "threat":
                 await (self._nudge(heard) if self.stage == "retry" else self._hint(heard))
             case "why_not" if not self._own_move(heard) and not self._foe_move(heard) and not any(m.illegal for m in heard.mentions):
                 await self._hint(heard)  # "why, what is wrong with it?"
-            case "why_not" | "question" | "goal" | "quiet" | "resign" | "feeling":
+            case "why_not" | "question" | "goal" | "quiet" | "resign" | "feeling" | "standing" | "progress":
                 await talk.reply(self, heard)
             case _:
                 return False
@@ -238,8 +242,12 @@ class Moment(Scene):
         if heard.intent in ("takeback", "play_on", "resign", "quiet", "goal") or (heard.intent == "question" and glossary.find(heard.text)) or (heard.intent == "why_not" and self._own_move(heard)):
             await self._wish(heard)
             return
+        if heard.intent in ("was_it_ok", "threat", "standing") and not heard.reasons and not self.begged:
+            self.begged = True
+            return await self._tell("first_you", "ask", "", by_hand=True, fallback=self._lines("first_you"), cues=[[]], stage=self.stage)
         if not self.words and heard.reasons:
             self.words = heard.text
+        self.reasons |= {k: q for k, q in heard.reasons.items() if k not in self.reasons}
         diagnosis.from_words(self.diagnosis, heard, self.v)
         self._save()
         # Perhaps they have seen it themselves while they were talking.
@@ -266,12 +274,15 @@ class Moment(Scene):
         return [f for f in self.facts if f.reveals == 4 and "move" in f.data][:1] + [f for f in self.facts if f.reveals in (2, 3)]
 
     def _plainly(self) -> tuple[str, Memory | None]:
-        """That the move fails is said straight away, and what it reminds her of. Why, and what instead, is theirs to find."""
+        """That the move fails is said straight away, and what it reminds her of or what was right about the idea. Why, and what
+        instead, is theirs to find."""
         rng, recent = self.room.rng, self.room.store.recent(n=80)
         quiet = self.v.idea.id == "quiet"
         text = compose.pick(compose.UNUSED if quiet and self.missed else compose.UNEASY if quiet else compose.MISSED if self.missed else compose.FATAL if self.v.idea.gain >= MATE_GAIN else compose.COST, recent, rng)
         if past := self._reminds():
             return f"{text} {compose.connect(past, rng, recent)}", past
+        if right := credit(self.v, self.reasons, self.who, self.words):  # they have been heard, and then comes the trouble
+            return f"{self._fresh_line(right[0], **right[1])} {text}", None
         if self.share and self.share >= 30 and rng.random() < 0.5:
             share = _share(self.share)
             text += " " + compose.pick([x.format(share=share, Share=_cap(share)) for x in compose.SHARE], recent, rng)
@@ -406,8 +417,10 @@ class Moment(Scene):
         if barred:
             last = f"{self._fresh_line('barred_too', piece=chess.piece_name(self.after.piece_type_at(chess.parse_square(barred.data['from']))), because=barred.data['because'])} {last}"
         shown = heard is None and not alone  # they played it on the board: that needs no more than a nod
+        # One move that hits two things is only half told when the second one is left out, unless they said it themselves.
+        rest = [w for w in dict.fromkeys(_PIECES.findall(" ".join(re.split(r"(?<=\.) ", blow[0].text)[1:]))) if w not in (heard.text.lower() if heard else "")] if blow else []
         await self._tell("found", "found", "They have found it. Confirm it in a few plain words with the fact.", by_hand=shown, forbid=HANDS_OVER, facts=tuple(blow), known=tuple(self.facts), recall=past, heard=heard.text if heard else "", ask=False,
-                         praise="they saw it without any help" if alone else "", words=20, last=last, fallback=tuple(f"{yes} {blow[0].text}" if blow else yes for yes in self._shuffled("found")),
+                         praise="they saw it without any help" if alone else "", words=26 if rest else 20, last=last, need=(rf"\b{rest[0]}\b", f"say the second half of the fact too, about the {rest[0]}") if rest else ("", ""), fallback=tuple(f"{yes} {blow[0].text}" if blow else yes for yes in self._shuffled("found")),
                          cues=[[CLEAR, play(self.after, self.v.reply.moves[0]), *draw(blow)], [] if unclear else [CLEAR, place(self.v.board, "game")]], stage="split" if unclear else "retry")
 
     async def _was_it_seen(self, heard: Heard) -> None:

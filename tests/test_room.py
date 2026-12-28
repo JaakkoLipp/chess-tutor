@@ -114,7 +114,7 @@ async def test_a_mistake_is_talked_about_until_it_is_understood(analyst):
     while d.room.top.stage in ("ask", "probe"):
         await d.say("i win a pawn and hit the queen")
     await d.say("the bishop")
-    assert d.acts[-1] == "half" and "bishop" in d.last and "queen" not in d.last  # that part is right, and the rest is still theirs to find
+    assert d.acts[-1] == "half" and ("bishop" in d.last or "right piece" in d.last) and "queen" not in d.last  # that part is right, and the rest is still theirs to find
     await d.say("his queen takes the bishop")
     assert "found" in d.acts
     if d.room.top.stage == "split":

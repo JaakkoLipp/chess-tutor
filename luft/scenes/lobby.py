@@ -17,6 +17,7 @@ AWAY = 3  # hours after which coming back deserves a hello
 
 class Lobby(Scene):
     name = "lobby"
+    on_board = False
 
     def view(self) -> View:
         return View(chess.Board(), chess.WHITE)

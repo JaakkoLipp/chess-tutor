@@ -217,7 +217,10 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
         share = (1.0, 0.7)[min(thought.index(kind), 1)] if kind in thought else (0.6 if thought else 1.0) * (1.0, 0.6, 0.3)[min(place, 2)]
         if kind in d.heard:
             share *= 0.4
-        for error, weight in WITNESS[kind].items():
+        witness = WITNESS[kind]
+        if kind == "own_side" and "weakened_own_king" in d.signs and _MY_KING.search(quote):
+            witness = {"weakened_own_king": 3.0}  # what they did not look at was their own king
+        for error, weight in witness.items():
             if quiet and error == "saw_only_own_attack":
                 weight = 0.8  # nothing was threatened, so there was no threat to miss: the idea itself was the trouble
             elif quiet and kind == "attack":
@@ -264,7 +267,7 @@ def split(d: Diagnosis, seen: bool | None) -> None:
     d.thought = d.thought or seen is not None
     if seen:
         d.add("stopped_early", 3.0, "saw the reply and dismissed it")
-    elif seen is False:
+    elif seen is False and not d.heard & {"line", "expected", "lost_track"}:  # who worked out a line has just told us how they came to miss it
         d.add(next((e for e in ("moved_the_guard", "ignored_last_move", "missed_far_piece") if e in d.signs), "saw_only_own_attack"), 2.5, "did not see the reply")
 
 

@@ -1,0 +1,270 @@
+"""What everybody asks at the board: was that a good move, who is better, what does he want? And away from it: how am I doing?
+
+The engine knows the first three answers and code puts them into words, so they are true. What would spoil the lesson is held
+back: a mistake is talked about and not marked, and somebody who asks for the threat gets a hint first. The last one is
+answered from what is stored.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+import chess
+
+from luft.board import words
+from luft.board.facts import nothing_free, position_facts, purpose, threat_facts
+from luft.board.judge import follow, judge, standing_threat
+from luft.board.model import Fact, Names, Verdict
+from luft.board.motifs import find_idea
+from luft.lessons import homework, plan, skills
+from luft.opponents.roster import REGULARS
+from luft.scenes.base import CLEAR, draw
+from luft.store import memory
+from luft.tutor import compose
+from luft.tutor.speak import Brief
+
+if TYPE_CHECKING:
+    from luft.scenes.base import Scene
+
+THREAT = 8.0  # points of win chance: less than that is no threat worth the word
+STANDS = ((88, "winning"), (70, "better"), (57, "bit_better"), (43, "level"), (30, "bit_worse"), (12, "worse"), (-1, "losing"))
+
+_NTH = re.compile(r"\bmove (?:number |no\.? ?|nr\.? ?)?(\d{1,3}|[a-z]+)\b|\b(\d{1,3})(?:st|nd|rd|th) move\b", re.I)
+_SWAP = re.compile(r"\b(?:exchang|trad|swap|captur|tak|took|recaptur)\w*\b[^.?!]{0,30}?\bon ([a-h][1-8])\b", re.I)
+_GONE = re.compile(r"\b(?:lost|losing|dropp?(?:ed|ing)?|hung|hanging|blunder(?:ed|ing)?|gave (?:away|up)|giving (?:away|up)) (?:my |the |a )?(queen|rook|bishop|knight|horse|pawn)\b", re.I)
+THEIRS = re.compile(r"\b(?:his|her|their|\w+'s) (?:last |first |next )?(?:\w+ )?move\b|\bdid (?:he|she|they)\b", re.I)
+
+
+def named(text: str, start: chess.Board, moves: Sequence[chess.Move], names: Names, curve: dict[int, int] | None = None) -> int | None:
+    """Which move of the game do they mean? By its number, by what came off on a square, by the piece they lost, or by the
+    move itself. When it fits several, the one that cost the most. An index into `moves`."""
+    curve, text = curve or {}, text.replace("’", "'")
+    nth, swap, gone, theirs = _NTH.search(text), _SWAP.search(text), _GONE.search(text), bool(THEIRS.search(text))
+    count = next((g for g in nth.groups() if g), "") if nth else ""
+    fits: list[int] = []
+    b = start.copy()
+    for i, move in enumerate(moves):
+        mine = b.turn == names.you
+        if count and mine != theirs and count.lower() in (str(b.fullmove_number), words.number(b.fullmove_number)):
+            return i
+        if gone and not mine and i and (b.piece_type_at(move.to_square) and chess.piece_name(b.piece_type_at(move.to_square))) == gone.group(1).lower().replace("horse", "knight"):
+            fits += [k for k in (i - 1, i - 3) if k >= 0]  # often it was lost a move before it was taken
+        elif swap and b.is_capture(move) and chess.square_name(move.to_square) == swap.group(1).lower() or not swap and not gone and any(len(x.own_moves if mine else x.foe_moves) <= 2 and move in (x.own_moves if mine else x.foe_moves) for x in words.read_moves(text, b, names)):
+            fits.append(i)
+        b.push(move)
+    if not fits:
+        return None
+    own = [i for i in fits if (start.turn == names.you) == (i % 2 == 0)] if not theirs else []
+    if swap and not gone:
+        return min(own or fits)  # a trade is the move that began it
+    return max(own or fits, key=lambda i: (curve.get(i, 0) - curve.get(i + 1, 0), i))
+
+
+def points(text: str) -> bool:
+    """Do they mean one particular move, or just the last one? "Was that okay?" names nothing."""
+    return bool(_NTH.search(text) or _SWAP.search(text) or _GONE.search(text) or words.read_squares(text) or re.search(r"\b(?:king|queen|rook|bishop|knight|horse|pawn|castl\w*|trad\w*|exchang\w*|swap\w*)\b", text, re.I))
+
+
+def line(scene: Scene, kind: str, **fill: str) -> str:
+    n = scene.names
+    return compose.pick(compose.lines(kind, foe=n.foe, he=n.he, him=n.him, his=n.his, **fill), scene.room.store.recent(n=60), scene.room.rng)
+
+
+async def say(scene: Scene, act: str, text: str, facts: tuple[Fact, ...] = (), cues: list[dict] | None = None, now: chess.Board | None = None) -> None:
+    await scene.room.tell(Brief(act=act, job="", by_hand=True, facts=facts, names=scene.names, now=now or scene.view().board, fallback=(text,)), cues=[[CLEAR, *cues]] if cues else None)
+    await scene.room.show()
+
+
+# -- was that a good move? -------------------------------------------------------------------------------------------------
+
+
+def swapped(board: chess.Board, moves: Sequence[chess.Move]) -> str:
+    """What came off on that square, for the side that began: 'an even trade', 'a knight for a pawn'."""
+    run: list[chess.Move] = []
+    for m in moves:
+        if m.to_square != moves[0].to_square or run and len(run) >= 8:
+            break
+        run.append(m)
+    return words.trade(board, run) if len(run) >= 2 and board.is_capture(run[0]) else ""
+
+
+async def look(scene: Scene, before: chess.Board, move: chess.Move) -> Verdict:
+    return await judge(scene.room.analyst, before, move)
+
+
+def worth(scene: Scene, v: Verdict, came_off: str = "", over: bool = False) -> str:
+    """What to say about a move that is no serious mistake. `over`: the game is finished, so the better move may be named."""
+    if v.board.turn != scene.names.you:
+        return line(scene, "foe_fine" if v.drop < 5 else "foe_slip")
+    text = f"{line(scene, 'swapped', what=came_off)} " if came_off and not came_off.startswith("nothing") else ""
+    if v.drop < 5:
+        return text + line(scene, "move_best" if v.label == "best" and v.best[0].moves[0] == v.move else "move_fine")
+    text += line(scene, "move_little")
+    return f"{text} {line(scene, 'a_bit_better', better=words.say(v.board, v.best[0].moves[0]))}" if over else text
+
+
+# -- who is better? --------------------------------------------------------------------------------------------------------
+
+
+async def standing(scene: Scene, board: chess.Board, win: float | None = None, silent: bool = False) -> None:
+    """`silent`: in a puzzle only what everybody can count is said. That somebody is winning would give it away."""
+    count = next(f for f in position_facts(board, scene.names) if f.id == "material")
+    if silent:
+        return await say(scene, "standing", f"{count.text} {line(scene, 'rest_is_yours')}", (count,))
+    if board.is_game_over():
+        return await say(scene, "standing", line(scene, "it_is_over"))
+    if win is None:
+        win = (await scene.room.analyst.lines(board, 1))[0].win
+        win = win if board.turn == scene.names.you else 100 - win
+    kind = next(kind for floor, kind in STANDS if win > floor)
+    even = count.text.startswith("Both")
+    text = line(scene, f"stands_{kind}")
+    if even and kind in ("winning", "losing", "better", "worse"):
+        text += f" {line(scene, 'not_in_pieces')}"
+    elif not even or kind == "level":
+        text += f" {count.text}"
+    await say(scene, "standing", text, (count, Fact("standing", "count", text, 0, board.fen(), data={"win": round(win)})))
+
+
+# -- what does he want? ----------------------------------------------------------------------------------------------------
+
+
+async def threat(scene: Scene, board: chess.Board) -> None:
+    """Is there a threat? Then the first answer is a question that helps to find it, and each time they ask again it says a little more."""
+    room, names = scene.room, scene.names
+    if board.is_check() and board.turn == names.you:
+        return await say(scene, "threat", line(scene, "check_first"))
+    if board.turn != names.you or board.is_game_over():
+        return await say(scene, "threat", line(scene, "wait_for_it"))
+    now = (await room.analyst.lines(board, 1))[0].win
+    found = await standing_threat(room.analyst, board)
+    passed = board.copy(stack=False)
+    passed.push(chess.Move.null())
+    if not found:
+        does = purpose(board, names) if scene.asked != (board.fen(), 0) else None
+        scene.asked = board.fen(), 0
+        more = does.text if does else line(scene, "nothing_free") if nothing_free(passed) else ""
+        return await say(scene, "threat", f"{line(scene, 'no_threat')} {more}".strip(), (does,) if does else (), draw((does,)) if does else [])
+    if found[0].win - (100 - now) < THREAT:
+        return await say(scene, "threat", line(scene, "small_threat"))
+    steps = threat_facts(chess.Board(passed.fen()), *found, names)
+    await _climb(scene, "threat", board, steps, "threat_yes", "if_he_could")
+
+
+async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], opens: str, tells: str) -> None:
+    """One step up a hint ladder each time they ask about the same position."""
+    level = scene.asked[1] + 1 if scene.asked and scene.asked[0] == board.fen() else 1
+    scene.asked = board.fen(), level
+    if level >= 4 and tells:
+        blow = next(f for f in steps if f.reveals == 4)
+        return await say(scene, act, f"{line(scene, tells)} {blow.text}", (blow,), draw((blow,)))
+    fact = next(f for f in steps if f.reveals == min(level, 3))
+    question = compose.pick(fact.data["ask"], scene.room.store.recent(n=60), scene.room.rng)
+    text = f"{line(scene, opens)} {question}" if level == 1 else f"{fact.text} {question}"
+    await say(scene, act, text.strip(), (fact,), draw((fact,)) if level >= 2 else [])
+
+
+async def think(scene: Scene, board: chess.Board) -> None:
+    """"Help me think." What matters most here, as a question: something to find, something to stop, or a piece without a job.
+    No move is ever suggested."""
+    room, names = scene.room, scene.names
+    lines = await room.analyst.lines(board, 3)
+    if len(lines) > 1 and lines[0].win - lines[1].win >= THREAT:
+        first = await follow(room.analyst, board, lines[0])
+        idea = find_idea(board, first)
+        if idea.id != "quiet" and idea.gain >= 2:
+            return await _climb(scene, "think", board, threat_facts(board, first, idea, names), "think_chance", "")
+    found = await standing_threat(room.analyst, board)
+    if found and found[0].win - (100 - lines[0].win) >= THREAT:
+        passed = board.copy(stack=False)
+        passed.push(chess.Move.null())
+        return await _climb(scene, "think", board, threat_facts(chess.Board(passed.fen()), *found, names), "think_threat", "")
+    level = scene.asked[1] + 1 if scene.asked and scene.asked[0] == board.fen() else 0
+    scene.asked = board.fen(), level
+    options = _nothing_on(board, names)
+    text, rings = options[level % len(options)]
+    await say(scene, "think", text if "?" in text and "{" not in text else line(scene, text), (), [{"do": "ring", "squares": [chess.square_name(s) for s in rings], "tone": "you"}] if rings else [])
+
+
+def _nothing_on(board: chess.Board, names: Names) -> list[tuple[str, list[chess.Square]]]:
+    """Questions for a position in which nothing is going on, the most useful first."""
+    you, home = names.you, chess.BB_RANK_1 if names.you else chess.BB_RANK_8
+    at_home = [s for s in chess.scan_forward((board.knights | board.bishops) & board.occupied_co[you] & home)]
+    king, out = board.king(you), []
+    if board.is_check():
+        return [("think_check", [])]
+    if at_home and board.fullmove_number <= 15:
+        n = words.number(len(at_home))
+        out.append((f"{n[:1].upper()}{n[1:]} of your pieces {'has' if len(at_home) == 1 else 'have'} not moved yet. Which one do you bring out next, and where to?", at_home))
+    if board.has_castling_rights(you) and board.queens and board.fullmove_number >= 4:
+        out.append(("think_king", [king]))
+    idle = [r for r in board.pieces(chess.ROOK, you) if any(board.piece_type_at(q) == chess.PAWN and board.color_at(q) == you for q in chess.SquareSet(chess.BB_FILES[chess.square_file(r)]))]
+    if idle and board.fullmove_number >= 8 and any(not board.pawns & f for f in chess.BB_FILES):
+        out.append(("think_file", idle))
+    return [*out, ("think_last", []), ("think_lazy", []), ("think_two", [])]
+
+
+# -- how am I doing? -------------------------------------------------------------------------------------------------------
+
+WHO_NEXT = re.compile(r"\b(?:who|whom|which (?:one|opponent|player)|against who\w*) (?:should|shall|do|can|could|would|will) (?:i|you)\b[^.?!]*\b(?:play|face|take on|recommend|suggest)|\bwho(?:'s| is) (?:next|good for me|right for me)\b", re.I)
+_LAST_TIME = re.compile(r"\blast (?:time|lesson|session|week|game)\b|\bdid we\b|\byesterday\b", re.I)
+_REMEMBER = re.compile(r"\bremember\b|\b(?:i|i've|have i) (?:told|said)\b|\bknow about me\b|\bmy goals?\b", re.I)
+_BETTER = re.compile(r"\bbetter\b|\bimprov\w*|\bprogress\b|\bhow am i\b|\bstrong\w*|\bgood at\b|\bbest at\b", re.I)
+
+
+async def progress(scene: Scene, text: str) -> None:
+    """Questions about the student. Every number and every quote comes from the store, so code says it."""
+    s = scene.room.store
+    facts, memories = _plan(s), []
+    if WHO_NEXT.search(text):
+        level = s.get("rating", 800)
+        due = homework.owed(s)
+        p = due or min(REGULARS, key=lambda p: abs(p.rating - level))
+        facts = [Fact("foe", "memory", line(scene, "play_homework" if due else "play_next", who=p.name, rating=str(p.rating)), 0, data={"foe": p.id})]
+    elif _REMEMBER.search(text):
+        memories = [*memory.notes(s, "goal", 1), *memory.notes(s, "about", 1), *memory.notes(s, "takeaway", 1)][:2]
+    elif _LAST_TIME.search(text):
+        memories = [m for m in (memory.last_lesson(s), _last_game(s)) if m]
+    elif _BETTER.search(text):
+        facts = _map(s) + facts
+        memories = [m for m in (_last_game(s),) if m] if not facts else []
+    said = [_told(m) for m in memories] or [f.text for f in facts][:2]
+    await say(scene, "progress", " ".join(said) or line(scene, "know_nothing_yet"), tuple(facts))
+
+
+def _told(m: memory.Memory) -> str:
+    """Their own words, with the day on which they said them."""
+    if m.kind not in ("goal", "takeaway", "about"):
+        return m.text
+    day = m.when[:1].upper() + m.when[1:]
+    return f"{day} you {'said what you are after' if m.kind == 'goal' else 'wrote' if m.kind == 'takeaway' else 'told me'}: \"{m.data['quote'].rstrip('.')}\"."
+
+
+def _plan(s) -> list[Fact]:
+    if not s.value("select count(*) from mistakes") and not s.value("select count(*) from attempts"):
+        return []
+    goal = plan.next_goal(s)
+    return [Fact("plan", "memory", f"What needs work most is {goal.what}. {goal.why.text}", 0, data=goal.why.data)]
+
+
+def _map(s) -> list[Fact]:
+    """What stands out on the skill map: what has gone up, and what is strongest."""
+    known, level = [k for k in skills.everything(s) if k.n >= 4], s.get("rating", 800)
+    out = []
+    if up := max((k for k in known if k.trend >= 30), key=lambda k: k.trend, default=None):
+        out.append(Fact("up", "memory", f"{up.name}: that has gone up on your map lately.", 0, data={"skill": up.id, "trend": round(up.trend)}))
+    best = max(skills.everything(s), key=lambda k: k.rating)
+    if best in known and best.rating > level and (not up or best.id != up.id):
+        out.append(Fact("best", "memory", f"{best.name}: nothing stands higher on your map.", 0, data={"skill": best.id}))
+    return out[:1]
+
+
+def _last_game(s) -> memory.Memory | None:
+    r = s.row("select id, foe, result, ended from games where result in ('won', 'lost', 'drawn') order by id desc limit 1")
+    if not r:
+        return None
+    w, foe = memory.when(r["ended"], s.now()), memory.foe_name(r["foe"])
+    how = {"won": f"You won against {foe}", "lost": f"You lost to {foe}", "drawn": f"You drew with {foe}"}[r["result"]]
+    return memory.Memory(f"g{r['id']}", "game", f"{how} {w}.", w, foe, (r["id"],))

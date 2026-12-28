@@ -26,6 +26,7 @@ LOOK_AT = ("loose", "fork", "mate", "backrank", "pin", "skewer")  # what the fir
 
 class Lesson(Scene):
     name = "lesson"
+    on_board = False
 
     def __init__(self, room):
         super().__init__(room)

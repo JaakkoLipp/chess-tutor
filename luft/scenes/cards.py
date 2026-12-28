@@ -16,7 +16,7 @@ from luft.board.judge import judge
 from luft.board.model import Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
 from luft.lessons import cards, homework, plan, positions, skills
-from luft.scenes import talk
+from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, ladder, place, play
 from luft.store import memory
 from luft.tutor import compose
@@ -315,7 +315,7 @@ class Cards(Scene):
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are solving a position. The tutor waits for their move.", self.board, tried=self.slipped[0] if self.slipped else None)
-        if heard.hearsay and not self.facts and not self.done:
+        if (heard.hearsay or heard.intent == "question") and not self.facts and not self.done:
             self.facts = await self._chance()
         if self.done:
             return await (self.on_act("next", {}) if heard.intent == "play_on" else talk.reply(self, heard))
@@ -324,7 +324,9 @@ class Cards(Scene):
             return await self.on_move(named[-1], 0, asked=True)
         if named and heard.intent in ("answers", "explains"):
             return await self.on_move(named[0], 0)
-        if heard.intent in ("hint", "no_idea", "simpler"):
+        if heard.intent == "standing":
+            return await asked.standing(self, self.board, silent=True)
+        if heard.intent in ("hint", "no_idea", "simpler", "threat", "was_it_ok"):
             return await self._hint(text)
         if heard.intent == "tell_me":
             return await self._show()

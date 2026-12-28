@@ -326,6 +326,61 @@ LINES: dict[str, tuple[str, ...]] = {
         "Not the {piece}, by the way: {because}.", "The {piece} could not have done it: {because}.", "The {piece} is out of it, though: {because}.", "As for the {piece}: {because}, so it may not.",
     ),
     "who_else": ("Who else is there?", "So who does it?", "Look for another one.", "Who has no such trouble?", "Then it must be another piece. Which one?"),
+    # -- was that a good move? (luft/scenes/asked.py)
+    "move_best": ("I know nothing better there.", "That was the move, as far as I can see.", "There was nothing better on the board.", "I would have gone for the same one."),
+    "move_fine": ("Nothing wrong with that move.", "That move was fine.", "You can stop worrying about that one.", "I have no quarrel with it.", "It holds. Leave it alone.", "That one did you no harm."),
+    "move_little": ("It gave a little away, and it did not decide anything.", "Not the best you had, and not a disaster.", "It cost you a little. You can live with that one.", "A small step back, no more."),
+    "a_bit_better": ("A little better was {better}.", "I would have looked at {better}.", "{Better} was the stronger one.", "There was also {better}, and I prefer that."),
+    "swapped": ("You got {what} there.", "What came off was {what}.", "That was {what}, seen from your side."),
+    "foe_fine": ("Nothing wrong with {his} move.", "{His} move was fine. Look for something else.", "It was a sound move, I am afraid.", "{He} knew what {he} was doing there."),
+    "foe_slip": ("No, that move gives you something.", "It was not {his} best. Something has changed for you.", "I would look at that move twice, if I were you.", "{He} has left something behind. Look around."),
+    "in_the_book": ("That one is in my notebook. We look at it after the game.", "I have marked that one. After the game.", "There is a cross next to that move. We come to it when the game is over.", "Keep the question. It is in my notebook, and after the game we open it."),
+    "had_let_go": ("I had let that one pass, and you are right to come back to it.", "That one was not on my list. It should have been.", "Good that you ask. That move deserves a look.", "You noticed it before I said anything. Let us look."),
+    "mine_elsewhere": ("My cross is next to another move. Shall I show you?", "The one I marked is somewhere else. Do you want to see it?", "I have another one in mind. Shall we?"),
+    "which_one": ("Which move do you mean?", "Tell me which one. The piece and the square will do.", "Which one? Name the move, or its number."),
+    "play_next": ("{who}, I would say. {rating} is closest to your level.", "Try {who}. That is about your level.", "{who}. {rating}, and that is where you are at the moment."),
+    "play_homework": ("{who}. You still owe me that game.", "You have homework with {who}, if I may remind you.", "{who} is waiting. That was your homework."),
+    "no_answer": ("I would rather not guess at that one.", "That one I cannot answer.", "I do not know that. Ask me about the board.", "There I have to pass."),
+    "know_nothing_yet": ("Ask me again when we have played a little. I do not know you yet.", "I have not seen enough of you to say. Play a game first.", "My pages about you are still empty. Let us fill them."),
+    # -- who is better?
+    "stands_winning": ("You are winning.", "This is yours to win.", "You are winning, and not by a little."),
+    "stands_better": ("You are better.", "Your side is the one I would take.", "You stand better."),
+    "stands_bit_better": ("You are a little better.", "A shade better for you.", "Slightly in your favour."),
+    "stands_level": ("It is level.", "Nobody is better at the moment.", "About even.", "I would take either side."),
+    "stands_bit_worse": ("{Foe} is a little better.", "A shade better for {foe}.", "Slightly in {foe}'s favour."),
+    "stands_worse": ("{Foe} is better.", "You are worse at the moment.", "{Foe} stands better."),
+    "stands_losing": ("{Foe} is winning.", "You are losing at the moment.", "This is {foe}'s to win."),
+    "not_in_pieces": ("You cannot see it by counting pieces, those are even.", "It is not about material, that is even.", "The pieces are even, so look at how they stand."),
+    "it_is_over": ("That is a question for the next game. This one is over.", "This one is over. There is nothing left to weigh."),
+    "rest_is_yours": ("The rest is for you to find out.", "More than that I am not saying.", "That is all you get from me."),
+    "tally": ("{Good} of your {all} moves gave nothing away.", "You made {all} moves, and {good} of them gave nothing away.", "Out of {all} moves of yours, {good} gave nothing away."),
+    # -- what does he want?
+    "threat_yes": ("Yes, there is something.", "{He} is up to something, yes.", "There is. Look for it.", "There is a threat, yes."),
+    "no_threat": ("Nothing that hurts you right now.", "No threat that I can see.", "At the moment {he} threatens nothing.", "Nothing you have to stop."),
+    "small_threat": ("Small things. Nothing that would change the game.", "Nothing that would change much.", "{He} could nibble at something. It would not change the game."),
+    "nothing_free": ("{Foe} has nothing to take for free.", "There is nothing {foe} can take for free."),
+    "check_first": ("You are in check. That comes first.", "{He} wants your king. You are in check."),
+    "wait_for_it": ("Let {him} move first, and then we look.", "Wait for {his} move. Then ask me again."),
+    "if_he_could": ("If it were {foe}'s move now:", "Suppose {foe} could move now.", "Give {foe} one free move:"),
+    "first_you": ("In a minute. First you: what was that move for?", "I will tell you. But you go first: what did you have in mind?", "I would like to hear you first. What was the idea?", "You first. What did you want with it?"),
+    # -- "help me think": no move, a direction to look in
+    "think_chance": ("There is something in this position.", "Stay on this one a little longer.", "Do not be modest here.", "This is a position for a second look.", "I would not hurry past this one."),
+    "think_threat": ("Before your own plans: {foe} has one, too.", "First the other side.", "{Foe} is up to something.", "Look at the board from {foe}'s chair first."),
+    "think_check": ("You are in check. Take it, block it, or step away: which of the three can you do?", "Check first. Can you take the piece, put something in between, or move the king?"),
+    "think_king": ("Your king is still in the middle. What would have to happen before you can castle?", "Where will your king live in this game?", "Is your king comfortable where it is?"),
+    "think_file": ("There is a column without pawns. Which of your rooks could stand on it?", "One of the files is open. Is there a rook of yours that would like it?", "Your rooks look at their own pawns. Is there a better street for one of them?"),
+    "think_last": ("What does {foe} want with that last move?", "What has changed on the board since your last move?", "What did {his} last move stop protecting?", "If {foe} could move twice in a row, what would {he} do?"),
+    "think_lazy": ("Which of your pieces does the least at the moment?", "Which piece of yours would complain if it could talk?", "Which of your pieces have you not touched for a long time?"),
+    "think_two": ("Name me two moves you like. What does each of them leave behind?", "Pick two moves and look for the answer {foe} has to each.", "Which two moves are you choosing between?"),
+    # -- what was right about their idea (luft/board/credit.py), said before what is wrong with it
+    "credit_checked": ("You were in check, and that had to be dealt with.", "It was check, so something had to happen.", "Yes, the check had to be answered.", "In check there is no waiting, that is true."),
+    "credit_hit": ("The {hunter} was on your {piece}, that is true.", "I can see why the {piece} did not want to stay where it was.", "Yes, the {piece} was under attack.", "Your {piece} was being attacked, you are right about that.", "A {hunter} looking at your {piece}: yes, that wants an answer."),
+    "credit_guards": ("It does look after your {target}.", "Your {target} has a protector now, that is so.", "The {target} is protected that way, yes.", "Yes, your {target} has company now."),
+    "credit_takes": ("You do get the {taken}.", "The {taken} is yours, yes.", "You get a {taken} out of it, that is so.", "Yes, you can take the {taken}.", "The {taken} comes off the board, that much works."),
+    "credit_check": ("It is check, yes.", "A check it is.", "You do give check with it.", "Yes, the king has to answer."),
+    "credit_attacks": ("Your {piece} does hit the {target}.", "The {target} is under attack, that part is right.", "Yes, you are on the {target} now.", "{foe}'s {target} is attacked, that is so.", "You do go after the {target} with it."),
+    "credit_castles": ("You have castled, and that was worth thinking about.", "The king has moved house, yes.", "Castled, yes. That part is done."),
+    "credit_out": ("It does bring the {piece} out.", "The {piece} has left its first square, yes.", "Yes, the {piece} has to come out some time."),
     # -- after the game
     "won": (
         "You won, by {how}.", "{How}. That one is yours.", "That is {how}, and the game is yours.", "{How}, and the point goes to you.", "{How}. Shake hands with {foe}.", "{How}. {foe} will want another one.", "One for you, by {how}.", "And that is {how}. You win.",
@@ -607,6 +662,9 @@ LINES: dict[str, tuple[str, ...]] = {
     "look_at_his": (  # and when it is about what the other side can do
         "Are you sure? Go round {his} pieces once and see whether that is still true.", "Check that against every piece {he} has.", "Say that again when you have looked at each of {his} pieces.", "I would ask each of {his} pieces about that first.",
     ),
+    "find_out": (  # they ask, and the answer would give it away
+        "Find out. Ask each of {his} pieces about it.", "That you can see for yourself. Go round {his} pieces once.", "Have a look: which of {his} pieces can reach it?", "You tell me. Start with {his} queen and work your way down.",
+    ),
     "his_turn": ("But it is {foe}'s turn then.", "It is {foe}'s move next, though.", "And then {foe} gets a move.", "But {foe} moves before you do.", "Now sit on the other side for a moment."),
     "and_then": ("What do you make of it?", "And what follows from that?", "What does that tell you?", "Go on from there.", "And now?", "Keep that. What else do you see?"),
     "unsure": (
@@ -684,10 +742,13 @@ CONNECT = (
     "It is an old acquaintance: {when}, against {foe}, {what}.",
     "{When}, against {foe}, {what}. Here it is again, in other clothes.",
     "Turn back a page with me: {when}, against {foe}, {what}.",
-    "I remember this from {when}, against {foe}: {what}.",
+    "I remember this from {day}, against {foe}: {what}.",
     "There is an old note that fits: {when}, against {foe}, {what}.",
     "This has happened to you before. {When}, against {foe}, {what}.",
-    "My notebook falls open at {when}, against {foe}: {what}.",
+    "My notebook falls open at {day}, against {foe}: {what}.",
+    "One like it is in my notebook already. {When}, against {foe}, {what}.",
+    "You have sat here before. {When}, against {foe}, {what}.",
+    "That rings a bell: {when}, against {foe}, {what}.",
 )
 # The word at the end of "why not this move?".
 THAT_IS_WHY = ("That is why not.", "That is the price of it.", "So the move costs you something.", "There you have your answer.", "And that is the trouble with it.", "Not worth it.",
@@ -755,7 +816,7 @@ def pick(options, recent: list[str], rng) -> str:
 def connect(m, rng, last: list[str] = ()) -> str:
     """The sentence that ties this moment to an old one. Everything in it comes from the stored row."""
     what = rng.choice(m.data["what"])
-    options = [t.format(when=m.when, When=m.when[:1].upper() + m.when[1:], foe=m.foe, what=what) for t in CONNECT]
+    options = [t.format(when=m.when, When=m.when[:1].upper() + m.when[1:], day=re.sub(r"^(?:on|in) ", "", m.when), foe=m.foe, what=what) for t in CONNECT]
     heard = " ".join(last)
     return rng.choice([o for o in options if o.split(",")[0].split(".")[0] not in heard] or options)
 

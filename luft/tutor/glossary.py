@@ -15,6 +15,7 @@ class Entry:
     id: str
     words: str  # a pattern that finds it in what the student says
     text: str  # what is true about it
+    more: tuple[str, ...] = ()  # other ways to say it. An entry with these is said word for word: it is about her, and nothing may be added
 
 
 ENTRIES = (
@@ -77,9 +78,21 @@ ENTRIES = (
     Entry("kr_mate", r"mate with (?:a |the )?(?:king and )?rook|rook mate|ladder", "To mate with king and rook: cut the king off with the rook, bring your king opposite to it, and check from the side when the kings face each other. That drives it back one row at a time."),
     # this app and me
     Entry("rating", r"\belo\b|rating|my level", "A rating only compares you with the people you play. It goes up and down by a hundred points without meaning anything."),
-    Entry("maren", r"who are you|are you (?:an ai|real|human|a bot)|your name", "I am Maren, a tutor made of software. An engine checks what is true on the board, and I am not allowed to tell you anything it cannot confirm."),
+    Entry("maren", r"\b(?:who|what) are you\b|\bare you (?:an? |even |really |actually )*(?:ai|real|human|person|bot|robot|machine|computer|program|software|alive|chatgpt|gpt|engine|stockfish)\b|\byour name\b|\b(?:talking|speaking) to an? (?:ai|real|human|person|bot|machine|computer)\b",
+          "No person, no. I am a program with a drawn face and a voice, and I run on your computer. An engine checks what is true on the board, and I may not tell you anything it cannot confirm.",
+          ("I am Maren, and I am software. The chess I tell you has been checked by an engine first, and what I remember of you is written in the notebook.",
+           "A program, if that is what you are asking. The board is real, your moves are real, and an engine looks over my shoulder.")),
+    Entry("biography", r"\bhow old are you\b|\bhow long have you (?:been|taught|played)\b|\bwhere (?:are you from|do you (?:live|come from)|did you learn)\b|\bdo you (?:have (?:any )?(?:kids|children|a (?:husband|wife|family|cat|dog|life))|sleep|eat|get tired|play (?:chess )?yourself)\b|\byour (?:own )?(?:age|life|family|past|childhood|rating|elo)\b|\bwho taught you\b",
+          "There is no life story behind me, I am a program. What I can tell you about is your chess.",
+          ("I have no age and no trophies. I am a program that has read every game you played here.",
+           "Nothing to tell there. I am software, and I started with you.")),
     Entry("memory", r"do you remember|what do you know about me|forget", "I remember your games, the mistakes we talked about and what you told me. You can read all of it in the notebook, and cross out what you do not like."),
 )
+
+
+def about_her(text: str) -> bool:
+    """Do they ask who or what she is? That gets an honest answer, whatever else is going on."""
+    return any(e.more for e in find(text, 1))
 
 
 def find(text: str, limit: int = 2) -> list[Entry]:

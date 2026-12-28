@@ -57,7 +57,7 @@ class Explore(Scene):
         self.after = after
         foe_too = self.start.turn != self.who.you
         own = words.say(self.start, move, self.who if foe_too else None)
-        first = Fact("idea", "line", f"{own[:1].upper()}{own[1:]}." if foe_too else f"You play {own}.", 0, after.fen(), data={"move": move.uci()})
+        first = Fact("idea", "line", f"{own[:1].upper()}{own[1:]}." if foe_too else f"You castle{own.removeprefix('castles')}." if own.startswith("castles") else f"You play {own}.", 0, after.fen(), data={"move": move.uci()})
         if not foe_too and not v.is_mistake and (aim := point(self.start, move, self.who)):
             first = Fact("idea", "line", f"{first.text} {aim.text.split('. ', 1)[1]}", 0, after.fen(), arrows=aim.arrows, tone="you", data=first.data)
         steps = line_facts(after, v.reply, self.who) if v.reply.moves else []

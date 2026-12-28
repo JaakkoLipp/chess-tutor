@@ -23,6 +23,10 @@ INTENTS = {
     "takeback": "wants to take the move back or try again",
     "play_on": "wants to go on with the game, skip this, or move on",
     "question": "asks a general question about chess, openings, rules, a word, their progress, or this app",
+    "was_it_ok": "asks whether a move that was played, their own or the opponent's, was good, fine, bad or a mistake",
+    "standing": "asks who is better or winning in this game, or whether they are ahead or lost",
+    "threat": "asks what the opponent wants, threatens or is up to, or why the opponent played a move",
+    "progress": "asks about themselves as a player: how they are getting on, their weak points, what to work on, what the tutor remembers of them",
     "feeling": "mainly expresses a feeling: frustration, tiredness, joy, boredom",
     "goal": "says what they want to achieve or learn in general",
     "chat": "small talk or a joke",
@@ -113,7 +117,12 @@ Examples (student -> reasons; intent):
 "still cross about that pawn" -> upset "still cross about that pawn"; explains
 "no clue what i should be looking for" -> (no reasons); no_idea
 "oh no the queen" after a hint -> (no reasons), problem "the queen"; answers
-"can i not just check him first" -> (no reasons); why_not"""
+"can i not just check him first" -> (no reasons); why_not
+"was that a blunder" -> (no reasons); was_it_ok
+"i thought the trade on c6 was ok, was it?" -> (no reasons); was_it_ok
+"am i still ahead here" -> (no reasons); standing
+"why did he go there with the rook" -> (no reasons); threat
+"what is my biggest problem at the moment" -> (no reasons); progress"""
 
 
 @dataclass
@@ -191,12 +200,18 @@ def second_look(h: Heard) -> Heard:
         if kind in PLAIN and kind not in h.reasons:
             same = next((k for k, q in h.reasons.items() if k not in PLAIN and (said(q, quote) or said(quote, q))), None)
             h.reasons = {kind if k == same else k: q for k, q in h.reasons.items()} if same else {**h.reasons, kind: quote}
+    if "line" in h.reasons:  # "I did not look past that" is where the line ended, and no reason of its own
+        h.reasons = {k: q for k, q in h.reasons.items() if k in PLAIN or not _NO_FURTHER.search(q)}
     return h
 
 
 # -- without a language model ------------------------------------------------------------------------------------------
 
 _KEYS = (
+    ("was_it_ok", ("good move?", "did i blunder", "did i mess")),
+    ("standing", ("who is winning", "who's winning", "who is better", "who's better", "am i winning", "am i losing", "am i better", "am i worse", "am i lost", "how do i stand", "am i ahead")),
+    ("progress", ("my weak", "work on", "my progress", "getting better", "improving", "remember about me", "my biggest problem", "what should i learn", "how did i play")),
+    ("threat", ("what does he want", "what does she want", "what is he up to", "what's he up to", "what is she up to", "what's she up to", "threatening", "the threat", "why did he", "why did she")),
     ("takeback", ("take it back", "take that back", "takeback", "take back", "undo", "try again")),
     ("play_on", ("play on", "keep playing", "continue", "skip", "move on", "next")),
     ("tell_me", ("tell me", "show me", "best move", "the answer", "solution")),
@@ -225,7 +240,7 @@ _REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {
     "alone": r"\b(?:could|can|might) (?:have )?(?:join|help)\w*|\b(?:on (?:its|her|his) own|alone|by itself|who else was coming)\b",
     "carried_on": r"\balready (?:decided|made|had|planned|picked)\b|\bi'd already \w+\b|\b(?:went|go|going) (?:ahead|on) with (?:the|my) plan\b|\bbefore (?:your|his|her|their|that) (?:last )?move\b",
     "free": r"\bfor free\b|\bfree (?:pawn|piece|knight|bishop|rook|queen)\b|\b(?:was|is|looked) free\b|\bhang(?:s|ing)\b|\bjust (?:took|grabbed)\b|\bsaw the \w+ and took\b|\bfor nothing\b|\bunprotected\b|\bundefended\b",
-    "line": rf"\band then\b|\bif {_THEY} takes?\b|\bthen (?:he|she|they)\b|\b(?:a few|two|three|some) moves ahead\b|\bstopped (?:looking|there|calculating)\b|\band stopped\b|\bjust takes it\b",
+    "line": rf"\band then\b|\bif {_THEY} takes?\b|\bthen (?:he|she|they)\b|\b(?:a few|two|three|some) moves ahead\b|\bstopped (?:looking|there|calculating)\b|\band stopped\b|\bi (?:(?:just|then|sort of|kind of|simply) )*stopped\b(?! (?:him|her|them|his|the|it|that)\b)|\bjust takes it\b",
     "fear": rf"\b(?:afraid|scared|worried|nervous)\b|\b{_THEY} (?:was|is|were) (?:going to|threatening|attacking)\b|\bto (?:stop|block|avoid)\b",
     "had_to": r"\b(?:only (?:move|square)|had to|no (?:other )?choice|forced)\b",
     "unseen": r"\b(?:didn'?t|did not|never) (?:even )?(?:see|saw|notice\w*|register|spot\w*)\b|\bmissed\b|\boverlooked\b|\bblanked\b|\bcross\w* my mind\b",
@@ -244,13 +259,17 @@ def _has(text: str, keys: tuple[str, ...]) -> bool:
     return any(re.search(rf"\b{re.escape(k)}", text) for k in keys)
 
 
+_NO_FURTHER = re.compile(r"\b(?:not|n't|never) (?:\w+ ){0,2}(?:look|think|go|see|follow|calculat|play)\w* (?:it |any )?(?:past|beyond|further|to the end)\b(?! than (?:my|the)\b)", re.I)
 PLAIN = {"count", "guard", "lost_track", "upset", "winning", "took_back", "in_between", "carried_on", "line"}
+
+
+_WAS_IT = re.compile(r"\bwas\b[^.!?]{0,40}\b(?:ok|okay|fine|good|bad|right|wrong|mistake|blunder)\b[^.!?]{0,12}\?|\bwas (?:that|it|this) (?:ok|okay|fine|good|bad|right|wrong|a mistake|a blunder)\b", re.I)
 
 
 def _by_keywords(text: str) -> Heard:
     """Rougher than the model, but she still understands the usual reasons. The quotes are the student's words, as always."""
     low = text.lower().replace("’", "'")
-    h = Heard(text, intent=next((name for name, keys in _KEYS if _has(low, keys)), "explains"))
+    h = Heard(text, intent="was_it_ok" if _WAS_IT.search(low) else next((name for name, keys in _KEYS if _has(low, keys)), "explains"))
     for clause in re.split(r"(?<=[.!?;])\s+|,\s+(?=(?:so|but|and i|i )\b)", text.replace("’", "'")):
         for kind, pattern in _REASONS.items():
             if len(h.reasons) < 3 and kind not in h.reasons and pattern.search(clause):

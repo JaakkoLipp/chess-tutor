@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import statistics
 import time
 
@@ -17,7 +18,7 @@ from luft.lessons import cards, level, plan, skills
 from luft.opponents import banter
 from luft.opponents import play as opponents
 from luft.opponents.roster import EVERYONE
-from luft.scenes import talk
+from luft.scenes import asked, talk
 from luft.scenes.base import Button, Scene, View
 from luft.scenes.moment import Moment
 from luft.store import memory
@@ -33,6 +34,8 @@ ENDS = {
 
 
 FULL, GONE = 750, 1250  # how well they see threats: overlays are at full strength below the first number and gone above the second
+_SHALL = re.compile(r"\b(?:should|shall|can|could|may|would it be|is it (?:good|ok|okay|safe) to|do you think i|thinking (?:of|about))\b", re.I)
+_WHAT_IF = re.compile(r"\bwhy (?:not|can'?t)\b|\bwhat (?:if|about|happens)\b", re.I)  # these want to see it on the board
 BOOK = 8  # moves that may be played quickly: nobody needs a minute for the first ones
 
 
@@ -333,13 +336,17 @@ class Game(Scene):
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are in the middle of a game.", self.board)
+        if heard.intent in ("hint", "tell_me", "question", "was_it_ok", "why_not") and not self.result and self.board.turn == self.you and self._aloud(heard) and _SHALL.search(text) and not _WHAT_IF.search(text):
+            heard.intent = "chat"  # "should I castle?" The answer is a question: what does the other side do then?
         match heard.intent:
             case "takeback":
                 await self.on_act("takeback", {})
             case "hint" | "tell_me" | "no_idea" if not self.result:
-                await self._help(heard.text)
+                await asked.think(self, self.board)
             case "resign":
                 await self.on_act("resign", {})
+            case "was_it_ok":
+                await self._was_it_ok(heard.text)
             case "explains" | "answers" | "chat" if not self.result and self.board.turn == self.you and self._aloud(heard):
                 # They think aloud before they move. She asks the same thing whether the idea is good or bad.
                 await self.room.tell(Brief(act="aloud", job="", by_hand=True, names=self.who, now=self.board, fallback=compose.lines("aloud", foe=self.foe.name, he=self.who.he, his=self.who.his)))
@@ -347,17 +354,33 @@ class Game(Scene):
             case _:
                 await talk.reply(self, heard)
 
+    async def _was_it_ok(self, text: str) -> None:
+        """"Was that okay?" An ordinary move gets a plain answer. A mistake is worth a talk: now, if it is not too late, or after the game."""
+        start, moves = chess.Board(self.fen) if self.fen else chess.Board(), list(self.board.move_stack)
+        i = asked.named(text, start, moves, self.who, self.curve)
+        if i is None and asked.points(text) and not re.search(r"\b(?:that|this|last)\b", text, re.I):
+            return await asked.say(self, "was_it_ok", asked.line(self, "which_one"))
+        if i is None:
+            theirs = bool(asked.THEIRS.search(text))
+            i = next((k for k in reversed(range(len(moves))) if ((k % 2 == 0) == (start.turn == self.you)) != theirs), None)
+        if i is None:
+            return await asked.say(self, "was_it_ok", asked.line(self, "which_one"))
+        before = start
+        for m in moves[:i]:
+            before.push(m)
+        v = await asked.look(self, before, moves[i])
+        if v.is_mistake and before.turn == self.you:
+            if i == len(moves) - 1 and not self.result:
+                self._stop()
+                return await self.room.push(Moment(self.room, v, self.who, usual_ms=self._usual(), game=self.id, setback=self._setback(before, moves[i])))
+            if not self.room.store.value("select count(*) from mistakes where game = ? and fen = ?", self.id, before.fen()):
+                self.notes.append(self._write_down(v, None))
+                await self.room.note()
+            return await asked.say(self, "was_it_ok", asked.line(self, "in_the_book"))
+        await asked.say(self, "was_it_ok", asked.worth(self, v, asked.swapped(before, moves[i:])))
+
     def _aloud(self, heard) -> bool:
-        return "line" in heard.reasons or any(0 < len([m for m in x.own_moves if m in self.board.legal_moves or m in self.board.pseudo_legal_moves]) <= 4 for x in heard.mentions)
-
-    async def _help(self, heard: str = "") -> None:
-        """Help to think, not a move: what matters in this position, as a question."""
-        from luft.board.facts import position_facts
-
-        facts = tuple(position_facts(self.board, self.who)[:4])
-        await self.room.tell(Brief(act="think", angle="hint", facts=facts, ask=True, words=36, heard=heard, names=self.who, now=self.board, job="They want help with their next move. Do not suggest one. Pick the one fact that matters most and turn it into a question that gets them thinking.",
-                                   fallback=(f"What does {self.foe.name} want with that last move?", "Which of your pieces does the least at the moment?")))
-        await self.room.show()
+        return "line" in heard.reasons or bool(re.search(r"\bcastl\w*", heard.text, re.I)) and any(self.board.is_castling(m) for m in self.board.legal_moves) or any(0 < len([m for m in x.own_moves if m in self.board.legal_moves or m in self.board.pseudo_legal_moves]) <= 4 for x in heard.mentions)
 
     async def on_act(self, name: str, args: dict) -> bool:
         match name:
@@ -371,7 +394,7 @@ class Game(Scene):
                 await self.room.tell(Brief(act="takeback", job="", by_hand=True, names=self.who, now=self.board,
                                            fallback=compose.lines("takeback", move="", piece="", foe=self.foe.name, he=self.who.he, him=self.who.him, his=self.who.his)))
             case "hint" if not self.result:
-                await self._help()
+                await asked.think(self, self.board)
             case "resign" if not self.result:
                 await self._finish("lost", "resignation")
             case "rematch":

@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 import chess
 
 from luft.board.claims import Context, judge_of
+from luft.board.facts import in_danger, safe_because
 from luft.board.model import Names
 from luft.board.reading import Claim, Thing, read, sentences
 
@@ -37,7 +38,7 @@ _PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|b
 class Hearsay:
     said: str  # their sentence, as one would say it to them
     true: bool
-    fact: str  # when it is not true: what is, as a sentence
+    fact: str  # when it is not true: what is, as a sentence. For "is my bishop safe?" always
     asked: bool  # a question that wants a yes or a no
     mine: bool  # it is about what their own pieces do
     his: bool  # it is about what the other side can do
@@ -57,6 +58,8 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
                 said = pattern.sub(word, said)
             if len(spoken_of) == 1 and not _NAMES_ONE.search(text[: text.find(part)]):  # "nobody can take it": the piece she has just spoken of
                 said = _ON_IT.sub(rf"\1 {next(iter(spoken_of.values()))}", said, count=1)
+            if safe := _safe(said, boards, names):
+                return safe
             if _POINTS.search(said):
                 continue  # nobody can tell for certain what that is
             asks = _ASKS.match(said)
@@ -72,6 +75,27 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
                 mine = any(t.colour == names.you for c in claims for t in _readings(c, board, names)[0].a if t.sort in ("piece", "side", "who"))
                 his = any(c.what in ("event", "attack") or c.what == "state" and "protected" not in c.more.get("state", "") for c in claims) and not mine
                 return Hearsay(_sentence(said), true, fact, bool(asks), mine, his, board)
+    return None
+
+
+_SAFE = re.compile(r"^(?:is |so )?your (king|queen|rook|bishop|knight|pawn)(?: on ([a-h][1-8]))?(?: (?:is|really|still|now|completely))* (safe|ok|okay|in danger|hanging|loose)$", re.I)
+
+
+def _safe(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
+    """"Is my bishop safe?" The answer is who looks at it and who protects it, and not a promise."""
+    m = _SAFE.match(said)
+    if not m:
+        return None
+    kind = chess.PIECE_NAMES.index(m.group(1).lower())
+    for b in boards:
+        squares = [s for s in b.pieces(kind, names.you) if not m.group(2) or chess.square_name(s) == m.group(2).lower()]
+        squares = [s for s in squares if b.is_attacked_by(not names.you, s)] if len(squares) > 1 else squares  # nobody worries about the other one
+        if len(squares) != 1:
+            continue
+        bad, good = in_danger(b, squares[0], names), safe_because(b, squares[0], names)
+        if found := bad or good:
+            return Hearsay(_sentence(said), (m.group(3).lower() in ("safe", "ok", "okay")) == (bad is None), found.text, bool(_ASKS.match(said)), False, True, b)
+        return None
     return None
 
 

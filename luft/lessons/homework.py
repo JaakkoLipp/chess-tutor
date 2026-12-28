@@ -7,7 +7,7 @@ import random
 
 from luft.board.model import Fact
 from luft.lessons import plan
-from luft.opponents.roster import EVERYONE, REGULARS
+from luft.opponents.roster import EVERYONE, REGULARS, Person
 from luft.store.db import Store
 from luft.store.memory import number
 
@@ -34,6 +34,12 @@ def give(store: Store, lesson: int, skill: str, rng: random.Random) -> dict:
 
 def open_task(store: Store) -> dict | None:
     return store.row("select * from homework where checked is null order by id desc limit 1")
+
+
+def owed(store: Store) -> Person | None:
+    """The opponent they were told to play and have not played yet."""
+    task = open_task(store)
+    return EVERYONE[json.loads(task["data"])["foe"]] if task and task["kind"] == "game" and progress(store, task) < task["target"] else None
 
 
 def progress(store: Store, task: dict) -> int:

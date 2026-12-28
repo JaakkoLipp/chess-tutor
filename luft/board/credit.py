@@ -1,0 +1,46 @@
+"""What was right about their idea. It is said before what is wrong with it: people listen better once they have been heard.
+
+Only what the board confirms, and only about a reason the student gave. This is no praise.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+import chess
+
+from luft.board.model import VALUE, Names, Verdict
+
+
+def credit(v: Verdict, reasons: Iterable[str], names: Names, words: str = "") -> tuple[str, dict[str, str]] | None:
+    """(kind of line, its words), see `credit_…` in compose.py. None when the board backs up none of their reasons.
+    `words` is what they said: of several pieces under attack, the one they were talking about counts."""
+    b, m = v.board, v.move
+    after = b.copy(stack=False)
+    after.push(m)
+    piece, foe = chess.piece_name(b.piece_type_at(m.from_square)), not b.turn
+    for reason in reasons:
+        match reason:
+            case "had_to" | "fear":
+                if b.is_check():
+                    return "credit_checked", {}
+                if hunters := b.attackers(foe, m.from_square):
+                    return "credit_hit", {"piece": piece, "hunter": chess.piece_name(min(b.piece_type_at(s) for s in hunters))}
+                if helped := [s for s in after.attacks(m.to_square) if after.color_at(s) == b.turn and b.is_attacked_by(foe, s) and after.is_attacked_by(foe, s) and m.from_square not in b.attackers(b.turn, s) and after.piece_type_at(s) != chess.KING]:
+                    s = max(helped, key=lambda s: VALUE[after.piece_type_at(s)])
+                    return "credit_guards", {"target": f"{chess.piece_name(after.piece_type_at(s))} on {chess.square_name(s)}"}
+            case "attack" | "king":
+                if after.is_check():
+                    return "credit_check", {}
+                hits = [s for s in after.attacks(m.to_square) if after.color_at(s) == foe and (VALUE[after.piece_type_at(s)] > VALUE[after.piece_type_at(m.to_square)] or not after.is_attacked_by(foe, s))]
+                if reason == "attack" and hits:
+                    s = max(hits, key=lambda s: (chess.piece_name(after.piece_type_at(s)) in words.lower(), VALUE[after.piece_type_at(s)]))
+                    return "credit_attacks", {"piece": chess.piece_name(after.piece_type_at(m.to_square)), "target": chess.piece_name(after.piece_type_at(s)), "foe": names.foe}
+            case "plan":
+                if b.is_castling(m):
+                    return "credit_castles", {}
+                if piece in ("knight", "bishop") and chess.square_rank(m.from_square) == (0 if b.turn else 7):
+                    return "credit_out", {"piece": piece}
+        if reason in ("free", "attack", "trade", "took_back") and b.is_capture(m):
+            return "credit_takes", {"taken": chess.piece_name(b.piece_type_at(m.to_square) or chess.PAWN)}
+    return None

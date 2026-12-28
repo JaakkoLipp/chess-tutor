@@ -11,7 +11,7 @@ from luft.board import words
 from luft.board.judge import judge
 from luft.board.model import Fact, Names
 from luft.opponents.roster import EVERYONE
-from luft.scenes import talk
+from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, place
 from luft.scenes.moment import Moment
 from luft.store import memory
@@ -105,6 +105,38 @@ class Review(Scene):
                 return r
         return None
 
+    async def _about(self, i: int) -> None:
+        """They name a move of the game. Go there and say what it was worth. A real mistake becomes a talk of its own."""
+        before, move = self.board_at(i), self.moves[i]
+        self.ply = i + 1
+        await self.room.show()
+        v = await asked.look(self, before, move)
+        if v.is_mistake and before.turn == self.you:
+            row = next((r for r in self.all if r["fen"] == before.fen()), None)
+            if row in self.moments[max(0, self.at):]:
+                self.moments.remove(row)
+                self.at = min(self.at, len(self.moments) - 1)
+            await self._tell("review_answer", self._line("mine_too" if row else "had_let_go"))
+            return await self.room.push(Moment(self.room, v, self.who, ms=row["ms"] if row else None, game=self.g["id"], source="review", row=row["id"] if row else None))
+        text = asked.worth(self, v, asked.swapped(before, self.moves[i:]), over=True)
+        if self.moments and self.at < 0:
+            text += f"\n{self._line('mine_elsewhere')}"
+        after = self.board_at(self.ply)
+        await self._tell("review_answer", text, (Fact("worth", "move", text.split("\n")[0], 0, after.fen(), data={"move": move.uci(), "drop": round(v.drop)}),),
+                         [[CLEAR, place(after, "game"), {"do": "arrow", "from": chess.square_name(move.from_square), "to": chess.square_name(move.to_square), "tone": "you" if before.turn == self.you else "idea"}]], after)
+
+    async def _tally(self) -> None:
+        """"How did I play?" A number that can be looked up: how many of their moves gave nothing away."""
+        curve = json.loads(self.g["curve"])
+        own = [i for i in range(len(self.moves)) if (i % 2 == 0) == (self.board_at(0).turn == self.you) and i + 1 < len(curve) and None not in (curve[i], curve[i + 1])]
+        good = sum(curve[i] - curve[i + 1] < 5 for i in own)
+        if not own:
+            return await self._tell("review_answer", self._line("no_answer"))
+        text = self._line("tally", good=words.number(good) if good else "none", all=words.number(len(own)))
+        more = f"\n{self._line('shall_we', them='it' if len(self.moments) == 1 else 'them')}" if self.moments and self.at < 0 else ""
+        await self._tell("review_answer", text + more,
+                         (Fact("tally", "count", text, 0, data={"good": good, "all": len(own)}),))
+
     async def _go_on(self) -> None:
         self.at += 1
         if self.at < len(self.moments):
@@ -141,7 +173,16 @@ class Review(Scene):
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are talking about a finished game with their tutor.", self.board_at(self.ply))
-        if self.at < 0 and self.moments and heard.intent not in ("question", "quiet", "goal", "why_not"):
+        i = asked.named(text, self.board_at(0), self.moves, self.who, dict(enumerate(json.loads(self.g["curve"])))) if heard.intent not in ("quiet", "goal", "progress", "standing", "play_on") and (heard.intent != "why_not" or not heard.mentions) else None
+        if heard.intent in ("progress", "standing", "question") and (re.search(r"\bi play(?:ed)?\b|\bmy (?:game|play)\b|\bthe game\b", text, re.I) or heard.intent == "standing" and self.ply == len(self.moves)):
+            return await self._tally()
+        if heard.intent == "was_it_ok" and i is None:
+            i = next((k for k in reversed(range(self.ply)) if (k % 2 == 0) == (self.board_at(0).turn == self.you)), None) if self.ply < len(self.moves) else None
+            if i is None:
+                return await asked.say(self, "review_answer", asked.line(self, "which_one"))
+        if i is not None and not (self.at < 0 and self._theirs(text)):
+            return await self._about(i)
+        if self.at < 0 and self.moments and heard.intent not in ("question", "quiet", "goal", "why_not", "threat", "standing", "progress"):
             if theirs := self._theirs(text):
                 self.moments.remove(theirs)
                 self.moments.insert(0, theirs)
