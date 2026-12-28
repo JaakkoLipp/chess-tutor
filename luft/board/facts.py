@@ -571,7 +571,7 @@ def _does(board: chess.Board, move: chess.Move, after: chess.Board, names: Names
         return None
     ways, proof = found
     if lost and nothing_free(after):  # what it does, and that nothing goes wrong this time
-        ways = tuple(f"{w.removesuffix('.')}, and {end}." for w in ways for end in (f"{names.foe} has nothing to take for free", "nothing of yours can simply be taken"))
+        ways = tuple(f"{w.removesuffix('.')}, and {end}." for w in ways for end in (f"{names.foe} has nothing to take for free", "nothing of yours can simply be taken", "nothing of yours hangs", f"{names.foe} cannot win anything by taking"))
         proof = [*proof, ["nothing_free"]]
     return ways, [], proof
 
@@ -585,7 +585,7 @@ def _brings(board: chess.Board, move: chess.Move, after: chess.Board, names: Nam
 
     kind, name, home = board.piece_type_at(start), chess.piece_name(after.piece_type_at(to)), 0 if you else 7
     if kind in (chess.KNIGHT, chess.BISHOP) and chess.square_rank(start) == home != chess.square_rank(to) and chess.square_file(start) in ((1, 6) if kind == chess.KNIGHT else (2, 5)):
-        return (f"It brings your {name} into the game.", f"It brings out your {name}.", f"It gets your {name} off its first square."), [["before", "at_home", _name(start)]]
+        return (f"It brings your {name} into the game.", f"It brings out your {name}.", f"It gets your {name} off its first square.", f"Your {name} joins the others with it."), [["before", "at_home", _name(start)]]
     if kind == chess.PAWN:
         for s in chess.SquareSet(after.occupied_co[you] & (after.bishops | after.rooks | after.queens)):
             if board.piece_at(s) == after.piece_at(s) and reach(board, s) == 0 < reach(after, s):

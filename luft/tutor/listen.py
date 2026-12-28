@@ -321,7 +321,7 @@ _WAS_IT = re.compile(r"\bwas\b[^.!?]{0,40}\b(?:ok|okay|fine|good|bad|right|wrong
 
 def _by_keywords(text: str) -> Heard:
     """Rougher than the model, but she still understands the usual reasons. The quotes are the student's words, as always."""
-    low = text.lower().replace("’", "'")
+    low = re.sub(r"\b(?:any|some|more|most|less|as)(?:thing)? annoying\b", "", text.lower().replace("’", "'"))  # "anything annoying I could play" is about the board
     h = Heard(text, intent="was_it_ok" if _WAS_IT.search(low) else next((name for name, keys in _KEYS if _wants(low, keys) and not (name == "takeback" and RETAKES.search(low))), "explains"))
     for clause in re.split(r"(?<=[.!?;])\s+|,\s+(?=(?:so|but|and i|i )\b)", text.replace("’", "'")):
         for kind, pattern in _REASONS.items():

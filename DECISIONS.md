@@ -17,7 +17,7 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 11. **Style is taste, not strength.** An opponent takes Maia-3's odds for a player of their rating and shifts them towards moves they like: Birgit her knights, Kwame trades, Leila the king. A move that nobody at that level would play stays out, so nobody drops a queen for the sake of character.
 12. **No streaks, badges or points.** The pull of one more game should come from the people and from the feeling of getting better. **Review**: if you miss them, a gentle version is easy to add.
 13. **General chess questions** ("should I trade when I'm ahead?") are answered from about fifty entries written by hand, because the language model may not say anything about chess that nobody has checked.
-14. **She mentions an old game at most once per game**, and names the piece and the day. A tutor who says "again" every time is a nag. **Review**: tell me if you want more or less of it.
+14. **She mentions an old game at most once per game, and only when something real is the same**: the same motif, or a piece lost in the same way (its protector had moved, a line had opened). That you have lost a knight before is no link. A tutor who says "again" every time is a nag. **Review**: tell me if you want more or less of it.
 15. **Half an answer counts as half.** "The knight takes it", when the knight is pinned and the queen is the one that takes: she says which half is right and asks for the rest. The right square with a piece that cannot get there is no find either: "Ines's bishop does not reach h7." A wrong answer gets a reason ("Your knight on d4 is attacked, but your queen protects it").
 16. **"And if he does it anyway?"** When your better move still allows the same blow and only one answer refutes it, she plays the blow and asks for that answer, so you do not meet it unprepared on the next move.
 17. **A move that is not allowed gets an explanation** (pinned, in check, castling through a guarded square), and there are no premoves: the reply deserves a look before you move.
@@ -42,7 +42,7 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 36. **"Should I play this?" gets a question first.** Before a move is played she only asks what the other side does then, whether the idea is good or bad. Ask again and she plays it out on the board. **Review**: say so if you would rather see it straight away.
 37. **A weakness you name yourself becomes the next step.** "I keep hanging pieces" leads to positions about exactly that. In the middle of a game she gives you the one habit to watch for instead. Your sentence goes into the notebook.
 38. **You can take everything with you, or erase it.** Settings has a copy of the whole database as one file, without your key, and a button that makes her forget you.
-39. **She plays out the reply you count on.** "If he takes, I take back with the pawn": is there such a pawn, may it take, and what comes after that? If it works, she says so. If not, you see it on the board, with the engine's answer.
+39. **She plays out the reply you count on.** "If he takes, I take back with the pawn": is there such a pawn, may it take, and what comes after that? If it works, she says so. If not, you see it on the board, with the engine's answer. When a recapture looks possible and does not help, she shows why without being asked.
 40. **A guess gets a yes or a no first.** "Is it the bishop?" is answered with "Not the bishop" or "Nothing of Rosa's looks at your bishop on e6", and only then comes the next question. What you notice by yourself ("I forgot she was guarding the knight") is taken up straight away, before any hint.
 41. **What she says when you tell her how you found the move is about what you looked at.** If that is just what the first move had lacked, she says so. If you only tell her again what you wanted, she says that, too, in one friendly sentence.
 42. **An old game comes up when you have found the point, or at the very end of the talk**, never before, because it would be the answer. At the end it can be the same thinking and another motif; then she reads you your own words from that day.
@@ -74,6 +74,12 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 62. **An API key belongs to one address.** If the address is changed in the settings, the old key is not sent along.
 63. **No login.** Anyone in your home network who knows the address can open the app when it is started with `--lan`. **Review**: say so if you want a password.
 64. **Portraits were made with a hosted image model** through your OpenRouter key ($0.39), one style and one prompt frame for everybody (`web/public/people/README.md`). The chess pieces are our own drawings.
+
+## Added after three fresh readers had been through the talks
+
+68. **She says what let the blow in.** When you have found it, you hear how it became possible: the piece that moved had been protecting the other one, it had stood in the way, it went to a square that was already covered, or it was there before you moved. Each of these is a fact about two positions, so it can be proven (`luft/board/cause.py`).
+69. **The first hint starts from your idea.** When your move was a threat as well, she does not ask "which move would he have had to answer?". She says that there was another way to attack the same queen, and asks for that.
+70. **Her sentences are written out in full and shortened on the way to your ear.** "That is" becomes "that's" and "you cannot" becomes "you can't" at the last moment (`luft/tutor/spoken.py`). The checks compare full sentences, and you hear how people talk.
 
 ## Process
 

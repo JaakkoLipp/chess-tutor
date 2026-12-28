@@ -23,6 +23,7 @@ import chess
 
 from bench.chess.audit import false_statements
 from luft.tutor.glossary import ENTRIES
+from luft.tutor.spoken import spoken
 
 FAMILY = {e: f for f, errors in {
     "missed_threat": "saw_only_own_attack ignored_last_move moved_the_guard missed_far_piece answered_wrong_threat", "wrong_calculation": "stopped_early assumed_reply miscounted_exchange lost_track_of_board missed_in_between",
@@ -92,7 +93,7 @@ def positions(moves: str) -> list[chess.Board]:
 
 def board_errors(r: dict) -> list[str]:
     """What is true neither on the boards she was talking about nor, when she speaks of an old game, in that game."""
-    out, general = [], {text for e in ENTRIES for text in (e.text, *e.ways)}
+    out, general = [], {form for e in ENTRIES for text in (e.text, *e.ways) for form in (text, spoken(text))}
     for t in r["talk"]:
         if t["who"] != "maren":
             continue

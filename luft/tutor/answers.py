@@ -86,6 +86,7 @@ class Parts:
     stray: str = ""  # a piece they name that has nothing to do with it, in words
     safe: tuple[chess.Square, ...] = ()  # their own pieces that they name and that nothing happens to
     gone: tuple[chess.PieceType, ...] = ()  # pieces they name without saying whose, and the side that strikes has none of them
+    vague: bool = False  # "a pawn": the kind is right, there are several, and they do not say which
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,7 @@ class Answer:
     stray: str = ""  # a piece they name that has nothing to do with it, in words
     safe: tuple[chess.Square, ...] = ()  # their own pieces that they name and that nothing happens to
     wrong: str = ""  # they say who does it, and that piece cannot: why not, as a sentence
+    vague: bool = False  # what is hit is a piece like the one they name, and they do not say which one
 
 
 def scene(v: Verdict) -> tuple[chess.Board, chess.Move | None]:
@@ -134,12 +136,13 @@ def parts(v: Verdict, text: str) -> Parts:
     squares, spoken = set(words.read_squares(text)), words.read_pieces(text, board, v.board.turn)
     targets, striker, others, stray, safe, gone = squares & hit, blow.from_square in squares, [], "", [], []
     involved = {board.piece_type_at(s) for s in (*hit, blow.from_square)}
-    mine = {p.kind for p in spoken if p.whose == "me"}
+    mine, vague = {p.kind for p in spoken if p.whose == "me"}, False
     for p in spoken:
         if not p.whose and p.kind in mine:  # "The rook. It's my own rook.": the second word settles the first
             p = replace(p, squares=tuple(s for s in p.squares if board.color_at(s) == v.board.turn))
         aim = hit & set(p.squares)
         if aim and not (aim <= targets and blow.from_square in p.squares):
+            vague |= not aim <= targets and any(s not in hit and board.color_at(s) == board.color_at(next(iter(aim))) for s in p.squares)
             targets |= aim
         elif blow.from_square in p.squares:
             striker = True
@@ -154,7 +157,7 @@ def parts(v: Verdict, text: str) -> Parts:
                 stray = f"{chess.piece_name(p.kind)} on {chess.square_name(p.squares[0])}"
             own = [s for s in p.squares if board.color_at(s) == v.board.turn]
             safe += own if len(own) == 1 else []
-    return Parts(frozenset(targets), striker, tuple(others), stray, tuple(safe), tuple(gone))
+    return Parts(frozenset(targets), striker, tuple(others), stray, tuple(safe), tuple(gone), vague)
 
 
 _UNSEEN = re.compile(r"\b(?:did(?:n'?t| not) (?:even |really |actually )?(?:notice|see|spot|think (?:of|about)|look at|reali[sz]e|register|consider)|never (?:even |really )?(?:noticed|saw|looked at|thought (?:of|about)|registered|considered)|"
@@ -196,14 +199,28 @@ def _sentences(text: str) -> list[str]:
 
 # "Um, maybe his knight?", "is it the bishop?", "Maybe she just takes my queen?"
 _WELL = r"^\W*(?:(?:my (?:best )?guess (?:is|would be)|um+|uh+|oh|hm+|er+|so|well|okay|ok|sorry|honestly|i (?:don'?t|do not) (?:know|see(?: it)?)|idk|dunno|no idea|(?:i'?m )?not sure|or|and|then|i guess|i mean)\b[\s,.:\u2026-]*)*"
-_BARE = re.compile(rf"{_WELL}(?:(?:maybe|perhaps|possibly|probably|is it|is that|could it be|would it be|it'?s|it is|it must be|about)\b\s*(?:it'?s |about )?)*(?:the|that|this|my|his|her|their|\w+'s|one of (?:my|his|her|their|the)) (?:other )?{_KIND}s?(?: (?:on|at) [a-h][1-8])?"
-                   rf"(?: (?:right |just )?(?:in front of|next to|beside|behind|near|around|by) (?:my|his|her|their|the) {_KIND})?(?:,? (?:then|maybe|right|again|i guess|i think|or something))?(?:,? (?:since|because|cause|as(?! well\b)) [^.?!]*)?\W*$", re.I)
+_HEDGE = r"(?:(?:maybe|perhaps|possibly|probably|is it|is that|could it be|would it be|it'?s|it is|it must be|might be|about|(?:some|any)thing (?:to do )?(?:with|about))\b\s*)*"
+_PLACE = (rf"(?: (?:right |just |over |out |back |up |down )*(?:(?:on|at|to) [a-h][1-8]|(?:in front of|next to|beside|behind|near|around|by) (?:it|my|his|her|their|the)(?: {_KIND})?|(?:on|at|in|to) (?:the|that|this|my|his|her) (?:\w+ )?(?:side|edge|rim|end|wing|left|right|corner|middle|cent(?:er|re)|back|front)|in front|there))?")
+_BARE = re.compile(rf"{_WELL}{_HEDGE}(?:with |from )?(?:the|that|this|my|his|her|their|an?|some|one of (?:my|his|her|their|the)|(?!that's|it's|what's|let's)\w+'s) (?:other )?{_KIND}s?(?: (?:fork|check|move))?{_PLACE}(?:(?:'s| is|,? that'?s|,? that is) (?:just |kind of |sort of |a bit |a little |maybe )*(?:the one|the problem|in trouble|hanging|loose|weak|in danger|alone|undefended|unprotected)\b[^.?!]{{0,30}})?"
+                   rf"(?:,? (?:then|maybe|perhaps|right|again|i guess|i think|or something)\b[^.?!]{{0,16}})?(?:,? (?:since|because|cause|as(?! well\b)|they|it|he|she) [^.?!]*)?\W*$", re.I)
+# "Maybe he just pushes a pawn at me?", "maybe push the pawn first"
+_PUSH = re.compile(r"\b(?:maybe|perhaps|could (?:he|she|they)|does (?:he|she)|is it|probably|i guess)\b[^.?!]{0,24}?\b(?:push(?:es|ing)? (?:a|the|his|her|their|my|that|some) (?:\w+ )?pawns?|(?:tak(?:e|es|ing)|chas(?:e|es|ing)|hit(?:s|ting)?|kick(?:s|ing)?|attack(?:s|ing)?)\b[^.?!]{0,24}? with (?:a|the|his|her|their) pawn|pawn (?:push|move))\b", re.I)
+# "Maybe her knight could jump in somehow?", "maybe he goes after my bishop"
+_HOPS = re.compile(rf"\b(?:maybe|perhaps|could|might|probably)\b (?:(?:his|her|their|\w+'s) {_KIND} (?:can |could |might |will )?(?:just |maybe )?(?:jumps?|hops?|swings?|comes?|goes|go|do(?:es)?|gets?|moves?|sneaks?)|(?:he|she|they) (?:can |could |might |will )?(?:just |maybe )?(?:go(?:es)? (?:after|for)|chas(?:es?|ing)|tak(?:es?|ing)|grabs?|wins?) (?:my|the|that) {_KIND})\b[^.?!]{{0,30}}\W*$", re.I)
 _PREY = re.compile(rf"{_WELL}(?:maybe |perhaps |probably |(?:can|could|does|will|is) )?(?:he|she|they|\w+)(?:'s| is| can| could| might| will| would|'ll|'d)? ?(?:just |simply |maybe |only )?(?:tak(?:e|es|ing)|attack(?:s|ing)?|want(?:s|ing)?|hit(?:s|ting)?|win(?:s|ning)?|get(?:s|ting)?|grab(?:s|bing)?) my {_KIND}\b[^.?!]{{0,24}}\W*$", re.I)
 
 
 def guesses(text: str) -> list[str]:
     """The sentences that are nothing but a guess at a piece."""
-    return [s for s in _sentences(text.replace("\u2019", "'")) if _BARE.search(s) or _PREY.search(s)]
+    return [s for s in _sentences(re.sub(r"(?<=\w), (?=(?:maybe|perhaps|is it|(?:some|any)thing with)\b)", ". ", text.replace("\u2019", "'"))) if any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS))]
+
+
+OWN = re.compile(r"\bmy\b|\b(?:hanging|loose|in trouble|in danger|undefended|unprotected)\b", re.I)  # a guess at what is hit, and not at who does it
+
+
+def pushes(text: str) -> bool:
+    """They guess that somebody pushes a pawn."""
+    return bool(_PUSH.search(text.replace("\u2019", "'")))
 
 
 def _before_i(m: re.Match) -> str:
@@ -379,7 +396,7 @@ async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], *, stric
     if said:
         board, blow = scene(v)
         got = replace(got, striker=not wrong and (got.striker or blow is not None and board.piece_type_at(blow.from_square) in said))
-    done = lambda verdict: Answer(verdict, got.targets, got.striker, barred, got.stray, got.safe, wrong)  # noqa: E731
+    done = lambda verdict: Answer(verdict, got.targets, got.striker, barred, got.stray, got.safe, wrong, got.vague)  # noqa: E731
     if names and has_it(v, heard, names, shown) or not names and not denies and not wrong and (by_move(v, heard) or complete(v, heard.text, got, shown)):
         return done("found")
     if wrong:

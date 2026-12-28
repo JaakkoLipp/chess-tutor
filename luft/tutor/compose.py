@@ -254,7 +254,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "Right.",
         "Yes, that one.",
         "Yes, {he} can.",
-        "It is, yes.",
+        "That is it, yes.",
     ),
     "found_guess": (  # "maybe her knight?"
         "Yes, the {piece}.",
@@ -552,6 +552,24 @@ LINES: dict[str, tuple[str, ...]] = {
         "It is not about the {piece}.",
         "No, something other than the {piece}.",
         "The {piece} has no part in it.",
+    ),
+    "which_of_them": (  # "maybe a pawn?", and they have five of them
+        "A {piece}, yes. Which one?",
+        "Yes, one of the {piece}s. Which one?",
+        "It is about a {piece}, yes. You have more than one. Which?",
+        "One of the {piece}s, yes. Find out which.",
+    ),
+    "other_piece": (  # a chance of their own, and they guess at a piece that has no part in it
+        "I was thinking of another piece.",
+        "Another piece this time.",
+        "I had a different piece in mind.",
+        "Not that one. Another piece.",
+    ),
+    "no_push": (
+        "No pawn move this time.",
+        "It is not a pawn move.",
+        "A piece, not a pawn.",
+        "The move I mean is not a pawn move.",
     ),
     "not_with": (  # they guess what strikes, and she may not say yet where
         "Not with a {piece}.",
@@ -1423,6 +1441,9 @@ ECHO = (
     "One thing connects your first move with the game against {foe}, {when}. You said there: \"{words}\".",
     "Your first move and the one against {foe}, {when}, have the same reason behind them. Your words then: \"{words}\".",
     "You explained a move against {foe} to me {when}. \"{words}\", you said. The first one here has the same explanation.",
+    "\"{words}\", you said {when}, after a move against {foe}. Read that once more with your first move here in mind.",
+    "{When} it was {foe}, and you told me: \"{words}\". You could say the same about your first move here.",
+    "I kept a sentence of yours from {when}, about the game against {foe}: \"{words}\". It belongs to your first move here as well.",
     "~Two moves, one thought. {When}, against {foe}, you told me: \"{words}\".",
 )
 # The word at the end of "why not this move?".

@@ -588,3 +588,37 @@ async def test_the_right_square_with_a_pawn_on_it_that_is_not_there(analyst):
     await d.say("no idea")
     await d.say("Oh, the king could take that f7 pawn, right?")
     assert d.last.startswith("There's no pawn on f7.") and "king" in d.last.split(".", 1)[1] and d.room.top.stage == "retry"
+
+
+QUEEN_C4 = ("rnb1kbnr/ppp2ppp/8/8/3q4/8/PPK2PPP/RNBQ1BNR b kq - 1 7", "d4c4")
+FORK_F7 = ("r1bqkbnr/2p1pppp/p1p5/4P3/3p4/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 6", "f3d4")
+
+
+@pytest.mark.parametrize(("where", "hints", "guess", "answer"), [
+    (QUEEN_C4, 2, "I don't see it. Maybe his knight?", "None of Tomasz's knights can take on c4."),
+    (QUEEN_C4, 2, "no idea, is it the knight that's hanging?", "knight"),  # their own knight: not "none of Tomasz's knights"
+    (QUEEN_C4, 1, "not sure, maybe my queen?", "queen"),
+    (QUEEN_C4, 2, "I don't know... maybe he just pushes a pawn?", "pawn"),
+    (FORK_F7, 1, "Hmm, maybe the pawn in front?", "pawn"),
+])
+async def test_a_shy_guess_gets_an_answer(analyst, where, hints, guess, answer):
+    """Who is stuck often guesses a little, in half a sentence. The next hint alone would mean that nobody was listening."""
+    d = Desk(analyst)
+    await _talk_about(d, *where, "i just played it")
+    while d.room.top.level < hints:
+        await d.press("hint")
+    await d.say(guess)
+    said = [m for m in d.got if m["t"] == "tutor"][-1]["beats"]
+    assert answer in said[0]["text"], d.last
+    assert ("None of" in d.last) == answer.startswith("None of") and d.last.count("?") == 1
+
+
+async def test_a_pawn_yes_but_which_one(analyst):
+    d = Desk(analyst)
+    await _talk_about(d, "1kr2b1r/pp1q4/3p4/P2PpN1p/1P3p2/3Q1P2/6PP/R4RK1 b - - 2 23", "b7b6", "i just played it")
+    while d.room.top.level < 1:
+        await d.press("hint")
+    await d.say("no idea, maybe a pawn?")
+    assert d.written in {line.format(piece="pawn") for line in compose.LINES["which_of_them"]}
+    await d.say("the one on b6")
+    assert "b6" in d.last or "pawn" in d.last
