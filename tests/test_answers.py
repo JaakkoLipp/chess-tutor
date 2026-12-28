@@ -205,3 +205,28 @@ def test_no_idea_is_not_the_same_as_nothing(text, nothing):
 def test_when_she_asks_what_they_take_back_with(text, kind):
     back, _ = answers.takes_back(BISHOP, text, asked=True)
     assert back.kind == kind
+
+
+RAVI = verdict("rnb1kb1r/p2pp1pp/2p5/qp4B1/8/1P1P1Q2/P1P2PPP/RN2K1NR w KQkq - 1 9", "b1c3", "a5c3 g5d2 c3a1")
+BRAM = verdict("8/1pr4p/4k1p1/p3p1P1/B2b4/1K5R/N7/8 w - - 2 36", "h3h7", "c7h7")
+
+
+@pytest.mark.parametrize(("v", "text", "found"), [
+    (RAVI, "It was a check from the queen to a5. That was it, as far as I registered. It didn't seem to change anything I cared about.", False),  # the check they had to answer
+    (RAVI, "the queen on a5 gave check, so i put the knight in between", False),
+    (RAVI, "the queen takes c3, that's check, and my rook is gone", True),
+    (BRAM, "His queen, she's on that same diagonal, she can just take my rook on h7. Ugh, I really don't want to lose another rook today.", False),  # he has none
+    (BRAM, "his rook can just take my rook. I really don't want to lose another rook today.", True),
+])
+def test_what_they_say_about_something_else_is_no_answer(v, text, found):
+    assert (judge(v, text, shown=True).verdict == "found") == found
+
+
+@pytest.mark.parametrize(("text", "hands"), [
+    ("I wanted to get at Ines's king with the queen.", set()),
+    ("I took it with the bishop, I didn't look further.", set()),
+    ("I think he can take it with the knight", {chess.KNIGHT}),
+    ("he just takes it with the queen", {chess.QUEEN}),
+])
+def test_what_they_do_with_a_piece_is_no_guess_at_his(text, hands):
+    assert answers.hands(BISHOP, Heard(text)) == hands

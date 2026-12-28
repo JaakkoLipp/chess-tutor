@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import chess
 import pytest
 
-from luft.board.cause import cause
+from luft.board.cause import Cause, cause
 from luft.store import memory
 from luft.store.db import Store
 from luft.tutor import compose
@@ -83,3 +83,12 @@ def test_what_she_says_about_the_old_game_was_so(row):
             for square in re.findall(r"\b[a-h][1-8]\b", re.sub("[Rr]ook to e1", "", text)):
                 assert square == blow[2:], text
     assert len(seen) >= 4
+
+
+def test_an_old_blow_that_took_nothing_is_told_without_a_piece():
+    """The pawn went to d5 and hit two things. Nothing had stood on d5."""
+    words = {"mover": "knight", "start": "b1", "striker": "pawn", "land": "d5", "victim": "", "taken": "", "last": ""}
+    m = memory.Memory("mistake:1", "mistake", "", "on Saturday", "Tomasz", (1,), {"cause": Cause("before", words, [])})
+    for seed in range(40):
+        text = compose.same_way(m, random.Random(seed))
+        assert "d5" in text and "  " not in text and "your on" not in text, text

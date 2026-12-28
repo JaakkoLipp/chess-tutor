@@ -151,3 +151,15 @@ def test_the_day_and_the_name_are_in_every_link():
     [m] = memory.similar(store_with(2), "backrank")
     said = {compose.connect(m, random.Random(seed)) for seed in range(60)}
     assert len(said) > 6 and all("Rosa" in t and "uesday" in t and memory.check(t, [m]) == [] for t in said)
+
+
+def test_an_old_game_is_not_brought_up_twice_in_a_row():
+    s = store_with(2)
+    m = memory.same_way(s, "fork", "", 99) or memory.Memory("mistake", "x", "on Tuesday", (1,), "Rosa", {})
+    assert not memory.just_linked(s)
+    s.said("maren", "This was in your game with Rosa on Tuesday, too.")
+    memory.link(s, m)
+    assert memory.just_linked(s)
+    for i in range(40):
+        s.said("maren", f"line {i}")
+    assert not memory.just_linked(s)

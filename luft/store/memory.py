@@ -164,7 +164,7 @@ def alike(store: Store, error: str, not_game: int | None = None) -> Memory | Non
     (`data["quote"]`). Only talks in which it was clear what the error was."""
     rows = store.rows("select m.*, g.foe from mistakes m join games g on g.id = m.game where m.error = ? and m.sure = 1 and m.words <> '' and m.game is not ? order by m.at desc limit 5", error, not_game)
     for r in rows:
-        if r["id"] not in linked(store) and (quote := _quotable(r["words"])):
+        if r["id"] not in linked(store) and (quote := quotable(r["words"])):
             m = _mistake(store, r)
             return replace(m, text=f"{m.text[:-1]}. You said: \"{quote}\"", data=m.data | {"quote": quote})
     return None
@@ -177,9 +177,16 @@ def linked(store: Store) -> list[int]:
 
 def link(store: Store, m: Memory) -> None:
     store.put("linked", [*linked(store), *m.refs][-20:])
+    store.put("linked_at", store.value("select max(id) from said") or 0)
 
 
-def _quotable(said: str) -> str:
+def just_linked(store: Store, lines: int = 40) -> bool:
+    """She has spoken of an old game a moment ago. Once more, and it becomes a habit."""
+    at = store.get("linked_at")
+    return at is not None and store.value("select count(*) from said where id > ? and who = 'maren'", at) < lines
+
+
+def quotable(said: str) -> str:
     """Their first sentence, if it can stand alone weeks later. What they called themselves in anger stays out of it."""
     first = re.split(r"(?<=[.!?…])\s+", " ".join(said.split()))[0].strip(" .,;!…")
     fits = 3 <= len(first.split()) <= 16 and not re.search(r"[?\"“”]|\b(?:stupid|idiot\w*|dumb|hate|sorry|sucks?|shit|damn|fuck\w*)\b", first, re.I)

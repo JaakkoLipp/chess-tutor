@@ -24,7 +24,7 @@ async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move,
         if was.peek().to_square == blow.to_square:  # it was the first move that put it there
             options, news = (f"This time {piece} stays away from {square}.", f"{their} does not get {piece} on {square} this time."), False
         elif board.peek().from_square == blow.to_square:
-            options = (f"{piece} has left {square}, so {their} has nothing to take there.", f"{piece} is away from {square} now.", f"{their} was after {piece} on {square}. It has moved.")
+            options = (f"{piece} has left {square}, so {their} has nothing to take there.", f"{piece} is away from {square} now.", f"{their} was after {piece} on {square}, and there is nothing there now.")
         else:
             options = (f"{piece} is not on {square} any more.", f"There is no {piece.split()[1]} of yours on {square} now.")
         text = rng.choice(options)

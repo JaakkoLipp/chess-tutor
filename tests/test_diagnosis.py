@@ -96,3 +96,14 @@ def test_what_they_say_afterwards_about_the_first_move_counts_and_the_rest_does_
     assert d.error == "moved_the_guard"
     diagnosis.later(d, Heard("Oh, I missed that.", reasons={"unseen": "I missed that"}))
     assert not d.scores["missed_far_piece"]  # no news by now
+
+
+def test_that_it_stood_far_away_is_a_reason():
+    """"I missed that" is no news once they have seen it. "It was all the way over there" is."""
+    said = Heard("I looked at her queen this time. It was all the way over on d5, I hadn't even clocked it.", reasons={"unseen": "I hadn't even clocked it"})
+    d = Diagnosis(signs={"missed_far_piece"})
+    diagnosis.later(d, said)
+    assert d.error == "missed_far_piece"
+    d = Diagnosis()
+    diagnosis.later(d, said)
+    assert not d.why  # the board does not bear it out: it stood next door

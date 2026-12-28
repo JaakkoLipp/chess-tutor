@@ -92,6 +92,12 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "now lost played|What does {foe} like about your move?",
         "now lost played|Your move is on the board. What does {foe} take?",
         "now lost|It is {foe}'s turn. Which of your pieces would you worry about?",
+        "now lost|If {foe} could take only one thing, what should it be?",
+        "now lost|Which of {foe}'s pieces can take something with its next move?",
+        "now lost played|What could {foe} take before your move, and what now?",
+        "alone !pawn lost|Point at your pieces one after the other and name what protects each of them. Where do you get stuck?",
+        "!alone lost|Somebody takes, somebody takes back, and so on. How does that end for you?",
+        "!alone cheaper lost|Which of your pieces is worth more than what attacks it?",
         "now !lost|What are you attacking at the moment, piece by piece?",
         "now|Which capture would cost {H} nothing?",
         "alone !pawn|Who protects whom on {Vs} side, and who is left out?",
@@ -201,7 +207,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
 DANGER: dict[str, tuple[str, ...]] = {
     "loose": (
         "It is about {it}.", "Look at {it}.", "The piece I mean is {it}.", "Let us talk about {it}.", "I am thinking of {it}.",
-        "lost|The one to worry about is {it}.", "lost|Keep an eye on {it}.", "lost|{It} is the one that needs help.",
+        "lost|The one to worry about is {it}.", "lost|Keep an eye on {it}.", "lost|{It} is the one that needs help.", "lost|The trouble is with {it}.", "lost|What {foe} is after is {it}.",
         "!lost|The piece to look at is {it}.", "!lost|Have a look at {it}.",
     ),
     "fork": ("two|The two things are {them}.", "two|It is about {them}, both at once.", "two|I mean {them}.", "!two|What gets hit is {them}.", "!two|It is about {them}, all at once."),

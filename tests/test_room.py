@@ -210,6 +210,14 @@ async def _talk_about(d: Desk, fen: str, played: str, words: str, once: bool = F
             break
 
 
+async def test_why_they_moved_is_no_guess_at_what_comes(analyst):
+    """"I did not like that knight on c6." She has not asked yet what the trouble is."""
+    d = Desk(analyst)
+    await _talk_about(d, "r1bqkb1r/pppp1ppp/2n2n2/4p3/4PP2/2N5/PPPP2PP/R1BQKBNR w KQkq - 1 4", "g1f3", "I just didn't like that knight on c6 staring at me, so I got my knight out of there before it caused problems.")
+    said = [b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"]]
+    assert len(said) >= 2 and not any(re.search(r"\bnot (?:with )?(?:a|the) knight", x, re.I) for x in said), said
+
+
 async def test_a_quiet_mistake_gets_a_plain_reason(analyst):
     d = Desk(analyst)
     await _talk_about(d, "rnbk1b1r/ppp1q1pp/8/4Q3/3P4/8/PPP2PPP/RNB2RK1 b - - 2 10", "b8c6", "i didnt know what to do so i developed the knight")

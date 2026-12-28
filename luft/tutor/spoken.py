@@ -11,7 +11,7 @@ _DONE = ("been|got|had|seen|taken|given|done|made|told|lost|won|put|left|found|t
 _ON = r"(?=\s+[\w\"“])"  # something has to follow it: "that's it", but "yes, it is"
 
 # "I like it. It is yours" and "one like it is in my notebook": after these words the short form would be wrong, or hard to hear.
-_STANDS_ALONE = re.compile(r"\b(?:as|than|where|how|what|who|which|when|way|here|there|of|in|from|like|with|on|at|for|to|by|about|behind|under|over|out|up|down|after|before|how \w+)\s+$", re.I)
+_STANDS_ALONE = re.compile(r"\b(?:as|than|where|how|what|who|which|when|way|here|there|of|in|from|like|with|on|at|for|to|by|about|behind|under|over|out|up|down|after|before|how \w+|(?:that|who|which|what) (?:\w+ )?(?:did|does|do|done|took|takes|had|has|made|hits?|protects|protected|guards|guarded|covers|covered|attacks|attacked|saw|sees))\s+$", re.I)
 _ASKED = re.compile(r"\b(?:could|would|should|might|must|may|can|will)\s+$", re.I)  # "what could you have done"
 
 _SHORT: tuple[tuple[re.Pattern, str, re.Pattern | None], ...] = tuple((re.compile(p, re.I), r, but) for p, r, but in (

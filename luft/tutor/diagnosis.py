@@ -260,6 +260,8 @@ _MY_KING = re.compile(r"\b(?:my|our) (?:own )?king\b|\bopen(?:ed|s|ing)? (?:up )
 _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |her )?back|\brecaptur|\b(?:something|anything) else first|\bin between", re.I)
 
 
+_FAR = re.compile(r"\bfar\b|\ball the way\b|\bway (?:over|back|out|down|up)\b|\bother (?:side|end)\b|\bacross the board\b|\bfrom over there\b|\bcorner\b", re.I)
+_NOT_THEN = re.compile(r"\b(?:didn'?t|did not|hadn'?t|had not|never|wasn'?t|was not) (?:\w+ ){0,2}(?:see|saw|seen|notic\w+|look\w*|clock\w*|spot\w*|regist\w+|check\w*|think|thought|consider\w*)\b|\bmissed\b|\boverlooked\b|\bforg[eo]t\w*\b", re.I)
 _LOOKING_BACK = re.compile(r"\b(?:before|earlier|at first|the first (?:time|move|one)|last time|(?:did|had|was|were|could|would)(?:n'?t| not)|never|forg[eo]t\w*|missed|only (?:really )?(?:looked|saw|thought)|just (?:stopped|looked|took|saw|grabbed|pushed|played|wanted)|stopped (?:there|looking)|"
                            r"i was (?:\w+ )?(?:\w+ing|busy)|(?:was|were) still)\b", re.I)
 
@@ -271,6 +273,8 @@ def later(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
     back = {k: q for k, q in h.reasons.items() if k not in ("unseen", "own_side", "vague") and any(q.strip(" .,!") in s and _LOOKING_BACK.search(s) for s in sentences)}
     if back:
         from_words(d, replace(h, reasons=back), v)
+    if "missed_far_piece" in d.signs and (far := next((s for s in sentences if _FAR.search(s) and _NOT_THEN.search(s)), "")):
+        d.add("missed_far_piece", 3.0, f'"{far}"')  # and here they say why: it stood too far away
 
 
 def split(d: Diagnosis, seen: bool | None) -> None:

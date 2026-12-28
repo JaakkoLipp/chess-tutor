@@ -13,7 +13,7 @@ export const socket: Connect = (events) => {
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     ws.onopen = () => {
       tries = 0;
-      ws.send(JSON.stringify({ t: 'hello' }));
+      ws.send(JSON.stringify({ t: 'hello', zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       events.online(true);
     };
     ws.onmessage = (e) => events.message(JSON.parse(e.data, typeset) as ServerMessage);

@@ -572,7 +572,7 @@ def _does(board: chess.Board, move: chess.Move, after: chess.Board, names: Names
         return None
     ways, proof = found
     if lost and nothing_free(after):  # what it does, and that nothing goes wrong this time
-        ways = tuple(f"{w.removesuffix('.')}, and {end}." for w in ways for end in ("nothing of yours can simply be taken", "nothing of yours hangs", f"{names.foe} cannot win anything by taking", "leaves nothing hanging"))
+        ways = tuple(f"{w.removesuffix('.')}, and {end}." for w in ways for end in ("nothing of yours can simply be taken", "nothing of yours hangs", f"{names.foe} cannot win anything by taking"))
         proof = [*proof, ["nothing_free"]]
     return ways, [], proof
 

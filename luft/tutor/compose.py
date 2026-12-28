@@ -346,10 +346,10 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "harmless_first": (  # the reply they had expected, before she has said that anything is wrong with their move
         "{That,} does not hurt you. Something else does.",
-        "If {he} plays that, you are fine. There is another move, and after that one you are not.",
+        "If {he} plays that, you are fine. {He} has a better one.",
         "You are ready for that one, then. {Foe} has a move you are not ready for.",
-        "With that move nothing happens to you. {He} has something else, though, and that costs you something.",
-        "{That,} would suit you. What if {he} does not play it? There is something better for {him}.",
+        "That one you survive. {He} has something better, though.",
+        "{That,} would suit you. What if {he} does not play it?",
         "That is the answer you hoped for. Look for one you would not like.",
     ),
     "harmless_because": (
@@ -557,7 +557,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "The {piece} is not it.",
         "It is not about the {piece}.",
         "No, something other than the {piece}.",
-        "The {piece} has no part in it.",
+        "It is another piece, not the {piece}.",
     ),
     "which_of_them": (  # "maybe a pawn?", and they have five of them
         "A {piece}, yes. Which one?",
@@ -1052,6 +1052,8 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is an honest answer, and the useful kind.",
         "Then I do not have to tell you.",
         "Good. Then the next one will be easier to see.",
+        "That is what I would have said.",
+        "You saw that without me.",
     ),
     "looked": (  # they have looked at the right side of the board, and it is not clear what had gone wrong the first time
         "That is the question to ask every time.",
@@ -1105,8 +1107,9 @@ LINES: dict[str, tuple[str, ...]] = {
     "your_words": (  # what comes next is a finding they had made themselves, in their own words
         "You put your finger on it yourself.",
         "You told me yourself how it came about.",
-        "How that happened, you knew without me.",
-        "Your own words fit it best.",
+        "You knew how that happened before I did.",
+        "I can use your own words for it.",
+        "You have explained it better than I could.",
     ),
     "second_time": (  # the same thinking error twice on one day, both in the notebook
         "That is the second time today: {about}",
@@ -1137,21 +1140,20 @@ LINES: dict[str, tuple[str, ...]] = {
         "You can stop. Only, nobody is winning this at the moment. Shall we go on?",
         "Is it the position, or are you tired of it? The position is about level.",
     ),
-    "resigned_early": (
-        "{Foe} wins. I would have played on.",
-        "You resigned, so {foe} wins. It was too early for that.",
-        "{Foe} wins. You could have played on.",
-        "The point goes to {foe}, with the game still open.",
-        "You stopped, and {foe} wins. There was still something to play for.",
-        "So {foe} wins, in a position I would have gone on with.",
-        "{Foe} wins. I would have liked to see you play that one out.",
-        "That one goes to {foe}, and the board had not decided it yet.",
+    "resigned_early": (  # she has asked once whether they are sure. Now it is decided, and nobody needs to hear it again
+        "All right. {Foe} wins.",
+        "Then {foe} wins this one.",
+        "The point goes to {foe}, then.",
+        "Then we stop here, and {foe} wins.",
+        "Good. This one goes to {foe}.",
+        "{Foe} wins. What was still in it we can see later.",
+        "Your decision. {Foe} wins.",
     ),
     "aside_sorry": (  # to the person, before the chess goes on; each kind once a game
         "No need to be sorry.",
         "Nothing to be sorry about.",
-        "You need not be sorry here.",
-        "No sorry needed.",
+        "Nothing to apologise for.",
+        "You do not have to be sorry here.",
     ),
     "aside_down": (
         "Leave yourself out of it. We are talking about a move.",
@@ -1313,6 +1315,94 @@ LINES: dict[str, tuple[str, ...]] = {
         "Take your time. Some of them want a clever move and some just want a sensible one.",
         "Your move. Whether there is something in it is the first thing to find out.",
     ),
+    # Hello. How long they were away, and then one thing she remembers. Said once a day, so there have to be many.
+    "hello_first": ("I am Maren. Sit down, the board is set.\nWhat brings you here?", "Come in, sit down. I am Maren.\nWhat brings you to a chess board?"),
+    "hello_again": (
+        "There you are again.",
+        "Back again? Good.",
+        "Again today. I have no objection.",
+        "You again. Sit down.",
+        "Good, you are not done yet.",
+        "I had not put the board away.",
+        "name|{Name}, again. Good.",
+        "evening|One more round before the day is over?",
+        "night|Still awake? So am I.",
+    ),
+    "hello_back": (
+        "There you are.",
+        "Come in, sit down.",
+        "Good to see you.",
+        "Sit down. I have kept your place.",
+        "Here you are. Good.",
+        "The board is set.",
+        "morning|Good morning.",
+        "morning|Good morning. Sit down.",
+        "afternoon|Good afternoon.",
+        "evening|Good evening.",
+        "evening|Good evening. How was the day?",
+        "night|Still up? So am I.",
+        "name|Hello, {name}.",
+        "name|{Name}. Sit down.",
+        "name morning|Good morning, {name}.",
+        "name evening|Good evening, {name}.",
+    ),
+    "hello_days": (
+        "There you are. It has been {n} days.",
+        "{N} days. I was beginning to wonder.",
+        "It has been {n} days. The board has been patient.",
+        "Good to see you. {N} days is a long time.",
+        "{N} days without you. It was quiet here.",
+        "You were away for {n} days. How have you been?",
+        "name|{Name}. It has been {n} days.",
+    ),
+    "hello_long": (
+        "It has been a while. Good that you are back.",
+        "That was a long break. Nothing here has run away.",
+        "{N} days, if I count right. Sit down.",
+        "You are back. I am glad.",
+        "It has been about {weeks} weeks. How have you been?",
+        "There you are. Everything is where you left it.",
+        "name|{Name}. It has been a while.",
+    ),
+    "hello_won": (
+        "You won the last one, against {foe}. {He} has not forgotten it.",
+        "The last game was yours, against {foe}.",
+        "{Foe} would like another game. {He} lost the last one.",
+        "{When} you won against {foe}. I was watching.",
+    ),
+    "hello_lost": (
+        "{Foe} won the last one. You know where to find {him}.",
+        "{Foe} had the last word {when}. That can be changed.",
+        "You still have a game to win back from {foe}.",
+        "{Foe} won {when}. {He} will want to do it again.",
+    ),
+    "hello_drawn": (
+        "The last game with {foe} was a draw. Somebody ought to settle that.",
+        "You and {foe} shared the last one. That is an open question.",
+        "{When} it was a draw with {foe}. I would like to see the next one.",
+    ),
+    "hello_run": (
+        "You have won your last {n} games.",
+        "{N} wins in a row. Somebody will have to stop you.",
+        "The last {n} games were all yours. I am watching with interest.",
+        "{N} in a row you have won. They are talking about it at the club.",
+    ),
+    "hello_lesson": (
+        "The last lesson was about {goal}. Has it come up since?",
+        "We were working on {goal}. Did you meet that in a game?",
+        "In the last lesson we looked at {goal}. What has become of it?",
+        "Did you think of {goal} since the last lesson?",
+    ),
+    "hello_level": (
+        "You play about {n} points better than {when}.",
+        "I have done the sums. That is about {n} points more than {when}.",
+        "By my count you are about {n} points stronger than {when}.",
+    ),
+    "hello_about": (
+        "You told me once: \"{words}.\" Is it still like that?",
+        "\"{Words}.\" That is what you told me {when}. Has it changed?",
+        "{When} you told me: \"{words}.\" How is that now?",
+    ),
     # They found the first move, and the other side has answered.
     "and_now": (
         "And now?",
@@ -1358,14 +1448,18 @@ COST = (
     "{Foe} has an answer to that.",
     "{Foe} has something against that move.",
     "There is a catch, though.",
-    "It runs into something.",
+    "The move runs into something, though.",
     "That one costs you something, though.",
     "{Foe} can make you pay for it.",
     "Something goes wrong after it, though.",
-    "It does not quite hold up.",
+    "The move does not quite hold up.",
     "{Foe} will like that move.",
-    "It lets {foe} in, though.",
-    "But the move does not work.",
+    "That move lets {foe} in, though.",
+    "The move does not work, though.",
+    "There is a hole in it, though.",
+    "It gives {foe} a chance, though.",
+    "The trouble comes with {foe}'s answer.",
+    "{Foe} was hoping for something like that.",
     "~{Foe} has just sat up straight.",
     "~I would have coughed at that one.",
 )
@@ -1385,7 +1479,7 @@ UNEASY = (
     "It helps {foe} more than it helps you.",
     "That makes things easier for {foe}.",
     "You lose no piece, but {foe} is happier now than a move ago.",
-    "It gives something away. Not a piece, but something.",
+    "The move gives something away. Not a piece, but something.",
     "Your position was better before it.",
     "~You can live with that move. You could have lived better.",
     "~That one makes your life harder than it has to be.",
@@ -1478,6 +1572,11 @@ SAME_WAY = {
         "Same as {when}. {Foe}'s {striker} could already take your {victim} on {land}, and you played something else.",
         "You had one like that {when}. {Foe}'s {striker} could take your {victim} on {land}, before your move and after it.",
     ),
+    "before_square": (  # nothing stood where the blow landed
+        "{When}, against {foe}, it was there before your move, too: {foe}'s {striker} could already go to {land}.",
+        "Same as {when}. {Foe}'s {striker} could already go to {land}, and you played something else.",
+        "You had one like that {when}. {Foe}'s {striker} could go to {land}, before your move and after it.",
+    ),
 }
 ABOUT_FIRST = ("One more thing about {first}.", "{First} was not the first of its kind.", "Before we go on, a word about {first}.", "About {first}, one thing.")
 # The move is another one, and the thinking behind it is the same. The words are theirs, from that day (memory.alike).
@@ -1493,11 +1592,11 @@ ECHO = (
     "~We are building a collection. {When}, after {foe}: \"{words}\".",
 )
 ECHO_LATE = (
-    "And {first}? That was {when}, against {foe}, once more. You said then: \"{words}\".",
+    "Behind {first} was the same thought as {when}, against {foe}: \"{words}\".",
     "The thought behind {first} is one I know. {When}, after {foe}: \"{words}\".",
     "One thing about {first}. {When}, against {foe}, you told me: \"{words}\". It fits here, too.",
     "{First} came from the same place as a move against {foe}, {when}. \"{words}\", you said.",
-    "With {first} it was as it was {when}, against {foe}: \"{words}\".",
+    "It was the same with {first} as with a move {when}, against {foe}. You said then: \"{words}\".",
     "\"{words}\", you said {when}, after {foe}. Put {first} next to that.",
 )
 # The word at the end of "why not this move?".
@@ -1612,7 +1711,8 @@ def connect(m, rng, last: list[str] = (), first: str = "") -> str:
 def same_way(m, rng, last: list[str] = (), first: str = "") -> str:
     """The old mistake came about in the same way."""
     c = m.data["cause"]
-    return (f"{pick(filled(ABOUT_FIRST, first=first), list(last), rng)} " if first else "") + _tie(SAME_WAY[c.kind], m, rng, last, **c.words)
+    way = SAME_WAY.get(f"{c.kind}_square" if not c.words["victim"] else c.kind) or SAME_WAY[c.kind]
+    return (f"{pick(filled(ABOUT_FIRST, first=first), list(last), rng)} " if first else "") + _tie(way, m, rng, last, **c.words)
 
 
 def echo(m, rng, last: list[str] = (), first: str = "") -> str:
@@ -1620,8 +1720,8 @@ def echo(m, rng, last: list[str] = (), first: str = "") -> str:
     return _tie(ECHO_LATE if first else ECHO, m, rng, last, words=m.data["quote"], first=first)
 
 
-def _tie(forms, m, rng, last, **more: str) -> str:
-    return pick(filled(forms, when=m.when, foe=m.foe, **more), list(last), rng)
+def _tie(forms, m, rng, recent, /, **more: str) -> str:
+    return pick(filled(forms, when=m.when, foe=m.foe, **more), list(recent), rng)
 
 
 _FILLER = re.compile(r"^(?:(?:so|well|oh|um+|uh+|hm+|yeah|yes|ok(?:ay)?|honestly|i mean|i guess|like|and|but|then|sorry|to be honest|ha(?:ha)?)\b[\s,.…-]*)+", re.I)

@@ -4,15 +4,12 @@ from __future__ import annotations
 
 import chess
 
-from luft.board.model import Fact
-from luft.lessons import cards, plan
+from luft.lessons import plan
 from luft.opponents.roster import EVERYONE
 from luft.scenes import talk
 from luft.scenes.base import Scene, View
-from luft.store import memory
+from luft.tutor import greet
 from luft.tutor.speak import Brief
-
-AWAY = 3  # hours after which coming back deserves a hello
 
 
 class Lobby(Scene):
@@ -26,28 +23,7 @@ class Lobby(Scene):
         await self.room.show()
 
     def greeting(self) -> Brief | None:
-        """What she says when the student comes in. Nothing if they were here a moment ago: then the talk just goes on."""
-        s = self.room.store
-        last = s.value("select max(at) from said")
-        if last and last > s.stamp(hours=-AWAY):
-            return None
-        games = s.value("select count(*) from games where result is not null")
-        waiting = cards.waiting(s)
-        facts, memories = [], []
-        if waiting:
-            facts.append(Fact("due", "due", f"{waiting} of your own positions {'is' if waiting == 1 else 'are'} waiting to be looked at again.", 0))
-        if games:
-            memories += memory.notes(s, "takeaway", 1)
-            last = s.row("select foe from games where result is not null order by id desc limit 1")
-            memories += [m for m in [memory.record(s, last["foe"])] if m]
-        name = self.room.settings["name"]
-        if not games and not s.value("select count(*) from lessons"):
-            job = f"The student has just sat down at your table for the first time.{f' Their name is {name}.' if name else ''} Say who you are in half a sentence and ask what made them come. No list of features."
-            fallback = ("I am Maren. Sit down, the board is set. What brings you here?",)
-        else:
-            job = f"The student is back.{f' Their name is {name}.' if name else ''} One or two short lines to pick up where you left off, using at most one fact or memory. No generic welcome."
-            fallback = ("There you are. The board is set.",)
-        return Brief(act="hello", facts=tuple(facts), memories=tuple(memories), ask=None, words=28, lines=2, job=job, fallback=fallback)
+        return greet.hello(self.room)
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are sitting down with their tutor; no game is running.")

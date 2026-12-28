@@ -50,7 +50,7 @@ SAYS: dict[str, tuple[str, ...]] = {
     "made": (
         "{Last} had made that possible.",
         "Before {last} that was not possible.",
-        "It had only been there since {last}.",
+        "That had only been possible since {last}.",
         "{Foe}'s last move was {last}. Since then it had been possible.",
         "That came with {foe}'s last move, {last}.",
     ),

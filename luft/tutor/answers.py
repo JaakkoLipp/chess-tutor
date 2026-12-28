@@ -27,7 +27,7 @@ no_answer = the student does not give an answer (asks, complains, does not know)
 Judge only whether the two mean the same thing. Casual or misspelled words are fine."""
 
 _DENIES = re.compile(r"\b(?:can ?not|\w+n'?t|not|never|no ?body|nothing|no one|protect\w*|defend\w*|cover\w*|guard\w*|safe)\b", re.I)
-_TAG = re.compile(r",?\s*\b\w+n'?t (?:it|he|she|they|i|you)\b(?=\s*(?:$|[.?!,;]))", re.I)  # "can't it?" denies nothing
+_TAG = re.compile(r",?\s*\b\w+n'?t (?:it|he|she|they|i|you)\b(?=\s*(?:$|[.?!,;]))|\bi (?:\w+ ){0,2}(?:don'?t|do not|didn'?t|did not) (?:\w+ )?(?:want|like|mind|care|feel)\b[^.?!]*", re.I)  # "can't it?" denies nothing, and "I don't want to lose another rook" does not either
 # It falls: said of now, and not of what stood there before their move ("the pawn was free, so I took it").
 _FALLS = re.compile(r"(?<!was )(?<!was just )(?<!looked )(?<!seemed )\b(?:hang(?:s|ing)?|left (?:\w+ ){1,3}hanging|undefended|unprotected|for free|en prise|los(?:e|es|ing)|gone|drops?|falls?|(?:can|could|will|would|gets?|be|being) (?:\w+ ){0,2}?(?:taken|captured|grabbed|won|eaten|snapped))\b", re.I)
 _BOTH = re.compile(r"\b(?:fork\w*|both|two (?:pieces|things)|double|at (?:the same time|once))\b", re.I)
@@ -128,10 +128,22 @@ def by_move(v: Verdict, heard: Heard) -> bool:
     return blow in named or takes and bool(named) and all(m.to_square == blow.to_square for m in named)
 
 
+def _not_the_old_check(v: Verdict, text: str) -> str:
+    """"It was a check from the queen on a5." They tell her about the check they had to answer, and not about what comes next."""
+    if not v.board.is_check():
+        return text
+    landing, given = v.reply.moves[0].to_square if v.reply.moves else None, set(v.board.checkers())
+    return " ".join(s for s in _sentences(text) if "check" not in s.lower() or landing in (there := set(words.read_squares(s))) or not (there & given or _PAST.search(s)))
+
+
+_PAST = re.compile(r"\b(?:was|were|gave|had)\b", re.I)
+
+
 def parts(v: Verdict, text: str) -> Parts:
     board, blow = scene(v)
     if blow is None:
         return Parts()
+    text = _not_the_old_check(v, text)
     hit = set(v.idea.targets) | ({blow.to_square} if board.is_capture(blow) else set())
     squares, spoken = set(words.read_squares(text)), words.read_pieces(text, board, v.board.turn)
     targets, striker, others, stray, safe, gone = squares & hit, blow.from_square in squares, [], "", [], []
@@ -201,7 +213,7 @@ def _sentences(text: str) -> list[str]:
 _WELL = r"^\W*(?:(?:my (?:\w+ )?(?:guess|instinct|feeling|hunch|bet) (?:is|says|would be)|i(?:'d| would) (?:say|guess)|if [^,.?!]{3,48}, |um+|uh+|oh|hm+|er+|so|well|okay|ok|sorry|honestly|i (?:don'?t|do not) (?:know|see(?: it)?)|idk|dunno|no idea|(?:i'?m )?not sure|or|and|then|i guess|i mean)\b[\s,.:\u2026-]*)*"
 _HEDGE = r"(?:(?:maybe|perhaps|possibly|probably|is it|is that|could it be|would it be|it'?s|it is|it must be|might be|about|(?:some|any)thing (?:to do )?(?:with|about))\b\s*)*"
 _PLACE = (rf"(?: (?:right |just |over |out |back |up |down )*(?:(?:on|at|to) [a-h][1-8]|(?:in front of|next to|beside|behind|near|around|by) (?:it|my|his|her|their|the)(?: {_KIND})?|(?:on|at|in|to) (?:the|that|this|my|his|her) (?:\w+ )?(?:side|edge|rim|end|wing|left|right|corner|middle|cent(?:er|re)|back|front)|in front|there))?")
-_BARE = re.compile(rf"{_WELL}{_HEDGE}(?:with |from )?(?:the|that|this|my|his|her|their|an?|some|one of (?:my|his|her|their|the)|(?!that's|it's|what's|let's)\w+'s) (?:other )?{_KIND}s?(?:(?:,| and| or| plus) (?:with |from )?(?:the|that|my|his|her|their|an?) {_KIND}s?)?(?: (?:fork|check|move))?{_PLACE}(?:(?:'s| is|,? that'?s|,? that is) (?:just |kind of |sort of |a bit |a little |maybe )*(?:the one|the problem|in trouble|hanging|loose|weak|in danger|alone|undefended|unprotected)\b[^.?!]{{0,30}})?"
+_BARE = re.compile(rf"{_WELL}{_HEDGE}(?:with |from )?(?:the|that|this|my|his|her|their|an?|some|one of (?:my|his|her|their|the)|(?!that's|it's|what's|let's)\w+'s) (?:other )?{_KIND}s?(?:(?:,| and| or| plus) (?:with |from )?(?:the|that|my|his|her|their|an?) {_KIND}s?)?(?: (?:fork|check|move))?{_PLACE}(?:(?:'s| is|,? that'?s|,? that is) (?:just |kind of |sort of |a bit |a little |maybe )*(?:the one|the problem|in trouble|hanging|loose|weak|in danger|alone|undefended|unprotected|sitting there|out there)\b[^.?!]{{0,30}})?"
                    rf"(?:,? (?:then|maybe|perhaps|right|again|i guess|i think|or something)\b[^.?!]{{0,16}})?(?:,? (?:since|because|cause|but|as(?! well\b)|they|it|he|she) [^.?!]*)?\W*$", re.I)
 # "Maybe he just pushes a pawn at me?", "maybe push the pawn first"
 _PUSH = re.compile(r"\b(?:maybe|perhaps|could (?:he|she|they)|does (?:he|she)|is it|probably|i guess)\b[^.?!]{0,24}?\b(?:push(?:es|ing)? (?:a|the|his|her|their|my|that|some) (?:\w+ )?pawns?|(?:tak(?:e|es|ing)|chas(?:e|es|ing)|hit(?:s|ting)?|kick(?:s|ing)?|attack(?:s|ing)?)\b[^.?!]{0,24}? with (?:a|the|his|her|their) pawn|pawn (?:push|move))\b", re.I)
@@ -233,9 +245,12 @@ def hands(v: Verdict, heard: Heard) -> set[chess.PieceType]:
     """The pieces that do the taking, in their words. "The knight takes" can be one of their own; then it does not count."""
     mine = {v.board.piece_type_at(m.from_square) for x in heard.mentions if re.search(_KIND, heard.text[slice(*x.span)], re.I) for m in x.own_moves}
     text = RETAKES.sub(_before_i, heard.text.replace("\u2019", "'"))  # what they would take back with is their own
-    said = [m.group(1) or m.group(2) for m in _HAND.finditer(text)] + [m.group(1) for m in _HAND_THEN.finditer(text)]
+    said = [m.group(1) or m.group(2) for m in _HAND.finditer(text) if m.group(1) or not _I_DID.search(text[: m.start()])] + [m.group(1) for m in _HAND_THEN.finditer(text)]
     kinds = [(chess.PIECE_NAMES.index(k.lower().rstrip("s")), bool(_BELONGS.match(words))) for words in said for k in re.findall(rf"\b{_KIND}s?\b", words, re.I)]
     return {kind for kind, theirs in kinds if theirs or kind not in mine}
+
+
+_I_DID = re.compile(rf"\b(?:i|we)(?:'d|'ll|'m|'ve)?\b(?:(?!\b(?:he|she|they|it|{_THEIR} \w+)\b)[^.?!;])*$", re.I)  # "I wanted to get at her king with the queen"
 
 
 def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names) -> str:
@@ -349,7 +364,7 @@ _AFTER_ALL_NOT = re.compile(r"^\W*(?:(?:wait|oh|hm+),? )?(?:no\b|(?:but |except 
 def has_it(v: Verdict, heard: Heard, names: Names, shown: bool = False) -> bool:
     """Is the whole answer in their words, whatever else they ask or say with it? "The bishop can just take it, was that ok?"
     One sentence with all of it is enough: "His bishop takes d5. I didn't count that one." """
-    whole = _REPORT.sub("", heard.text.replace("\u2019", "'"))
+    whole = _not_the_old_check(v, _REPORT.sub("", heard.text.replace("\u2019", "'")))
     denies = lambda text: bool(_DENIES.search(_ALONE.sub("", _TAG.sub("", text))))  # noqa: E731
     if v.kind == "missed" or not denies(whole) and wrong_hand(v, hands(v, heard), names):
         return False

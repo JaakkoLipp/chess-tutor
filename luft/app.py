@@ -6,8 +6,10 @@ import asyncio
 import json
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -83,6 +85,18 @@ def _same_origin(ws: WebSocket) -> bool:
     return origin is None or origin.split("://", 1)[-1] == ws.headers.get("host") or origin in os.environ.get("LUFT_ORIGINS", "").split(",")
 
 
+def _clock(zone: str | None) -> None:
+    """Days are counted where the student sits. "Yesterday" and "good evening" would be wrong in a container that runs on UTC."""
+    if not isinstance(zone, str) or zone == os.environ.get("TZ") or not hasattr(time, "tzset"):
+        return
+    try:
+        ZoneInfo(zone)
+    except (KeyError, ValueError, OSError):  # not a place on this earth
+        return
+    os.environ["TZ"] = zone
+    time.tzset()
+
+
 @app.websocket("/ws")
 async def talk(ws: WebSocket) -> None:
     if not _same_origin(ws):
@@ -98,6 +112,7 @@ async def talk(ws: WebSocket) -> None:
         while True:
             msg = json.loads(await ws.receive_text())
             if msg.get("t") == "hello":
+                _clock(msg.get("zone"))
                 await send(r.state())
                 await send({"t": "log", "entries": r.log()})
                 r.spawn(r.hello())

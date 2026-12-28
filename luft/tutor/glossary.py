@@ -49,7 +49,7 @@ ENTRIES = (
             "If you have more than the other side, trade. If you have less, do not. And trade pieces before pawns, because you need a pawn at the end.",
             "Ahead, yes. Each trade makes your extra piece weigh more. Behind, no: you need something left to make trouble with.",
             "Imagine the board with everything traded but your extra piece. That is why you trade when you are ahead, and why you do not when it is the other side's.",
-            "With more, trade. With less, keep things complicated. And when it is level, trade when it is your worse piece for a better one of theirs.",
+            "With more, trade. With less, keep things complicated. And when it is level, look for a trade that gets rid of your worst piece or their best one.",
           ), exact=True),
     Entry("trade", r"\btrad(?:e|es|ing)\b|swap", "When you are ahead, yes: the fewer pieces there are, the more your extra one counts. It also helps when you are being attacked. When you are behind, or when you are the one who attacks, keep the pieces on."),
     Entry("ahead", r"\b(?:i'?m|i am|when|if|being)\b.{0,14}\b(?:ahead|winning|up a)\b|\bconvert\b|\b(?:won|winning) position\b|\bwith an extra (?:piece|pawn|queen|rook|knight|bishop)\b", "When you are ahead, nothing has to happen quickly. Look first at what the other side can still do to you, trade pieces when you can, and then bring a pawn to the other end."),

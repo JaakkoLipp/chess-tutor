@@ -44,6 +44,7 @@ _NO_RETAKE = tuple(hints.fill(t, {"who": "you"}) for t in hints.NO_RETAKE)
 _HIS = re.compile(r"\b(?:his|her|their|theirs|(?!it's|that's|what's|let's)\w+'s)\b", re.I)
 _TAGGED = re.compile(r"(?:\b(?:\w+n't (?:it|he|she|they)|right|yes|yeah|no|huh)|,? is (?:it|that))\W*$", re.I)
 _IS_THAT_IT = re.compile(r"^\W*(?:(?:is|was|isn'?t|wasn'?t) (?:that|it|this)\b.{0,12}\b(?:it|right|correct|the one)|(?:am i|i'?m) right)\W*$", re.I)
+_TELLS = re.compile(r"\b(?:was|were|did|didn['\u2019]?t|wanted|liked|thought|had|got|saw|moved|played|took|because|so i)\b", re.I)
 _SEARCHES = re.compile(r"\b(?:which|what|who|where)\b[^.?!]*\b(?:pieces?|(?:am|did|do|can) i|(?:is|does|can|could) (?:he|she|it)|attack\w*|takes?|hits?|miss\w*|wrong|overrat\w*|protect\w*|defend\w*)\b[^.?!]*\?$", re.I)
 _FINE = re.compile(r"\b(?:enough|fine|good|free|safe|ok(?:ay)?|works?|worked|winning)\b", re.I)
 _TURNS = re.compile(r"\b(?:not|no|never|\w+n't|this time|now|again|before|first|earlier|instead|but|only)\b", re.I)
@@ -394,7 +395,7 @@ class Moment(Scene):
         she has their own words from that day. That a piece was lost before is no link: something else has to be the same, too.
         `named`: she has said a moment ago what the thinking was."""
         room = self.room
-        if self.past or self.game in room.recalled or any(" against " in t for t in room.store.recent(n=40)):
+        if self.past or self.game in room.recalled or memory.just_linked(room.store):
             return ""
         if not closing:
             self.at_the_end = room.rng.random() < 0.6
@@ -444,7 +445,8 @@ class Moment(Scene):
         """"I don't see it. Maybe his knight?" It is no knight, and that much can be said before the next hint."""
         if not heard:
             return ""
-        said = set() if self.missed else answers.hands(self.v, heard)
+        telling = self.stage in ("ask", "probe") and (heard.reasons or _TELLS.search(heard.text))  # why they moved is no guess at what comes
+        said = set() if self.missed or telling else answers.hands(self.v, heard)
         wrong = answers.wrong_hand(self.v, said, self.who) if said else ""
         miss = wrong or self._misses(heard, answers.Answer("none"))
         if not miss or miss in self.halves:

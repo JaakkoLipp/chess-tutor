@@ -59,3 +59,9 @@ def test_short_forms_stand_where_people_say_them():
         said = spoken(line)
         assert not re.search(r"\w+'(?:s|re|ll|m|ve|d)[.,!?;:]", re.sub(r"\b\w*[A-Z}]\w*'s|\{\w+\}'s|\b(?:side|opponent|friend|king|knight|queen|rook|bishop|pawn|piece)'s", "", said)), said
         assert not re.search(r"\b(?:here|there) (?:it|he|she|we|they|you|i)'(?:s|re|m)\b|\b(?:could|would|should) (?:you|we|i|they)'ve\b|\bof (?:it|that)'s\b", said, re.I), said
+
+
+def test_it_can_be_what_was_done():
+    for line in ("The queen that did it is off the board now.", "The one that took it is a bishop.", "The pawn that had protected it is gone."):
+        assert spoken(line) == line
+    assert spoken("I think it is a bishop.") == "I think it's a bishop."

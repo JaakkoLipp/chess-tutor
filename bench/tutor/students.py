@@ -95,7 +95,7 @@ def fits(error: str, x: dict) -> bool:
         case "answered_wrong_threat":
             return blow and not capture and not board.is_check()
         case "no_aim":
-            return x["idea"] == "quiet" and not capture
+            return x["idea"] == "quiet" and not capture and not board.is_check()  # nothing much going on
     return error in signs and (blow or error in ("one_move_threat", "attacked_alone", "traded_without_reason", "weakened_own_king"))
 
 
