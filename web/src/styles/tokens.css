@@ -1,0 +1,98 @@
+/* The two lights of the room. Values with a name in docs/DESIGN.md are copied from there; the rest are derived. */
+
+:root {
+  color-scheme: light;
+
+  --air: #e8edee;
+  --sheet: #f7f9f8;
+  --ink: #12252c;
+  --ink-2: #4a6068;
+  --line: #c6d2d6;
+  --lamp: #b86e0c;
+  --lamp-fill: #e39a2d;
+  --sky: #24708a;
+  --danger: #c8432b;
+  --good: #35735a;
+
+  /* --lamp and --danger reach 3.4:1 and 4.1:1 on --air: fine for large type and lines, too pale for small text. */
+  --lamp-text: #8f5408;
+  --danger-text: #b53a24;
+  --on-lamp: #12252c;
+  --on-sky: #ffffff;
+
+  /* Window light falls in from the left; a moment pulls a cloud over everything but the two pools of light. */
+  --light: #f6f9f8;
+  --shade: #bccacf;
+  --pool: #f1f5f4;
+  --shadow: 18 44 54;
+
+  --square-light: #e6e2d3;
+  --square-dark: #7f9da4;
+  --engraving: #e6e2d3;
+  --coord-on-light: #54747c;
+  --coord-on-dark: #f1efe5;
+  --last: #e39a2d;
+  --hint: #12252c;
+
+  /* Marker inks: a little deeper than the interface colours, so they hold on sand and on fog. */
+  --mark-idea: #d9820f;
+  --mark-danger: #cf3f25;
+  --mark-good: #1f7a56;
+  --mark-you: #1c6f92;
+  --mark-edge: #fbfaf5;
+}
+
+:root[data-light='evening'] {
+  color-scheme: dark;
+
+  --air: #0e1b21;
+  --sheet: #15262d;
+  --ink: #e7eeef;
+  --ink-2: #96abb2;
+  --line: #29404a;
+  --lamp: #f2ae4a;
+  --lamp-fill: #f2ae4a;
+  --sky: #7fc6d9;
+  --danger: #ff8163;
+  --good: #7fc7a0;
+
+  --lamp-text: #f2ae4a;
+  --danger-text: #ff8163;
+  --on-lamp: #12252c;
+  --on-sky: #0e1b21;
+
+  /* The lamp stands on Maren's side of the table. */
+  --light: #1b2c31;
+  --shade: #050b0e;
+  --pool: #14252c;
+  --shadow: 0 0 0;
+
+  --square-light: #cfccbf;
+  --square-dark: #688892;
+  --engraving: #cfccbf;
+  --coord-on-light: #4a6a73;
+  --coord-on-dark: #e6e3d7;
+
+  --mark-idea: #f0982a;
+  --mark-danger: #e2492c;
+  --mark-good: #23865f;
+  --mark-you: #1f7da3;
+}
+
+:root {
+  --serif: 'Newsreader Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, 'Helvetica Neue', Arial, sans-serif;
+
+  --t-1: 0.75rem; /* 12: captions, coordinates */
+  --t-2: 0.84375rem; /* 13.5: secondary */
+  --t-3: 0.9375rem; /* 15: the interface */
+  --t-4: 1.0625rem; /* 17: the transcript */
+  --t-5: 1.3125rem; /* 21: headings */
+  --t-6: 1.6875rem; /* 27: screen titles */
+
+  --quick: 160ms; /* a control answers */
+  --calm: 240ms; /* something on the page changes */
+  --scene: 450ms; /* the room changes */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-both: cubic-bezier(0.45, 0, 0.15, 1);
+}

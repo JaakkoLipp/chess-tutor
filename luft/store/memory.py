@@ -1,0 +1,162 @@
+"""What the tutor remembers about the student.
+
+A memory is a sentence built by code from a stored row, and it keeps the ids of that row. Maren may only mention what is in
+the memories she is handed, and `check` compares her words with them before the student hears anything.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+
+import chess
+
+from luft.opponents.roster import EVERYONE
+from luft.store.db import Store
+
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+# What went wrong, as the end of the sentence "On Tuesday, against Rosa, ...".
+HAPPENED = {
+    "loose": "you left a piece without enough protection",
+    "fork": "one enemy move hit two of your pieces at once",
+    "pin": "a pinned piece could not help you",
+    "skewer": "your bigger piece had to step aside and the one behind it fell",
+    "backrank": "your king was stuck on the back rank",
+    "mate": "your king ran out of squares",
+    "discovered": "a piece stepped aside and the one behind it hit you",
+    "trapped": "one of your pieces had no way out",
+    "defender": "the piece that held your position together was pulled away",
+    "promotion": "you let a pawn run through",
+    "quiet": "your plan did not fit the position",
+}
+
+
+@dataclass(frozen=True)
+class Memory:
+    id: str
+    kind: str  # mistake, count, solved, game, goal, takeaway, homework, trend, about
+    text: str
+    when: str = ""  # "on Tuesday", exactly as it may be said
+    foe: str = ""
+    refs: tuple[int, ...] = ()  # row ids that prove it
+    data: dict = field(default_factory=dict, hash=False, compare=False)
+
+
+def when(at: str | datetime, now: datetime) -> str:
+    """How a person would name that day, in the student's own time zone."""
+    then = datetime.fromisoformat(at) if isinstance(at, str) else at
+    then, today = then.astimezone(now.astimezone().tzinfo), now.astimezone()
+    days = (today.date() - then.date()).days
+    if days <= 0:
+        return "earlier today"
+    if days == 1:
+        return "yesterday"
+    if days < 7:
+        return f"on {DAYS[then.weekday()]}"
+    if days < 14:
+        return "last week"
+    if days < 45:
+        return f"{NUMBERS[min(10, round(days / 7))]} weeks ago"
+    return f"in {MONTHS[then.month - 1]}"
+
+
+def number(n: int) -> str:
+    return NUMBERS[n] if 0 <= n <= 10 else str(n)
+
+
+def _cap(s: str) -> str:
+    return s[:1].upper() + s[1:]
+
+
+def foe_name(foe: str | None) -> str:
+    return EVERYONE[foe].name if foe in EVERYONE else (foe or "")
+
+
+def _mistake(store: Store, row: dict) -> Memory:
+    w, foe = when(row["at"], store.now()), foe_name(row["foe"])
+    against = f", against {foe}," if foe else ","
+    text = f"{_cap(w)}{against} {HAPPENED[row['idea'] or 'quiet']}."
+    board = chess.Board(row["fen"])
+    move = chess.Move.from_uci(row["played"])
+    return Memory(f"m{row['id']}", "mistake", text, w, foe, (row["id"],), {
+        "idea": row["idea"], "family": row["family"], "game": row["game"], "fen": row["fen"], "move_number": board.fullmove_number,
+        "san": board.san(move) if move in board.legal_moves else row["played"], "solved": bool(row["solved"])})
+
+
+def similar(store: Store, idea: str, not_game: int | None = None, limit: int = 1) -> list[Memory]:
+    """Earlier mistakes with the same idea, newest first, from other games than the one on the board."""
+    rows = store.rows(
+        """select m.*, g.foe from mistakes m left join games g on g.id = m.game
+           where m.idea = ? and m.kind = 'allowed' and (m.game is null or m.game is not ?) order by m.at desc limit ?""", idea, not_game, limit)
+    return [_mistake(store, r) for r in rows]
+
+
+def count(store: Store, idea: str, days: int = 30) -> Memory | None:
+    """How often this idea has cost the student something lately. Only worth saying from two games on."""
+    rows = store.rows("select id, game from mistakes where idea=? and kind='allowed' and at >= ? and game is not null", idea, store.stamp(days=-days))
+    games = {r["game"] for r in rows}
+    if len(games) < 2:
+        return None
+    return Memory(f"c-{idea}", "count", f"In the last month this kind of thing decided a moment in {number(len(games))} of your games.",
+                  data={"idea": idea, "games": len(games)}, refs=tuple(r["id"] for r in rows))
+
+
+def record(store: Store, foe: str) -> Memory | None:
+    """The score against one opponent."""
+    rows = store.rows("select id, result from games where foe=? and result is not null order by id", foe)
+    if not rows:
+        return None
+    won, lost = sum(r["result"] == "won" for r in rows), sum(r["result"] == "lost" for r in rows)
+    drawn = len(rows) - won - lost
+    name = foe_name(foe)
+    text = f"Against {name} you have won {number(won)} and lost {number(lost)}" + (f", with {number(drawn)} drawn." if drawn else ".")
+    return Memory(f"r-{foe}", "game", text, foe=name, refs=tuple(r["id"] for r in rows), data={"won": won, "lost": lost, "drawn": drawn, "last": rows[-1]["result"]})
+
+
+def notes(store: Store, kind: str, limit: int = 3) -> list[Memory]:
+    """Goals, takeaways and things the student said about themselves, in their own words."""
+    lead = {"goal": "You said you want to: ", "takeaway": "Your takeaway was: ", "about": "You told me: "}[kind]
+    rows = store.rows("select * from notes where kind=? order by id desc limit ?", kind, limit)
+    return [Memory(f"n{r['id']}", kind, f"{_cap(when(r['at'], store.now()))}: {lead}\"{r['text']}\"", when(r["at"], store.now()), refs=(r["id"],), data={"quote": r["text"]}) for r in rows]
+
+
+# -- checking -----------------------------------------------------------------------------------------------------------
+
+_DAY = re.compile(r"\b(?:on |last |this )?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
+_PAST = re.compile(
+    r"\b(yesterday|earlier today|this morning|last (?:week|time|month|game|session|lesson)|(?:a|one|two|three|four|five|six|\d+) (?:days?|weeks?|months?|games?) ago|"
+    r"the other day|same (?:\w+ ){0,3}(?:as|problem|mistake|thing|story)|(?:once|yet) again|again|(?:second|third|fourth|fifth) time|twice|"
+    r"you (?:always|never|often|usually|tend to|keep)|every time|as before|(?:in|from) (?:your|our) (?:last|previous|earlier)|back when|we (?:saw|talked|worked|looked))\b", re.I)
+_COUNT = re.compile(r"\b(two|three|four|five|six|seven|eight|nine|ten|\d+) (?:of your |of the |of our )?(?:last \w+ )?(games?|times)\b", re.I)
+
+
+def check(text: str, cited: list[Memory], here: str = "") -> list[str]:
+    """Every mention of the past must be covered by a cited memory. Returns reasons, empty when all is well.
+
+    `here` is the opponent of the current game: their name alone is no reference to the past.
+    """
+    problems = []
+    words = " ".join(m.text + " " + m.when for m in cited).lower()
+    for d in _DAY.finditer(text):
+        if d.group(1).lower() not in words:
+            problems.append(f'"{d.group(0)}" is not in any memory you were given')
+    past = _PAST.search(text)
+    if past and not cited:
+        problems.append(f'"{past.group(0)}" talks about the past, but you were given no memory')
+    elif past and cited:
+        said = past.group(0).lower()
+        for dated in ("yesterday", "earlier today", "last week", "weeks ago", "last month"):
+            if dated in said and dated not in words:
+                problems.append(f'"{said}" does not match the day of the memory')
+    for p in EVERYONE.values():
+        if re.search(rf"\b{re.escape(p.name)}\b", text) and p.name != here and not any(m.foe == p.name for m in cited):
+            problems.append(f"nothing you were given mentions {p.name}")
+    for c in _COUNT.finditer(text):
+        n = c.group(1).lower()
+        if c.group(0).lower() not in words and n not in words:
+            problems.append(f'the number in "{c.group(0)}" is not in any memory you were given')
+    return problems

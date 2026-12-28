@@ -1,0 +1,107 @@
+"""A scene is what is happening at the desk right now. The room keeps a stack of them; the top one gets the input."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import chess
+
+from luft.board.model import Fact, Names
+
+if TYPE_CHECKING:
+    from luft.room import Room
+
+
+@dataclass
+class View:
+    """The board as the student should see it."""
+
+    board: chess.Board
+    you: chess.Color
+    movable: str | None = None  # "white", "black", "both" or None
+    frame: str = "game"  # game, whatif, simple, puzzle
+    caption: str = ""
+    last: chess.Move | None = None
+
+
+@dataclass
+class Button:
+    name: str
+    label: str
+    kind: str = "quiet"  # primary or quiet
+    args: dict = field(default_factory=dict)
+
+
+class Scene:
+    name = "lobby"
+    kind = ""  # for transcripts: a scene may want to be told apart from others of the same name
+
+    def __init__(self, room: Room):
+        self.room = room
+
+    async def enter(self) -> None: ...
+    async def resume(self, result: dict) -> None: ...
+    async def leave(self) -> None: ...
+    async def on_move(self, move: chess.Move, ms: int) -> None: ...
+    async def on_say(self, text: str) -> None: ...
+    async def on_act(self, name: str, args: dict) -> bool:
+        """True when the scene has dealt with it."""
+        return False
+
+    def view(self) -> View:
+        return View(chess.Board(), chess.WHITE)
+
+    def buttons(self) -> list[Button]:
+        return []
+
+    def extra(self) -> dict:
+        """More keys for the `state` message."""
+        return {}
+
+    @property
+    def names(self) -> Names:
+        return Names(self.view().you)
+
+    @property
+    def game_id(self) -> int | None:
+        return None
+
+
+# -- drawing: facts to cues. Everything Maren draws comes from a checked fact. ---------------------------------------------
+
+
+def arrow(a: chess.Square, b: chess.Square, tone: str = "idea") -> dict:
+    return {"do": "arrow", "from": chess.square_name(a), "to": chess.square_name(b), "tone": tone}
+
+
+def ring(squares, tone: str = "idea") -> dict:
+    return {"do": "ring", "squares": [chess.square_name(s) for s in squares], "tone": tone}
+
+
+def play(board: chess.Board, move: chess.Move) -> dict:
+    """Slide `move` on the board; `board` is the position before it."""
+    after = board.copy(stack=False)
+    after.push(move)
+    return {"do": "play", "uci": move.uci(), "fen": after.fen()}
+
+
+def place(board: chess.Board, frame: str, caption: str = "") -> dict:
+    return {"do": "set", "fen": board.fen(), "frame": frame, "caption": caption}
+
+
+CLEAR = {"do": "clear"}
+
+
+def draw(facts) -> list[dict]:
+    cues: list[dict] = []
+    for f in facts:
+        cues += [arrow(a, b, f.tone) for a, b in f.arrows]
+        if f.squares:
+            cues.append(ring(f.squares, f.tone))
+    return cues
+
+
+def ladder(facts: list[Fact], level: int) -> tuple[tuple[Fact, ...], tuple[Fact, ...]]:
+    """Split a hint ladder: what may be used at this level, and what must stay secret."""
+    return tuple(f for f in facts if f.reveals <= level), tuple(f for f in facts if f.reveals > level)

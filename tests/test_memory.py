@@ -1,0 +1,39 @@
+from datetime import UTC, datetime, timedelta
+
+from luft.store import memory
+from luft.store.db import Store
+
+NOW = datetime(2026, 12, 24, 18, 0, tzinfo=UTC)  # a Thursday
+FEN = "6k1/5ppp/8/8/8/8/q4PPP/1R4K1 b - - 0 1"
+
+
+def store_with(days_ago: int, idea: str = "backrank", foe: str = "rosa") -> Store:
+    s = Store(":memory:", now=lambda: NOW - timedelta(days=days_ago))
+    g = s.add("games", started=s.stamp(), foe=foe, you="black", result="lost")
+    s.add("mistakes", game=g, ply=40, at=s.stamp(), source="game", fen=FEN, played="a2a1", idea=idea, kind="allowed", family="missed_threat")
+    s.now = lambda: NOW
+    return s
+
+
+def test_names_the_day_like_a_person():
+    said = {0: "earlier today", 1: "yesterday", 2: "on Tuesday", 6: "on Friday", 8: "last week", 21: "three weeks ago", 100: "in September"}
+    for days, words in said.items():
+        assert memory.when(NOW - timedelta(days=days), NOW) == words
+
+
+def test_remembers_the_same_problem_from_another_game():
+    s = store_with(2)
+    [m] = memory.similar(s, "backrank", not_game=99)
+    assert m.text == "On Tuesday, against Rosa, your king was stuck on the back rank."
+    assert memory.similar(s, "fork") == [] and memory.similar(s, "backrank", not_game=1) == []
+
+
+def test_only_lets_true_memories_through():
+    [m] = memory.similar(store_with(2), "backrank")
+    assert memory.check("Same corner your king was stuck in on Tuesday, against Rosa.", [m]) == []
+    assert memory.check("Same problem as on Monday.", [m])
+    assert memory.check("You did this against Pekka, on Tuesday.", [m])
+    assert memory.check("You always do this.", [])
+    assert memory.check("That is the third time.", [])
+    assert memory.check("What does Rosa want?", [], here="Rosa") == []
+    assert memory.check("What were you hoping for?", []) == []

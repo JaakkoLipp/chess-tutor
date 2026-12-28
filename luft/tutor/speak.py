@@ -1,0 +1,179 @@
+"""The language model's second job: put checked facts into Maren's words.
+
+The director writes a `Brief`: what this moment needs, which facts and memories may be used, what must stay secret, and
+true lines composed by code to fall back on. The model writes, code checks every line. A line that says something false,
+gives something away, invents a past, praises for nothing or repeats itself is sent back once with the reasons. If the
+second attempt fails too, the composed line is used. The student never sees an unchecked sentence.
+"""
+
+from __future__ import annotations
+
+import logging
+import random
+from collections import Counter
+from dataclasses import dataclass, field
+
+import chess
+
+from luft.board import claims
+from luft.board.model import Fact, Names
+from luft.store import memory
+from luft.store.memory import Memory
+from luft.tutor import persona, style
+from luft.tutor.llm import LLM
+
+log = logging.getLogger("luft.speak")
+
+MOODS = {
+    "calm": "",
+    "curious": "They are curious. You can take your time.",
+    "unsure": "They are unsure of themselves. Be plain and steady; make the next step small.",
+    "frustrated": "They are frustrated. Slow right down: fewer words, softer, nothing about what went wrong unless the job needs it, and make the next step easy. No comfort phrases.",
+    "tired": "They are tired. Be very short.",
+    "amused": "They are in a good mood. A dry remark is welcome.",
+    "pleased": "They are pleased. Do not add praise; share the moment with one dry word if it fits.",
+}
+
+SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["lines"],
+    "properties": {"lines": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["say", "uses"],
+        "properties": {"say": {"type": "string"}, "uses": {"type": "array", "items": {"type": "string"}, "description": "ids of the facts and memories this line restates"}}}}},
+}
+
+
+@dataclass
+class Brief:
+    act: str  # what kind of line this is; stored with it, and used by the tests
+    job: str  # what the line has to achieve
+    angle: str = "chat"  # which set of angles in persona.py
+    facts: tuple[Fact, ...] = ()
+    memories: tuple[Memory, ...] = ()
+    secret: tuple[Fact, ...] = ()  # must not be given away
+    heard: str = ""  # what the student just said
+    steps: tuple[Fact, ...] = ()  # when showing something: exactly one line per step, in this order
+    fallback: tuple[str, ...] = ()  # true lines composed by code
+    ask: bool | None = None  # True: must end in a question. False: must not ask. None: free
+    praise: str = ""  # why praise is earned here; empty means none
+    words: int = 32  # per line
+    lines: int = 1
+    mood: str = "calm"
+    names: Names = field(default_factory=lambda: Names(chess.WHITE))
+    now: chess.Board | None = None  # the position the student is looking at
+    before: chess.Board | None = None  # the position before their move, if this is about a move
+    after: tuple[chess.Board, ...] = ()  # positions along the line that is being shown
+
+
+@dataclass
+class Said:
+    text: str
+    facts: tuple[Fact, ...] = ()
+    memories: tuple[Memory, ...] = ()
+    step: int | None = None
+    source: str = "model"  # model, second try, composed
+
+
+class Writer:
+    def __init__(self, llm: LLM, seed: int | None = None):
+        self.llm, self.rng = llm, random.Random(seed)
+        self.used: list[str] = []  # angles
+        self.tally: Counter[str] = Counter()
+        self.rejected: list[tuple[str, str, str]] = []  # act, text, reason; kept short, for tuning
+
+    async def write(self, b: Brief, recent: list[str]) -> list[Said]:
+        """The lines for this brief, all checked. `recent` are Maren's latest lines, newest first."""
+        angle = persona.angle(b.angle, self.used, self.rng)
+        trouble: list[str] = []
+        for attempt in ("model", "second try"):
+            out = await self.llm.json(persona.MAREN, self._prompt(b, angle, recent, trouble), SCHEMA, temperature=0.85, max_tokens=120 + 90 * max(b.lines, len(b.steps)))
+            if out is None:
+                break
+            said, trouble = self._check(b, out["lines"], recent)
+            if said is not None:
+                self.tally[attempt] += 1
+                for s in said:
+                    s.source = attempt
+                return said
+        self.tally["composed"] += 1
+        return self._compose(b, recent)
+
+    # -- the question to the model --------------------------------------------------------------------------------------
+
+    def _prompt(self, b: Brief, angle: str, recent: list[str], trouble: list[str]) -> str:
+        parts = []
+        if b.heard:
+            parts.append(f'THE STUDENT JUST SAID: "{b.heard}"')
+        facts = list(b.steps) + [f for f in b.facts if f not in b.steps]
+        parts.append("FACTS (all you know about the board):\n" + ("\n".join(f"[{f.id}] {f.text}" for f in facts) or "none; so say nothing about the position"))
+        if b.memories:
+            parts.append("MEMORIES (all you know about their past; use the same day and names):\n" + "\n".join(f"[{m.id}] {m.text}" for m in b.memories))
+        parts.append(f"YOUR JOB NOW: {b.job}")
+        if b.steps:
+            parts.append(f"You are moving the pieces while you talk. Write exactly {len(b.steps)} lines, one for each of these facts in this order: {', '.join(f.id for f in b.steps)}. Each line says only its own fact.")
+        else:
+            parts.append(f"Write {'one line' if b.lines == 1 else f'one to {b.lines} lines'}.")
+        if (seeds := [q for f in b.facts for q in f.data.get("ask", ())]) and b.ask:
+            parts.append("Questions that would be true and fitting here, only as a starting point; use your own words: " + " / ".join(self.rng.sample(seeds, min(2, len(seeds)))))
+        limits = [f"at most {b.words} words per line, often far fewer"]
+        limits.append("end with exactly one question" if b.ask else "no question" if b.ask is False else "at most one question")
+        limits.append(f"praise is earned, once and without superlatives, because {b.praise}" if b.praise else "no praise of any kind")
+        parts.append("LIMITS: " + "; ".join(limits) + ".")
+        parts.append(f"THIS TIME: {angle}")
+        if MOODS.get(b.mood):
+            parts.append(MOODS[b.mood])
+        if recent:
+            parts.append("YOU SAID THESE LATELY. Do not reuse their openings, phrases or sentence shapes:\n" + "\n".join(f"- {r}" for r in recent[:10]))
+        if trouble:
+            parts.append("YOUR FIRST ATTEMPT CANNOT BE SAID:\n" + "\n".join(f"- {t}" for t in trouble[:6]) + "\nWrite it again, simpler.")
+        return "\n\n".join(parts)
+
+    # -- the checks ------------------------------------------------------------------------------------------------------
+
+    def _check(self, b: Brief, lines: list[dict], recent: list[str]) -> tuple[list[Said] | None, list[str]]:
+        lines = [x for x in lines if x.get("say", "").strip()]
+        trouble: list[str] = []
+        if b.steps and len(lines) != len(b.steps):
+            return None, [f"write exactly {len(b.steps)} lines"]
+        if not lines or len(lines) > max(b.lines, len(b.steps)):
+            return None, [f"write at most {b.lines} lines"]
+        said, seen = [], list(recent)
+        for i, x in enumerate(lines):
+            text = " ".join(x["say"].split()).strip('"').replace(" — ", ", ").replace("—", ", ")
+            text = text[:1].upper() + text[1:]
+            uses = {u.strip("[] ") for u in x["uses"]}
+            facts = (b.steps[i],) if b.steps else tuple(f for f in b.facts if f.id in uses)
+            memories = tuple(m for m in b.memories if m.id in uses)
+            problems = [p.why for p in claims.check(text, self._context(b, i))]
+            problems += memory.check(text, list(b.memories), b.names.foe)
+            questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
+            problems += style.check(text, seen, bool(b.praise), questions, b.words)
+            if problems:
+                trouble += problems
+                for p in problems:
+                    self._note(b.act, text, p)
+            said.append(Said(text, facts, memories, i if b.steps else None))
+            seen.insert(0, text)
+        if b.ask and "?" not in said[-1].text:
+            trouble.append("the last line must be a question")
+            self._note(b.act, said[-1].text, "no question")
+        return (None, trouble) if trouble else (said, [])
+
+    def _context(self, b: Brief, step: int = 0) -> claims.Context:
+        return claims.Context(names=b.names, now=b.after[min(step, len(b.after) - 1)] if b.steps and b.after else b.now, before=b.before,
+                              line=b.after, cited=(*b.facts, *b.steps), secret=b.secret)
+
+    def _note(self, act: str, text: str, why: str) -> None:
+        self.rejected.append((act, text, why))
+        del self.rejected[:-400]
+        log.debug("rejected (%s) %r: %s", act, text, why)
+
+    # -- without a model -------------------------------------------------------------------------------------------------
+
+    def _compose(self, b: Brief, recent: list[str]) -> list[Said]:
+        """True lines written by code. Prefers one that does not repeat what was said lately."""
+        if b.steps:
+            return [Said(f.text, (f,), (), i, "composed") for i, f in enumerate(b.steps)]
+        options = list(b.fallback) or [q for f in b.facts for q in f.data.get("ask", ())] or [f.text for f in b.facts]
+        self.rng.shuffle(options)
+        best = next((o for o in options if not style.repeats(o, recent)), options[0] if options else "Go on.")
+        return [Said(best, tuple(b.facts[:1]), (), None, "composed")]
