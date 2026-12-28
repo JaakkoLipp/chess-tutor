@@ -45,7 +45,8 @@ export interface GameState {
   /** Where the game began, when that is not the usual starting position. */
   start?: string | null;
   moves: PlayedMove[];
-  result?: string | null;
+  /** From the student's side. A short game in a lesson is `stopped`. */
+  result?: 'won' | 'lost' | 'drawn' | 'stopped' | null;
   reason?: string | null;
   /** Your score against this person so far. */
   record?: { won: number; lost: number; drawn: number } | null;

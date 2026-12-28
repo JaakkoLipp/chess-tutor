@@ -94,8 +94,6 @@ ANGLES: dict[str, tuple[str, ...]] = {
         "Be brief and a little dry.",
         "Answer, then hand the turn back.",
         "Answer plainly, no flourish.",
-        "Start in the middle, as people do who know each other.",
-        "Take a word of theirs and turn it over.",
         "One short sentence and a full stop.",
     ),
 }

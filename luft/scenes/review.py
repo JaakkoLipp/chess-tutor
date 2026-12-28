@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import chess
 
@@ -13,8 +14,8 @@ from luft.opponents.roster import EVERYONE
 from luft.scenes import talk
 from luft.scenes.base import CLEAR, Button, Scene, View, place
 from luft.scenes.moment import Moment
-from luft.store import memory
 from luft.store.memory import number
+from luft.tutor import compose
 from luft.tutor.speak import Brief
 
 MOST = 3
@@ -75,18 +76,33 @@ class Review(Scene):
 
     # -- the talk ---------------------------------------------------------------------------------------------------------
 
+    def _line(self, kind: str, **words_: str) -> str:
+        return compose.pick(compose.lines(kind, foe=self.who.foe, **words_), self.room.store.recent(n=80), self.room.rng)
+
+    async def _tell(self, act: str, text: str, facts: tuple[Fact, ...] = (), cues: list | None = None, now: chess.Board | None = None) -> None:
+        await self.room.tell(Brief(act=act, job="", by_hand=True, facts=facts, names=self.who, now=now or self.board_at(self.ply), fallback=(text,)), cues=cues)
+        await self.room.show()
+
     async def enter(self) -> None:
+        """She has her moments, but she asks first which ones the student has."""
         n = len(self.moments)
-        facts = [Fact("result", "result", {"won": f"You won against {self.who.foe}.", "lost": f"{self.who.foe} won.", "drawn": "The game was drawn."}[self.g["result"]], 0)]
-        if self.all:
-            turn = max(self.all, key=lambda r: r["win_before"] - r["win_after"])
-            facts.append(Fact("turn", "moment", f"The biggest change came with your move number {chess.Board(turn['fen']).fullmove_number}.", 0, data={"ply": turn["ply"]}))
-        if n:
-            facts.append(Fact("count", "moment", f"There {'is one moment' if n == 1 else f'are {number(n)} moments'} you want to look at together.", 0))
-        job = "You sit down with them after the game. One sentence about how it went, from the facts, then say how many moments you would like to look at. No list, no judgement of the whole game." if n else "You sit down with them after the game. There was nothing in it that needs talking about. Say so, plainly."
         await self.room.show()
-        await self.room.tell(Brief(act="review", facts=tuple(facts), ask=None, words=30, lines=2, names=self.who, now=self.board_at(self.ply), job=job, fallback=(" ".join(f.text for f in facts),)))
-        await self.room.show()
+        if not n:
+            return await self._tell("review", self._line("no_notes"))
+        text = compose.moments(n, number(n), self.room.rng)
+        await self._tell("review", f"{text}\n{self._line('where_turned')}", (Fact("count", "moment", text, 0),))
+
+    def _theirs(self, text: str) -> dict | None:
+        """The moment they have in mind, if it is one of hers: by its number, or by the move they name."""
+        for r in self.moments:
+            before = chess.Board(r["fen"])
+            n = before.fullmove_number
+            if re.search(rf"\bmove (?:number )?(?:{n}|{number(n)})\b", text, re.I):
+                return r
+            named = {m for x in words.read_moves(text, before) if len(x.own_moves) <= 2 for m in x.own_moves}
+            if named & {chess.Move.from_uci(u) for u in (r["played"], r["better"]) if u}:
+                return r
+        return None
 
     async def _go_on(self) -> None:
         self.at += 1
@@ -102,20 +118,17 @@ class Review(Scene):
         await self._end()
 
     async def _end(self) -> None:
+        """The last word belongs to something the student did or said."""
         self.over = True
-        s = self.room.store
-        facts, job, cues, now = [], "The talk is over. One dry, friendly sentence to end on.", [[CLEAR]], self.board_at(self.ply)
         if self.good:
             self.ply = self.good["ply"] - self.board_at(0).ply() + 1
             now, before = self.board_at(self.ply), self.board_at(self.ply - 1)
-            facts.append(Fact("good", "move", f"Your move number {before.fullmove_number}, {words.say(before, self.moves[self.ply - 1])}, was the one the position needed, and about {number(max(1, round(self.good['share'] / 10)))} in ten at your level find it.", 0, now.fen(), data=self.good))
-            job, cues = "The talk is nearly over. End with the one move of theirs that you wrote down because it was good, from the fact. Then stop.", [[CLEAR, place(now, "game")]]
-        elif keep := memory.notes(s, "takeaway", 1):
-            job = "The talk is over. End with the sentence they took from it, from the memory, and stop."
-            await self.room.tell(Brief(act="review_end", angle="end", memories=tuple(keep), ask=False, words=26, names=self.who, now=now, job=job, fallback=("That is enough for one game.",)))
-            return await self.room.show()
-        await self.room.tell(Brief(act="review_end", angle="end", facts=tuple(facts), ask=False, words=34, lines=2, names=self.who, now=now, job=job, praise="it was a hard move that the position needed" if facts else "", fallback=(facts[0].text if facts else "That is enough for one game.",)), cues=cues)
-        await self.room.show()
+            text = self._line("good_move", n=str(before.fullmove_number), move=words.say(before, self.moves[self.ply - 1]))
+            tens = round(self.good["share"] / 10)
+            text += " " + ("Not one in ten at your level plays it there." if tens < 1 else f"About {number(tens)} in ten at your level {'plays' if tens == 1 else 'play'} it there.")
+            return await self._tell("review_end", text, (Fact("good", "move", text, 0, now.fen(), data=self.good),), [[CLEAR, place(now, "game")]], now)
+        keep = self.room.store.row("select n.text from notes n join mistakes m on n.source = 'mistake ' || m.id where n.kind = 'takeaway' and m.game = ? order by n.id desc limit 1", self.g["id"])
+        await self._tell("review_end", self._line("takeaway", words=keep["text"].rstrip(".")) if keep else self._line("review_end"), cues=[[CLEAR]])
 
     async def resume(self, result: dict) -> None:
         if "solved" in result:
@@ -124,6 +137,13 @@ class Review(Scene):
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are talking about a finished game with their tutor.", self.board_at(self.ply))
+        if self.at < 0 and self.moments and heard.intent not in ("question", "quiet", "goal", "why_not"):
+            if theirs := self._theirs(text):
+                self.moments.remove(theirs)
+                self.moments.insert(0, theirs)
+            if heard.intent != "play_on":
+                await self._tell("review_answer", self._line("mine_too" if theirs else "others"))
+            return await self._go_on()
         if heard.intent == "play_on" or (heard.intent in ("answers", "chat") and len(text.split()) <= 3 and not self.over):
             return await self._go_on()
         await talk.reply(self, heard)

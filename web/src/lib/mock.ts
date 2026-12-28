@@ -258,7 +258,7 @@ export const chapters: { name: string; title: string; events: () => Event[] }[] 
       const all = positions.won;
       const at = (ply: number) => ({
         scene: 'review' as const,
-        game: game(all, { result: '1-0', reason: 'Checkmate' }),
+        game: game(all, { result: 'won', reason: 'Checkmate' }),
         review: { curve: positions.curve, ply, moments: [{ ply: 20, solved: true, id: 1 }, { ply: 30, solved: false, id: 2 }], good: 40 },
         board: { last: squares(all[ply - 1].uci), check: ply === all.length ? ('f8' as Square) : null },
         buttons: [{ name: 'next', label: 'Show me', kind: 'primary' as const }, { name: 'leave', label: 'Leave it for today' }],
@@ -286,7 +286,7 @@ export const chapters: { name: string; title: string; events: () => Event[] }[] 
         1400,
         { student: 'move' },
         room(mate.fen, {
-          game: game(all, { result: '1-0', reason: 'Checkmate', record: { won: 2, lost: 2, drawn: 0 } }),
+          game: game(all, { result: 'won', reason: 'Checkmate', record: { won: 2, lost: 2, drawn: 0 } }),
           board: { last: squares(mate.uci), check: 'f8' },
           mood: 'amused',
           noted: 2,

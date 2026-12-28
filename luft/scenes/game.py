@@ -64,6 +64,7 @@ class Game(Scene):
             self.id, self.rating = row["id"], row["foe_rating"]
             for uci in json.loads(row["moves"]):
                 self.board.push_uci(uci)
+            self.curve = {i: win for i, win in enumerate(json.loads(row["curve"])) if win is not None}
             self.notes = [r["id"] for r in room.store.rows("select id from mistakes where game=? and solved=0", self.id)]
         else:
             self.id = room.store.add("games", started=room.store.stamp(), foe=foe, foe_rating=self.rating, you=chess.COLOR_NAMES[you], start_fen=fen, lesson=lesson)
@@ -159,7 +160,8 @@ class Game(Scene):
         self.curve[board.ply()] = round(lines[0].win)
 
     def _stop(self) -> None:
-        if self.task and not self.task.done():
+        """No more thinking about the old position. The task that ends the game must not cancel itself."""
+        if self.task and not self.task.done() and self.task is not asyncio.current_task():
             self.task.cancel()
         self.task = None
 
@@ -273,13 +275,28 @@ class Game(Scene):
             await self.room.foe_says(self.foe, said)
 
     def _store(self) -> None:
-        self.room.store.set("games", self.id, moves=[m.uci() for m in self.board.move_stack])
+        self.room.store.set("games", self.id, moves=[m.uci() for m in self.board.move_stack], curve=self._line())
+
+    def _line(self) -> list[int | None]:
+        return [self.curve.get(i) for i in range(self.board.ply() + 1)]
+
+    async def _fill_in(self) -> None:
+        """Positions that went by too quickly to be looked at. The curve of a finished game has no holes."""
+        board, moves = self.board.copy(), list(self.board.move_stack)
+        for i in range(len(moves), -1, -1):
+            if self.curve.get(i) is None:
+                win = 50.0 if board.is_game_over() and not board.is_checkmate() else (0.0 if board.is_checkmate() else (await self.room.analyst.lines(board, 1, nodes=60_000))[0].win)
+                self.curve[i] = round(win if board.turn == self.you else 100 - win)
+            if i:
+                board.pop()
+        self.room.store.set("games", self.id, curve=self._line())
 
     async def _finish(self, result: str, reason: str) -> None:
         self._stop()
         self.result, self.reason = result, reason
         s = self.room.store
-        s.set("games", self.id, result=result, reason=reason, ended=s.stamp(), curve=[self.curve.get(i) for i in range(self.board.ply() + 1)])
+        s.set("games", self.id, result=result, reason=reason, ended=s.stamp(), curve=self._line())
+        self.room.spawn(self._fill_in())
         self.notes = [r["id"] for r in s.rows("select id from mistakes where game=? and solved=0 order by win_before - win_after desc", self.id)]
         cards.from_game(s, self.id)
         if self.lesson:
@@ -288,16 +305,19 @@ class Game(Scene):
         level.settle(s)
         if said := banter.line(s, self.foe.id, {"won": "lost", "lost": "won", "drawn": "drawn"}[result], self.room.rng):
             await self.room.foe_says(self.foe, said)
-        foe = self.foe.name
-        text = {"won": f"You won by {reason}.", "drawn": f"The game was drawn: {reason}.", "lost": "You resigned." if reason == "resignation" else f"{foe} won by {reason}."}[result]
-        facts = [Fact("result", "result", text, 0)]
+        rng, recent, one = self.room.rng, s.recent(n=60), len(self.notes) == 1
+        how = self.reason.removeprefix("by ")
+        kind = f"{result}_resigned" if reason == "resignation" else result
+        text = compose.pick(compose.lines(kind, foe=self.foe.name, how=how), recent, rng)
+        facts = [Fact("result", "result", text, 0, data={"result": result, "reason": reason})]
         if self.traps["set"] >= 2:
-            facts.append(Fact("traps", "traps", f"{foe} set {words.number(self.traps['set'])} traps, and you saw {words.number(self.traps['seen']) if self.traps['seen'] else 'none'} of them.", 0, data=self.traps))
+            text += f" {self.foe.name} set {words.number(self.traps['set'])} traps, and you saw {words.number(self.traps['seen']) if self.traps['seen'] else 'none'} of them."
         if self.notes:
-            facts.append(Fact("notes", "notes", compose.moments(len(self.notes), words.number(len(self.notes)), self.room.rng), 0))
+            text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), rng)}\n{compose.pick(compose.lines('shall_we', them='it' if one else 'them'), recent, rng)}"
+        else:
+            text += f" {compose.pick(compose.lines('no_notes'), recent, rng)}"
         await self.room.show()
-        await self.room.tell(Brief(act="game_over", angle="end", facts=tuple(facts), memories=tuple(filter(None, [memory.record(s, self.foe.id)])), ask=None, words=30, lines=2, names=self.who,
-                                   job="The game is over. One or two plain lines: the result as it is, no consolation and no applause, nothing about the position. If there are moments to talk about, offer to look at them together.", fallback=(" ".join(f.text for f in facts),)))
+        await self.room.tell(Brief(act="game_over", job="", by_hand=True, facts=tuple(facts), names=self.who, fallback=(text,)))
         await self.room.show()
 
     # -- talk and buttons -----------------------------------------------------------------------------------------------

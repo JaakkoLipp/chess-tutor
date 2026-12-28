@@ -40,6 +40,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["SIM905", "E501", "E702", "SIM115"]
 
 [tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
 asyncio_mode = "auto"
 testpaths = ["tests"]
 markers = ["slow: needs the models or takes more than a few seconds; run with -m slow"]

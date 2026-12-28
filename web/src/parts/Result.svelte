@@ -3,9 +3,8 @@
   import type { GameState } from '../lib/protocol';
   let { game }: { game: GameState } = $props();
 
-  const won = $derived(game.result === (game.you === 'white' ? '1-0' : '0-1'));
-  const drawn = $derived(game.result === '1/2-1/2');
-  const head = $derived(drawn ? 'A draw' : won ? 'You won' : `${game.foe.name} won`);
+  const won = $derived(game.result === 'won');
+  const head = $derived({ won: 'You won', drawn: 'A draw', lost: `${game.foe.name} won`, stopped: 'Stopped here' }[game.result ?? 'stopped']);
   const count = $derived(Math.ceil(game.moves.length / 2));
 </script>
 

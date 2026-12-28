@@ -31,13 +31,13 @@
   const foe = $derived(you === 'white' ? 'black' : 'white');
   const toMove = $derived(board?.fen.split(' ')[1] === 'b' ? 'black' : 'white');
   const over = $derived(!!game?.result);
-  const won = $derived(!!game && game.result === (you === 'white' ? '1-0' : '0-1'));
+  const won = $derived(game?.result === 'won');
   const moment = $derived(room?.scene === 'moment' || room?.scene === 'explore');
   const review = $derived(room?.review ?? null);
   /** After the game the opponent's strip says how it went. */
   const person = $derived.by(() => {
     if (!game || !review) return game?.foe;
-    const how = game.result === '1/2-1/2' ? 'A draw' : won ? 'You won' : `${game.foe.name} won`;
+    const how = { drawn: 'A draw', won: 'You won', lost: `${game.foe.name} won`, stopped: 'Stopped here' }[game.result ?? 'stopped'];
     return { ...game.foe, line: game.reason ? `${how}. ${game.reason[0].toUpperCase()}${game.reason.slice(1)}.` : `${how}.` };
   });
 
