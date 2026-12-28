@@ -161,6 +161,9 @@ def holds(fact: Fact, claim: list) -> bool:
             return chess.Move.from_uci(args[1]) in old.legal_moves
         case "line_mates":
             return played(chess.Board(fact.data["before"]), args[0]).is_checkmate()
+        case "line_wins":
+            old = chess.Board(fact.data["before"])
+            return balance(played(old, args[0]), old.turn) > balance(old, old.turn)
         case "nothing_free":
             return not free_captures(board)
         case "nothing_free_for":
@@ -171,8 +174,9 @@ def holds(fact: Fact, claim: list) -> bool:
         case "can_check":
             turned = with_turn(board, board.color_at(sq[0]))
             return any(turned.gives_check(m) for m in turned.legal_moves if m.from_square == sq[0])
-        case "ahead":
-            return args[1] == balance(board, COLOURS[args[0]])
+        case "extra":
+            mine, theirs = counts(board, COLOURS[args[0]]), counts(board, not COLOURS[args[0]])
+            return args[1:] == [{k: a[k] - b[k] for k in a if a[k] > b[k]} for a, b in ((mine, theirs), (theirs, mine))]
     raise AssertionError(f"no second opinion on {name}")
 
 
@@ -212,6 +216,7 @@ def test_every_fact_is_proven(ladders):
     checked = 0
     for v, names, facts in ladders:
         for f in facts:
+            assert f.data.get("proof") or f.id == "time", f.text  # the clock is the only thing the board cannot prove
             for claim in f.data.get("proof", []):
                 assert holds(f, claim), (v.board.fen(), v.move.uci(), f.id, f.text, claim)
                 checked += 1
@@ -291,8 +296,11 @@ def test_a_line_is_told_until_it_is_decided():
     line = Line(tuple(map(chess.Move.from_uci, ["b5c7", "e8d8", "c7a8", "d8c8", "e1d2"])), 500)
     facts = line_facts(board, line, Names(chess.BLACK, "Rosa", "she", "her", "her"))
     assert [f.text for f in facts] == [
-        "Rosa's knight to c7, check. It also attacks your rook on a8.", "Your king steps away to d8.",
-        "Rosa's knight takes your rook on a8. You cannot take back.", "After that you have a rook less."] or facts[-1].text == "After that you have a rook less."
+        "Rosa's knight to c7, check. It also attacks your rook on a8.",
+        "Your king steps away to d8.",
+        "Rosa's knight takes your rook on a8.",
+        "After that you have a rook less.",
+    ]
     assert facts[-1].data["count"] is True
 
 
@@ -313,3 +321,16 @@ def test_facts_about_a_position_are_proven(ladders):
                 assert not read_back(f, names), (board.fen(), f.text)
                 for claim in f.data["proof"]:
                     assert holds(f, claim), (board.fen(), f.text, claim)
+
+
+@pytest.mark.parametrize(("fen", "text"), [
+    ("4k3/p7/8/8/8/8/P7/R3K3 w - - 0 1", "You are ahead by a rook."),
+    ("r3k3/pp6/8/8/8/8/P7/4K3 w - - 0 1", "Rosa is ahead by a rook and a pawn."),
+    ("4k1n1/p7/8/8/8/8/P7/R3K3 w - - 0 1", "You have a rook for a knight."),
+    ("r3k3/p7/8/8/8/8/PPP5/4K3 w - - 0 1", "Rosa has a rook for two pawns."),
+    ("4k1n1/p7/8/8/8/8/P7/2B1K3 w - - 0 1", "You have a bishop for a knight."),
+    ("4k3/p7/8/8/8/8/P7/4K3 w - - 0 1", "Both sides have the same material."),
+])
+def test_material_is_told_in_pieces_not_in_points(fen, text):
+    facts = position_facts(chess.Board(fen), NAMES[chess.WHITE])
+    assert next(f.text for f in facts if f.id == "material") == text

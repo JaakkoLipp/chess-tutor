@@ -41,8 +41,14 @@
     line-height: 1.3;
   }
   b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-weight: 600;
     font-size: 1rem;
+  }
+  .title span {
+    flex: none;
   }
   .title span,
   .goal,
@@ -85,13 +91,20 @@
     width: 18px;
   }
   @media (max-width: 640px) {
+    .lesson {
+      column-gap: 14px;
+    }
+    ol {
+      height: auto;
+    }
     li {
-      width: 18px;
+      width: 16px;
     }
     .brief li {
       width: 12px;
     }
-    .brief .step {
+    .step,
+    .title span {
       display: none;
     }
   }

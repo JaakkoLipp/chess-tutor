@@ -12,7 +12,7 @@
 <section class={['result', { won }]} aria-label="Result">
   <p class="head">{head}</p>
   <dl>
-    {#if game.reason}<div><dt>How</dt><dd>{game.reason}</dd></div>{/if}
+    {#if game.reason}<div><dt>How</dt><dd class="how">{game.reason}</dd></div>{/if}
     <div><dt>Moves</dt><dd class="tabular">{count}</dd></div>
     {#if game.record}<div><dt>You and {game.foe.name}</dt><dd class="tabular">{game.record.won} : {game.record.lost}{game.record.drawn ? `, ${game.record.drawn} drawn` : ''}</dd></div>{/if}
     {#if game.traps}<div><dt>Traps you saw</dt><dd class="tabular">{game.traps.seen} of {game.traps.set}</dd></div>{/if}
@@ -45,6 +45,9 @@
   }
   dd {
     font-size: var(--t-3);
+  }
+  .how::first-letter {
+    text-transform: uppercase;
   }
   @keyframes appear {
     from {

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 STOCK = re.compile(
-    r"\b(?:great|good|nice|excellent|solid|fair|interesting|awesome|amazing|wonderful|fantastic|lovely) (?:job|work|move|question|point|try|effort|choice|idea|thinking|catch|eye|start|one|stuff)\b"
+    r"\b(?:great|good|nice|excellent|solid|fair|interesting|awesome|amazing|wonderful|fantastic|lovely) (?:job|work|move|question|point|try|effort|choice|idea|thinking|catch|eye|start|stuff)\b"
     r"|\bwell (?:done|played|spotted)\b|\b(?:exactly|absolutely|certainly|definitely|precisely|perfect|totally)\b[,.!]"
     r"|\blet'?s (?:take a|have a|dive|explore|break|unpack|dig|walk through|see if|look at)\b|\btake a (?:closer|deep|moment|step|second)\b"
     r"|^\s*(?:remember|okay|ok|alright|all right|ah|oh|hmm|indeed|sure|of course|i see|got it)\b[,.!]"
@@ -30,14 +30,17 @@ _CONTRAST = re.compile(r"\b(?:is|was|it'?s|that'?s|are)(?:n'?t| not)\b[^.?!]{0,6
 
 _NOT_THE_FOE = re.compile(r"\b(?:me to (?:do|play|move|answer|reply|take)|my (?:next )?(?:move|reply|turn)|I (?:take|capture|castle|reply)|against me)\b", re.I)
 
+_GUESS = re.compile(r"\b(?:likely|probably|presumably|i (?:guess|suppose|imagine))\b", re.I)
+
 _PIECE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn|piece)(s?)\b", re.I)
 _SQUARE = re.compile(r"\b[a-h][1-8]\b", re.I)
 _NUMBER = re.compile(r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b", re.I)
 _WHO = re.compile(r"\b(?:his|her|their|hers|theirs|he|she|they|him|them|pekka|rosa|tomasz|ines|kwame|birgit|anton|leila|sorin|mei|black|white|the \w+(?=')|\w+'s)\b", re.I)
 _WORD = re.compile(r"[a-z<>']+")
-_DULL = set("a an and as at be but by can do for from had has have if in is it its me my no not of on one or our so that the then there this to up was we were what when where which who will with would you your <p> <s> <n> <w> "
-            # telling what moves on a board takes the same few verbs every time; that is no tic
-            "take takes taken go goes move moves moved play plays played check mate back after before still".split())  # noqa: SIM905
+_DULL = frozenset((
+    "a an and as at be but by can do for from had has have if in is it its me my no not of on one or our so that the then there this to up was we were what when where which who will with would you your <p> <s> <n> <w> "
+    # telling what moves on a board takes the same few verbs every time; that is no tic
+    "take takes taken go goes move moves moved play plays played check mate back after before still").split())
 
 
 def template(text: str) -> list[str]:
@@ -74,7 +77,7 @@ def check(text: str, recent: list[str], praise: bool = False, questions: int = 1
     out = []
     if m := STOCK.search(text):
         out.append(f'"{m.group(0).strip()}" is a stock phrase')
-    if not praise and (m := PRAISE.search(_PRAISE_OK.sub("", text))):
+    if not praise and (m := PRAISE.search(_PRAISE_OK.sub("", text)) or re.match(r"(?:good|fine|nice|lovely|better)\b(?=[.,])", text, re.I)):
         out.append(f'"{m.group(0)}" is praise, and nothing here earned it')
     if "!" in text or _EMOJI.search(text):
         out.append("no exclamation marks and no emoji")
@@ -86,6 +89,8 @@ def check(text: str, recent: list[str], praise: bool = False, questions: int = 1
         out.append(f'"{m.group(0)}": say what it is, not what it is not')
     if m := _NOT_THE_FOE.search(text):
         out.append(f'"{m.group(0)}": you are the tutor beside the board, not the opponent')
+    if m := _GUESS.search(text):
+        out.append(f'"{m.group(0)}": do not guess; say what the facts say or leave it out')
     if phrase := repeats(text, recent):
         out.append(f'you used "{phrase}" recently; open and phrase it differently')
     return out

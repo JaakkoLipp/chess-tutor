@@ -110,8 +110,8 @@ export interface RoomState {
   review?: ReviewState | null;
   tutor: { mood: Mood; busy: boolean };
   buttons: Button[];
-  /** strength 1 = beginner, 0 = faded out */
-  overlays: { threats: Mark[]; weak: Square[]; strength: number };
+  /** What to look out for. strength 1 = beginner, 0 = faded out; `after`: ms the student first looks for themselves. */
+  overlays: { threats: Mark[]; weak: Square[]; strength: number; after?: number };
   noted: number;
 }
 

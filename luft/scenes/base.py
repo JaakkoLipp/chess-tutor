@@ -59,6 +59,10 @@ class Scene:
         """More keys for the `state` message."""
         return {}
 
+    def overlays(self) -> dict:
+        """What is drawn on the board without being asked. Nothing, unless a scene says otherwise."""
+        return {"threats": [], "weak": [], "strength": 0, "after": 0}
+
     @property
     def names(self) -> Names:
         return Names(self.view().you)

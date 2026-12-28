@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import socket
 import sys
 import threading
 import webbrowser
+from pathlib import Path
 
 import uvicorn
-
-from luft import home
 
 
 def lan_address() -> str | None:
@@ -24,7 +24,19 @@ def lan_address() -> str | None:
             return None
 
 
+def read_env(path: Path) -> None:
+    """KEY=value lines from .env. What is already set outside wins."""
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, sign, value = line.partition("=")
+            if sign and not key.lstrip().startswith("#"):
+                os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+
+
 def main() -> None:
+    read_env(Path(".env"))
+    from luft import home  # reads LUFT_HOME, so it comes after .env
+
     p = argparse.ArgumentParser(prog="luft", description="A private chess tutor on your own computer.")
     p.add_argument("--port", type=int, default=8011)
     p.add_argument("--lan", action="store_true", help="also answer other devices in your home network")

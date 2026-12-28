@@ -3,13 +3,18 @@ name = "luft"
 version = "0.1.0"
 description = "A private chess tutor that runs on your own computer and teaches you how to think."
 readme = "README.md"
+license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
 dependencies = [
   "chess>=1.11",
+  "cryptography>=51.0.1",
+  "espeakng-loader>=0.2.4",
   "fastapi>=0.115",
   "httpx>=0.27",
   "numpy>=1.26",
+  "onnx-asr>=0.13.0",
   "onnxruntime>=1.19",
+  "phonemizer>=3.6.0",
   "uvicorn[standard]>=0.30",
 ]
 
@@ -37,3 +42,5 @@ ignore = ["E501", "E702", "SIM115"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = ["slow: needs the models or takes more than a few seconds; run with -m slow"]
+addopts = "-m 'not slow'"

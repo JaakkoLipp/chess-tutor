@@ -43,6 +43,11 @@ def _says(board: chess.Board, move: chess.Move, names: Names) -> str:
     return text
 
 
+def _pieces(pieces: Counter) -> str:
+    """'a rook and two pawns'"""
+    return words.join(f"{'a' if pieces[k] == 1 else words.number(pieces[k])} {chess.piece_name(k)}{'s' if pieces[k] > 1 else ''}" for k in _KINDS if pieces[k])
+
+
 def _verb(names: Names, colour: chess.Color, singular: str, plural: str) -> str:
     return plural if colour == names.you else singular
 
@@ -383,9 +388,6 @@ def _count(before: chess.Board, s: Story) -> Fact:
         gone[chess.PAWN] -= sum(new.values())  # a pawn that became something else is not lost
         return +gone, new
 
-    def said(pieces: Counter) -> str:
-        return words.join(f"{'a' if pieces[k] == 1 else words.number(pieces[k])} {chess.piece_name(k)}{'s' if pieces[k] > 1 else ''}" for k in _KINDS if pieces[k])
-
     (mine, my_new), (theirs, their_new) = balance(names.you), balance(not names.you)
     both = mine & theirs
     lost, got = mine - both, theirs - both
@@ -393,11 +395,11 @@ def _count(before: chess.Board, s: Story) -> Fact:
     if end.is_checkmate():
         text = "That ends the game."
     elif lost and got:
-        text = f"You have given {said(lost)} and got {said(got)} for it."
+        text = f"You have given {_pieces(lost)} and got {_pieces(got)} for it."
     elif lost:
-        text = f"After that you have {said(lost)} less."
+        text = f"After that you have {_pieces(lost)} less."
     elif got:
-        text = f"After that {names.foe} {'have' if names.foe == 'they' else 'has'} {said(got)} less."
+        text = f"After that {names.foe} {'have' if names.foe == 'they' else 'has'} {_pieces(got)} less."
     elif fresh:
         text = f"After that {fresh.pop(0)}."
     elif both:
@@ -451,7 +453,9 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
             took = f"{names.owner(foe)} {chess.piece_name(v.board.piece_type_at(to))}"
             if proof:
                 return f"It takes {took}, and nobody can take back.", [], proof
-            return f"It takes {took}, and that pays off.", [], []
+            if material(own.boards[own.end + 1], you) > material(v.board, you):
+                return f"It takes {took}, and that pays off.", [], [["line_wins", [m.uci() for m in best.moves[: own.end + 1]]]]
+            return _calm(after, names)
         if why:
             return why, arrows, proof
     if story is None or story.idea.id == "quiet" or v.kind != "allowed":
@@ -618,6 +622,20 @@ def line_facts(board: chess.Board, line: Line, names: Names) -> list[Fact]:
     return [*facts, _count(board, story)]
 
 
+def _material(board: chess.Board, names: Names) -> tuple[str, list]:
+    """Who has what the other one has not. Pieces, not points: a rook for a knight is not "two pawns ahead"."""
+    you, foe = names.you, not names.you
+    have = {c: Counter({k: chess.popcount(board.pieces_mask(k, c)) for k in _KINDS}) for c in chess.COLORS}
+    mine, theirs = have[you] - have[foe], have[foe] - have[you]
+    if mine and theirs:
+        text = f"You have {_pieces(mine)} for {_pieces(theirs)}." if material(board, you) >= 0 else f"{_cap(names.foe)} has {_pieces(theirs)} for {_pieces(mine)}."
+    elif mine or theirs:
+        text = f"You are ahead by {_pieces(mine)}." if mine else f"{_cap(names.foe)} is ahead by {_pieces(theirs)}."
+    else:
+        text = "Both sides have the same material."
+    return text, ["extra", chess.COLOR_NAMES[you], *({chess.piece_name(k): n for k, n in c.items()} for c in (mine, theirs))]
+
+
 def position_facts(board: chess.Board, names: Names) -> list[Fact]:
     """Simple true things about a position, most useful first: what hangs, what can be taken, checks, the kings, the count."""
     you, foe, fen = names.you, not names.you, board.fen()
@@ -633,21 +651,19 @@ def position_facts(board: chess.Board, names: Names) -> list[Fact]:
                 a = min(by, key=lambda s: VALUE[board.piece_type_at(s)])
                 add(f"hangs-{_name(sq)}", "danger", f"{_cap(_piece(board, a, names))} attacks {_piece(board, sq, names)}, and nothing protects it.", 3, (sq,), ((a, sq),), tone,
                     ([["attacks", _name(a), _name(sq)], ["no_guard", _name(sq)]]))
-    ahead = sum(VALUE[k] * (chess.popcount(board.pieces_mask(k, you)) - chess.popcount(board.pieces_mask(k, foe))) for k in _KINDS)
-    count = "Both sides have the same material." if not ahead else (
-        f"{'You are' if ahead > 0 else _cap(names.foe) + ' is'} ahead by {words.material(ahead)}." if abs(ahead) <= 9 else
-        f"{'You are' if ahead > 0 else _cap(names.foe) + ' is'} far ahead in material.")
-    add("material", "count", count, 1, proof=[["ahead", chess.COLOR_NAMES[you], ahead]])
+    text, proof = _material(board, names)
+    add("material", "count", text, 1, proof=[proof])
     if board.is_check():
         add("check", "danger", f"{_cap(names.owner(board.turn))} king is in check.", 1, (board.king(board.turn),), tone="danger", proof=[["check"]])
     theirs = board if board.turn == foe else None if board.is_check() else _passed(board)
     if theirs is not None:
-        checks = [m for m in theirs.legal_moves if theirs.gives_check(m)]
-        if not checks:
-            add("no-checks", "danger", f"{_cap(names.foe)} has no check at the moment.", 1, proof=[["no_checks", chess.COLOR_NAMES[foe]]])
-        else:
+        checks = [m for m in theirs.legal_moves if theirs.gives_check(m) and m.promotion in (None, chess.QUEEN)]
+        if not any(theirs.gives_check(m) for m in theirs.legal_moves):
+            add("no-checks", "danger", f"{_cap(names.foe)} cannot give check at the moment.", 1, proof=[["no_checks", chess.COLOR_NAMES[foe]]])
+        elif checks:
             who = sorted({m.from_square for m in checks}, key=lambda s: VALUE[board.piece_type_at(s)])[:2]
-            add("checks", "danger", f"{_cap(names.foe)} could give check with {words.join((_piece(board, s, names) for s in who), 'or')}.", 3, who, proof=[["can_check", _name(s)] for s in who])
+            said = words.join((f"{names.his} {chess.piece_name(board.piece_type_at(s))} on {_name(s)}" for s in who), "or")
+            add("checks", "danger", f"{_cap(names.foe)} could give check with {said}.", 3, who, proof=[["can_check", _name(s)] for s in who])
         if nothing_free(theirs):
             add("safe", "danger", f"{_cap(names.foe)} has nothing to take for free at the moment.", 1, tone="good", proof=[["nothing_free_for", chess.COLOR_NAMES[foe]]])
     for sq in chess.scan_forward(board.occupied_co[you] & ~board.kings & ~board.pawns):

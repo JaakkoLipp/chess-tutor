@@ -1,0 +1,12 @@
+# docker compose up, then open http://localhost:8011
+services:
+  luft:
+    build: .
+    ports: ["8011:8011"]
+    volumes: ["./data:/data"]
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
+    # For the microphone on phones and tablets in your home network, add https:
+    # command: ["--https"]

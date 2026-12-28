@@ -63,7 +63,8 @@ function pull(pts: Point[], width: (t: number) => number, start: number, end: nu
   return { shape: `${line([...one, ...two])}Z`, spine: line(spine), reach: widest * 2 + 0.14, start, end };
 }
 
-export function arrow(from: Square, to: Square, view: Color, tone: Tone): Stroke[] {
+/** `weight` is the breadth of the pen: 1 is her marker, less is a pencil. */
+export function arrow(from: Square, to: Square, view: Color, tone: Tone, weight = 1): Stroke[] {
   const rnd = random(hash(`${from}${to}${tone}`));
   const [a, b] = [centre(from, view), centre(to, view)];
   const way = sub(b, a);
@@ -101,16 +102,16 @@ export function arrow(from: Square, to: Square, view: Color, tone: Tone): Stroke
   const tip = spine[spine.length - 1];
   const dir = unit(sub(tip, spine[spine.length - 4]));
   const side = left(dir);
-  const k = size(way) < 1.5 ? 0.78 : 1;
+  const k = (size(way) < 1.5 ? 0.78 : 1) * (0.35 + 0.65 * weight);
   const [back, half] = (solid ? [0.36, 0.2] : [0.27, 0.235]).map((n) => n * k);
   const [one, two] = [add(add(tip, dir, -back * 1.03), side, half), add(add(tip, dir, -back * 0.97), side, -half * 1.04)];
 
   // The shaft stops inside the head, so that the tip stays sharp.
   const keep = spine.filter((p) => size(sub(tip, p)) > (solid ? back * 0.7 : 0.05));
-  const shaft = pull(keep, (t) => 0.072 + 0.048 * t + 0.006 * w(t), 0, 0.68);
+  const shaft = pull(keep, (t) => weight * (0.072 + 0.048 * t + 0.006 * w(t)), 0, 0.68);
   if (!solid) {
     const barbs = [...bend(one, add(add(one, sub(tip, one), 0.5), side, -0.02), tip, 6), ...bend(tip, add(add(two, sub(tip, two), 0.5), side, 0.02), two, 6).slice(1)];
-    return [shaft, { ...pull(barbs, (t) => 0.085 + 0.034 * Math.sin(Math.PI * t), 0.66, 1), reach: 0.3 }];
+    return [shaft, { ...pull(barbs, (t) => weight * (0.085 + 0.034 * Math.sin(Math.PI * t)), 0.66, 1), reach: 0.3 }];
   }
   const notch = add(tip, dir, -back * 0.76);
   return [shaft, { shape: `${line([tip, one, notch, two])}Z`, spine: line([add(tip, dir, -back - 0.1), add(tip, dir, 0.1)]), reach: 0.7, start: 0.62, end: 1 }];

@@ -22,6 +22,9 @@ FAMILIES = tuple(f["id"] for f in _ALL)
 ERRORS: dict[str, dict] = {e["id"]: e | {"family": f["id"]} for f in _ALL for e in f["errors"]}
 
 
+UNSURE = 1.2  # with a smaller lead than this between two families, one more question is worth it
+
+
 @dataclass
 class Diagnosis:
     """Every witness adds weight to one or more of the twenty errors. A family is as strong as its strongest error."""
@@ -29,6 +32,7 @@ class Diagnosis:
     scores: dict[str, float] = field(default_factory=lambda: dict.fromkeys(ERRORS, 0.0))
     why: list[tuple[str, float, str]] = field(default_factory=list)
     signs: set[str] = field(default_factory=set)  # the errors that the board points to
+    thought: bool = False  # they have said something about how they thought, not only what they wanted
 
     def add(self, error: str, weight: float, why: str) -> None:
         self.scores[error] += weight
@@ -50,9 +54,14 @@ class Diagnosis:
 
     @property
     def lead(self) -> float:
-        """How far ahead the first family is. Below 1.2 it is worth asking one more question."""
+        """How far ahead the first family is."""
         first, second = self.ranked[:2]
         return first[1] - second[1]
+
+    @property
+    def clear(self) -> bool:
+        """Is it worth deciding yet? A close race is not clear, and neither is a wish that nothing on the board backs up."""
+        return self.lead >= UNSURE and (self.thought or self.error in self.signs)
 
 
 # -- the board and the clock ----------------------------------------------------------------------------------------------
@@ -148,6 +157,9 @@ def from_board(d: Diagnosis, v: Verdict, ms: int | None, usual_ms: int | None = 
 
 WITNESS: dict[str, dict[str, float]] = {  # what they say -> what it speaks for, and how loudly
     "attack": {"saw_only_own_attack": 2.4, "one_move_threat": 1.6, "attacked_alone": 1.4, "weakened_own_king": 1.0},
+    "king": {"attacked_alone": 2.0, "saw_only_own_attack": 1.6, "one_move_threat": 0.5},
+    "alone": {"attacked_alone": 3.0},
+    "one_step": {"one_move_threat": 3.0, "saw_only_own_attack": 0.8},
     "free": {"grabbed_material": 3.0},
     "took_back": {"automatic_recapture": 3.0},
     "trade": {"traded_without_reason": 3.0, "miscounted_exchange": 0.8},
@@ -164,16 +176,23 @@ WITNESS: dict[str, dict[str, float]] = {  # what they say -> what it speaks for,
     "aimless": {"no_aim": 3.0, "first_idea_only": 1.2},
     "plan": {"no_aim": 2.0, "weakened_own_king": 2.0, "attacked_alone": 1.6, "one_move_threat": 1.2},
     "first_look": {"first_idea_only": 3.0},
+    "vague": {"first_idea_only": 1.0, "no_aim": 0.8},
     "winning": {"relaxed_when_winning": 3.2},
     "upset": {"rushed_after_setback": 3.2},
 }
 
 
+# These say what they wanted. The other kinds say how they thought, and that is what we are after.
+AIMS = {"attack", "king", "free", "took_back", "trade", "plan", "first_look", "vague"}
+
+
 def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
-    """What the student says, quote by quote. The first reason counts in full, later ones less."""
+    """What the student says, quote by quote. The first reason counts in full, later ones less; how they thought beats what they wanted."""
     quiet = v is not None and v.idea.id == "quiet"
+    thought = [k for k in h.reasons if k not in AIMS]
+    d.thought |= bool(thought) or "first_look" in h.reasons
     for place, (kind, quote) in enumerate(h.reasons.items()):
-        share = (1.0, 0.6, 0.3)[min(place, 2)]
+        share = (1.0, 0.7)[min(thought.index(kind), 1)] if kind in thought else (0.6 if thought else 1.0) * (1.0, 0.6, 0.3)[min(place, 2)]
         for error, weight in WITNESS[kind].items():
             if kind == "attack" and quiet:
                 # Nothing was threatened, so there was no threat to miss: the idea itself was the trouble.
@@ -220,15 +239,33 @@ BETWEEN: dict[frozenset, tuple[str, ...]] = {
 }
 
 
+# When the board points to one particular error, there is a better question than those. None of them says that anything is wrong.
+ABOUT: dict[str, tuple[str, ...]] = {
+    "attacked_alone": ("Which of your pieces were going to help with that?", "Who comes along to the attack?"),
+    "one_move_threat": ("Say {foe} sees it and steps away. Do you like your {piece} where it is then?", "And once {foe} has answered that, what does your {piece} do there?"),
+    "traded_without_reason": ("Who is happier once those two are off the board, you or {foe}?", "What did you like about the swap?"),
+    "moved_the_guard": ("What was the {piece} doing on its old square?", "Did the {piece} have a job where it came from?"),
+    "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?"),
+    "relaxed_when_winning": ("How did the game feel to you just before that move?", "How did you think you were standing?"),
+    "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?"),
+    "grabbed_material": ("How do you think it came to stand there?", "What did you think when you saw it standing there?"),
+    "automatic_recapture": ("Was there anything else on your list at that point?", "Did you look at another move there, or was it clear from the start?"),
+}
+
+
 def question(d: Diagnosis) -> tuple[str, ...]:
-    """What to ask when it is not clear yet which of the two leading families it is."""
-    return BETWEEN[frozenset(name for name, _ in d.ranked[:2])]
+    """What to ask when it is not clear yet: about the error the board points to, or else what tells the two leading families apart."""
+    top = max(d.scores.values())
+    near = sorted((e for e in d.signs if e in ABOUT and d.scores[e] >= top - 2.2), key=lambda e: -d.scores[e])
+    return ABOUT[near[0]] if near else BETWEEN[frozenset(name for name, _ in d.ranked[:2])]
 
 
 # -- the result --------------------------------------------------------------------------------------------------------------
 
 
 def fact(d: Diagnosis) -> Fact:
-    """What Maren may say about how the move came about. It rests on the student's own words, the board and the clock."""
+    """What Maren may say about how the move came about. It rests on the student's own words, the board and the clock.
+    When those do not settle it, she says nothing about the student and only passes on the habit."""
     e = ERRORS[d.error]
-    return Fact("how", "habit", f"{e['about_you']} {e['habit']}", 1, data={"family": d.family, "error": e["id"], "habit": e["habit"], "why": [w for x, _, w in d.why if x == e["id"]]})
+    text = f"{e['about_you']} {e['habit']}" if d.clear else e["habit"]
+    return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": e["habit"], "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})

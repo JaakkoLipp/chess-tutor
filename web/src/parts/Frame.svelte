@@ -88,6 +88,13 @@
     color: var(--hue);
     animation: appear var(--scene);
   }
+  @media (max-width: 640px) {
+    .label {
+      top: -18px;
+      line-height: 16px;
+      font-size: var(--t-1);
+    }
+  }
   @keyframes draw {
     to {
       stroke-dashoffset: 0;

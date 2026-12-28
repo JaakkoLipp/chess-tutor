@@ -67,6 +67,20 @@ DOWNLOADS |= {
     }.items()
 }
 
+# Speech in: NVIDIA Parakeet TDT 0.6B v2 (CC-BY-4.0) as 8-bit ONNX, and Silero (MIT) to tell speech from noise.
+PARAKEET = f"{HF}/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/13288b36e8b7a7e90d46f10cae60d9c5ec7b1d45"
+DOWNLOADS |= {
+    f"parakeet-{name}": Download(f"parakeet/{name}", f"{PARAKEET}/{name}", sha256, mb, "Parakeet, the ears")
+    for name, (mb, sha256) in {
+        "encoder-model.int8.onnx": (636, "4aa078000b297e76b2620d1d07becfb1fd612971845fd3e27fcca35e9114d89d"),
+        "decoder_joint-model.int8.onnx": (10, "097d6c656ab40d266b8030c369a4d836934cb7f3aaea7b8827a37784a1b6ee19"),
+        "nemo128.onnx": (1, "52a876971ab68a567d3654ae5790234601146ca2808381204e00fdc5b99a3c07"),
+        "config.json": (1, "eaab520009b972fb278a2ecdadb80661031aac7d14cda8b23b6a89eefe1ddd1c"),
+        "vocab.txt": (1, "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"),
+    }.items()
+}
+DOWNLOADS["vad"] = Download("silero_vad.onnx", f"{HF}/onnx-community/silero-vad/resolve/e71cae966052b992a7eca6b17738916ce0eca4ec/onnx/model.onnx", "a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808", 3, "Silero, hearing that someone speaks")
+
 
 def fetch(name: str, progress=None) -> Path:
     """Return the local file, downloading it once. The hash is checked before the file is trusted."""

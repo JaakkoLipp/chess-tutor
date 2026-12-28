@@ -1,6 +1,7 @@
 <!-- The desk: board, opponent, Maren. Shows what the store knows and hands every input back to it. -->
 <script lang="ts">
   import Board from '../board/Board.svelte';
+  import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { Desk } from '../lib/desk.svelte';
   import { light } from '../lib/light.svelte';
@@ -37,7 +38,7 @@
   const person = $derived.by(() => {
     if (!game || !review) return game?.foe;
     const how = game.result === '1/2-1/2' ? 'A draw' : won ? 'You won' : `${game.foe.name} won`;
-    return { ...game.foe, line: game.reason ? `${how}. ${game.reason}.` : `${how}.` };
+    return { ...game.foe, line: game.reason ? `${how}. ${game.reason[0].toUpperCase()}${game.reason.slice(1)}.` : `${how}.` };
   });
 
   const frame = $derived.by((): { kind: Kind; label: string } => {
@@ -52,19 +53,33 @@
     return { kind: 'game', label: '' };
   });
 
+  // Threats and weak squares help the eye, but only after the student has looked alone for a while. They leave at the
+  // first touch and the first word, and then the time begins again.
+  const boardId = $derived(room?.board.id);
+  const patience = $derived(room?.scene === 'game' && room.board.movable.color && room.overlays.strength > 0 ? (room.overlays.after ?? 0) : null);
+  let touches = $state(0);
+  let due = $state(false);
+  $effect(() => {
+    void [boardId, touches];
+    due = false;
+    if (patience === null || desk.speaking || desk.busy || desk.away) return;
+    const timer = setTimeout(() => (due = true), patience);
+    return () => clearTimeout(timer);
+  });
   const overlay = $derived.by(() => {
-    const o = room?.overlays;
-    if (!o || !o.strength || desk.away) return undefined;
-    const weak: Mark[] = o.weak.length ? [{ do: 'shade', squares: o.weak, tone: 'danger' }] : [];
-    return { marks: [...weak, ...o.threats], strength: o.strength };
+    if (!due || !room) return undefined;
+    const { threats, weak, strength } = room.overlays;
+    return { marks: [...(weak.length ? [{ do: 'shade', squares: weak, tone: 'danger' } as Mark] : []), ...threats], strength };
   });
 
   const marks = $derived<Mark[]>(desk.pointed ? [...desk.marks, { do: 'ring', squares: [desk.pointed], tone: 'idea' }] : desk.marks);
 
   let portrait = $state<HTMLElement>();
   let sweeps = $state(0);
+  // Only when it happens, not when an old game is looked at again.
+  const cheer = $derived(won && !review);
   $effect(() => {
-    if (won) sweeps++;
+    if (cheer) untrack(() => sweeps++);
   });
 
   // The same question as in the styles below: Maren sits under the board, not beside it.
@@ -117,7 +132,7 @@
     voice={() => desk.player.level()}
     ear={() => desk.mic.level()}
     listening={desk.mic.state === 'listening'}
-    thinking={desk.thinking || desk.mic.state === 'writing'}
+    thinking={desk.busy || desk.mic.state === 'writing'}
     nods={desk.nods + desk.scribbles}
     {sweeps}
     light={light.now + moment}
@@ -144,7 +159,7 @@
     </div>
 
     <Frame kind={frame.kind} label={frame.label}>
-      <Board {board} {marks} {overlay} bind:mine={desk.mine} onmove={(uci, ms) => desk.move(uci, ms)} ontouch={() => desk.touched()} onlanded={(what, inMs) => desk.landed(what, inMs)} />
+      <Board {board} {marks} {overlay} bind:mine={desk.mine} onmove={(uci, ms) => desk.move(uci, ms)} ontouch={() => (touches++, desk.touched())} onlanded={(what, inMs) => desk.landed(what, inMs)} />
     </Frame>
 
     <div class={['bottom', { aside: !review }]}>
@@ -174,9 +189,9 @@
       <div class="text" bind:this={said}>
         {#if (!stacked.current || desk.quiet) && desk.past.length}
           <button class="more" aria-expanded={reading} onclick={() => (reading = !reading)}>{reading ? 'Less' : 'Earlier'}</button>
-          <Transcript lines={desk.past} foe={game?.foe.name} />
+          <Transcript lines={reading ? desk.past : desk.past.filter((l) => l.id >= desk.since)} foe={game?.foe.name} />
         {/if}
-        <div class={['now', { old: desk.old }]}>
+        <div class={['now', { old: desk.old, long: (desk.now?.text.length ?? 0) > 125 }]}>
           {#if desk.now}{#key desk.now.id}<Words line={desk.now} shown={desk.shown} onpoint={(s) => (desk.pointed = s)} />{/key}{/if}
         </div>
       </div>
@@ -344,6 +359,9 @@
     font: 400 var(--words) / 1.3 var(--serif);
     letter-spacing: -0.006em;
   }
+  .now.long {
+    font-size: calc(var(--words) * 0.86);
+  }
   .now :global(p) {
     transition: color 700ms;
   }
@@ -426,9 +444,15 @@
     margin-inline: calc((var(--side) - var(--wide)) / 2);
     translate: calc((var(--board) + var(--gutter)) / -2) 0;
   }
+  .quiet .portrait {
+    --portrait: clamp(110px, 54cqh, 250px);
+  }
   .quiet .now {
     text-align: center;
     text-wrap: balance;
+  }
+  .quiet .answer :global(.choices[data-count='1']) {
+    justify-content: center;
   }
   @keyframes appear {
     from {
@@ -529,6 +553,20 @@
       right: auto;
       padding: 0;
       background: none;
+    }
+  }
+  /* A tall phone has room for a larger Maren and larger words. */
+  @media (max-width: 640px) and (min-height: 800px) {
+    .desk:not(.quiet) {
+      --words: 1.375rem;
+    }
+    .desk:not(.quiet) .side {
+      --portrait: 78px;
+      grid-template-columns: 78px 1fr;
+      column-gap: 16px;
+    }
+    .noted {
+      top: 96px;
     }
   }
   /* A small phone gives the board up a little before it gives up the words. */

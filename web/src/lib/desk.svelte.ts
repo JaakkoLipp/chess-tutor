@@ -40,6 +40,8 @@ export class Desk {
 
   past = $state.raw<Line[]>([]);
   now = $state.raw<Line | null>(null);
+  /** The id of the first line that belongs to this game or lesson; what is older is there, but not in the way. */
+  since = $state(0);
   /** Share of the current line that is on screen, 0 to 1. */
   shown = $state(1);
   /** The game has gone on since this line was said, so it steps back. */
@@ -56,6 +58,8 @@ export class Desk {
   noted = $state(0);
   speaking = $state(false);
   thinking = $state(false);
+  /** Her words are here, her voice is not yet. */
+  private waiting = $state(false);
   /** Set while the student looks at an earlier position: index into game.moves, -1 for the start. */
   looking = $state<number | null>(null);
 
@@ -116,7 +120,9 @@ export class Desk {
   /** The desk is for talking: nothing on the board matters now, so it steps back. */
   quiet = $derived(this.room?.scene === 'lesson' && !this.room.game && this.room.board.frame === 'game' && !this.demo);
 
-  mood: Mood = $derived(this.mic.state === 'listening' ? 'listening' : this.thinking ? 'thinking' : (this.room?.tutor.mood ?? 'calm'));
+  /** She has been asked and has not answered yet. */
+  busy = $derived(this.thinking || this.waiting);
+  mood: Mood = $derived(this.mic.state === 'listening' ? 'listening' : this.busy ? 'thinking' : (this.room?.tutor.mood ?? 'calm'));
   buttons: Button[] = $derived(this.room?.buttons ?? []);
   /** A line is being shown that is not the real position. */
   away = $derived(this.demo !== null || this.looking !== null);
@@ -208,7 +214,8 @@ export class Desk {
       case 'state':
         return this.enter(m);
       case 'tutor':
-        this.thinking = false;
+        // She goes on thinking until the voice is ready and the first word is on the screen (see begin).
+        this.waiting = true;
         return this.player.play(m);
       case 'foe':
         this.foeLine = m.text;
@@ -248,9 +255,10 @@ export class Desk {
       // A new game begins with a clean table: what was said before belongs to the past.
       if (next.game && this.now && !this.speaking) this.past = [...this.past.slice(-80), this.now];
       if (next.game && !this.speaking) this.now = null;
+      this.since = this.lines + (this.speaking ? 0 : 1);
     }
     this.announce(before, next);
-    this.thinking = next.tutor.busy;
+    this.thinking = next.tutor.busy && !this.speaking;
     this.noted = next.noted;
     if (!this.demo) this.returned = false;
     this.room = next;
@@ -286,6 +294,7 @@ export class Desk {
       this.aloud = msg.beats.map((b) => b.text).join(' ');
     }
     this.speaking = true;
+    this.thinking = this.waiting = false;
     this.shown = 0;
     this.speakLine({ who: 'maren', text: msg.beats[beat].text, msg: msg.id });
     if (beat === msg.beats.length - 1) this.chips = msg.chips ?? [];
@@ -325,7 +334,7 @@ export class Desk {
   }
 
   private finish(cut: boolean) {
-    this.speaking = false;
+    this.speaking = this.waiting = false;
     clearTimeout(this.backTimer);
     if (!this.demo) return;
     const back = () => {

@@ -90,12 +90,56 @@
       }
       if (!keepClear) return;
       const words = keepClear.getBoundingClientRect();
-      const hole = [words.left - home.left, words.right - home.left, words.top - home.top, words.bottom - home.top].map(Math.round).join();
-      if (hole === clear) return;
-      clear = hole;
-      hole.split(',').forEach((v, i) => rings.style.setProperty(['--x0', '--x1', '--y0', '--y1'][i], `${v}px`));
+      const goal = [words.left - home.left, words.right - home.left, words.top - home.top, words.bottom - home.top];
+      if (goal.every((v, i) => Math.abs(v - clear[i]) < 0.5)) return;
+      // The edge of the fog moves, it does not jump; only the first time it is simply there.
+      const step = clear[1] ? 0.16 : 1;
+      clear = goal.map((v, i) => (Math.abs(v - clear[i]) < 1 ? v : clear[i] + (v - clear[i]) * step));
+      spread();
+      wide(now);
     }
-    let clear = '';
+
+    // The fog before her words: a soft patch that is rubbed out of the lines. A mask in the styles would do the same,
+    // but then the browser has to paint the whole page again for every breath.
+    let clear = [0, 0, 0, 0]; // left, right, top, bottom of the words
+    let patch = [0, 0, 0, 0]; // x, y, width, height
+    const fog = document.createElement('canvas');
+    const [WIDE, HIGH, COARSE] = [90, 70, 8];
+
+    function spread() {
+      const [left, right, top] = clear;
+      patch = [left - WIDE, top - HIGH, right - left + 2 * WIDE, page.height - top + HIGH];
+      const [w, h] = [Math.ceil(patch[2] / COARSE), Math.max(1, Math.ceil(patch[3] / COARSE))];
+      [fog.width, fog.height] = [w, h];
+      const ctx = fog.getContext('2d')!;
+      const layer = (x: number, y: number, stops: [number, number][]) => {
+        const g = ctx.createLinearGradient(0, 0, x, y);
+        for (const [at, alpha] of stops) g.addColorStop(Math.min(1, at), `rgb(0 0 0 / ${alpha})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      };
+      layer(w, 0, [[0, 0], [WIDE / patch[2], 1], [1 - WIDE / patch[2], 1], [1, 0]]);
+      ctx.globalCompositeOperation = 'destination-in';
+      layer(0, h, [[0, 0], [HIGH / patch[3], 1]]);
+    }
+
+    /** `x`, `y`: where the canvas lies on the page. */
+    function rub(ctx: CanvasRenderingContext2D, x: number, y: number) {
+      if (!keepClear || !patch[2]) return;
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(fog, patch[0] - x, patch[1] - y, patch[2], patch[3]);
+      if (page.width <= 640) {
+        // On a phone the words stand beside her, and everything below them is for the hands.
+        const from = clear[3] - 40 - y;
+        const g = ctx.createLinearGradient(0, from, 0, from + 70);
+        g.addColorStop(0, 'rgb(0 0 0 / 0)');
+        g.addColorStop(1, '#000');
+        ctx.fillStyle = g;
+        ctx.fillRect(-x, from, page.width, page.height);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     /** The far lines, and once in a while the ring that runs across the page. */
     function wide(now: number) {
@@ -119,6 +163,7 @@
           fctx.stroke();
         }
       }
+      rub(fctx, 0, 0);
     }
 
     let frame = 0;
@@ -168,6 +213,7 @@
           nctx.stroke();
         }
       }
+      rub(nctx, centre.x - mid, centre.y - mid);
     }
     const quiet = (now: number) => out.at(now, 0.2) + out.at(now, 0.7) + inward.at(now, 0.2) + inward.at(now, 0.7) < 0.03;
 
@@ -177,43 +223,17 @@
   });
 </script>
 
-<div class={['rings', { hole: keepClear }]} bind:this={rings} aria-hidden="true" bind:clientWidth={page.width} bind:clientHeight={page.height}>
-  <div class="field">
-    <canvas class="far" bind:this={far}></canvas>
-    <canvas class="near" bind:this={near}></canvas>
-  </div>
+<div class="rings" bind:this={rings} aria-hidden="true" bind:clientWidth={page.width} bind:clientHeight={page.height}>
+  <canvas class="far" bind:this={far}></canvas>
+  <canvas class="near" bind:this={near}></canvas>
 </div>
 
 <style>
-  /* Registered, so that the edge of the fog can move and not only jump. */
-  @property --y0 {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 0px;
-  }
   .rings {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-  }
-  /* Two gradients added up leave one soft-edged hole where both are transparent. */
-  .hole {
-    transition: --y0 var(--scene) var(--ease);
-    mask:
-      linear-gradient(90deg, #000 calc(var(--x0) - 90px), transparent var(--x0) var(--x1), #000 calc(var(--x1) + 90px)),
-      linear-gradient(#000 calc(var(--y0) - 70px), transparent var(--y0));
-    mask-composite: add;
-  }
-  .field {
-    position: absolute;
-    inset: 0;
-  }
-  /* On a phone the words stand beside her, and everything below them is for the hands. */
-  @media (max-width: 640px) {
-    .hole .field {
-      mask: linear-gradient(#000 calc(var(--y1) - 40px), transparent calc(var(--y1) + 30px));
-    }
   }
   canvas {
     position: absolute;

@@ -54,6 +54,23 @@ async def simplify(analyst, board: chess.Board, line: Line, idea: Idea) -> Simpl
     return Simple(small.fen(), sure, find_idea(small, sure), gone, _caption(small, gone))
 
 
+def library(idea: str, turn: chess.Color, n: int = 0) -> Simple:
+    """A small position with this idea from our own collection, for when the student's position cannot be reduced.
+
+    It is not their position (`removed` is empty), so do not say it is. A different `n` gives a different position.
+    """
+    placed, moves = _LIBRARY[idea][n % len(_LIBRARY[idea])]
+    board, steps = chess.Board(f"{placed} w - - 0 1"), [chess.Move.from_uci(uci) for uci in moves.split()]
+    if turn == chess.BLACK:
+        board = board.mirror()
+        steps = [chess.Move(chess.square_mirror(m.from_square), chess.square_mirror(m.to_square), m.promotion) for m in steps]
+    end = board.copy(stack=False)
+    for move in steps:
+        end.push(move)
+    line = Line(tuple(steps), mate=(len(steps) + 1) // 2) if end.is_checkmate() else Line(tuple(steps), WON)
+    return Simple(board.fen(), line, find_idea(board, line), (), _LIBRARY_CAPTIONS[n % len(_LIBRARY_CAPTIONS)])
+
+
 def _caption(small: chess.Board, gone: tuple[chess.Square, ...]) -> str:
     n = number(chess.popcount(small.occupied))
     options = (
@@ -186,3 +203,75 @@ def _without(board: chess.Board, gone: chess.Bitboard, check: bool = True) -> ch
     if check and (not small.is_valid() or small.is_check() != board.is_check()):
         return None
     return small
+
+
+# ---------------------------------------------------------------- the collection
+
+WON = 500  # centipawns; every line in the collection wins, and no other move does
+_LIBRARY_CAPTIONS = (
+    "This is another position, a small one, with the same kind of idea in it.",
+    "A different position with only a few pieces, and the same kind of idea.",
+    "Not your game this time, but the same kind of idea with fewer pieces.",
+)
+# White to move. Each one started as a position from a real game and went through simplify() above. The line ends where the
+# idea has paid off. tests/test_simplify.py checks all of them with the engine.
+_LIBRARY: dict[str, tuple[tuple[str, str], ...]] = {
+    "loose": (
+        ("5k2/5pp1/1p6/3n4/2B5/8/8/5K2", "c4d5"),
+        ("5k2/8/1p2p3/3p4/8/b3K3/8/1N6", "b1a3"),
+        ("3r2k1/5pp1/4p3/Q7/8/8/8/6K1", "a5d8"),
+        ("6k1/8/8/8/8/8/3P1PPb/6K1", "g1h2"),
+    ),
+    "fork": (
+        ("5r1k/8/8/8/5N2/6P1/5PK1/8", "f4g6 h8g8 g6f8"),
+        ("3q3k/5p2/7b/4P1N1/8/8/8/6K1", "g5f7 h8g7 f7d8"),
+        ("8/1b3k2/2p1p3/8/8/8/8/3R2K1", "d1d7 f7f6 d7b7"),
+        ("2b1k3/2p5/8/2bp4/8/3Q4/8/4K3", "d3b5 e8d8 b5c5"),
+    ),
+    "pin": (
+        ("6k1/8/8/3r4/B7/8/1P4P1/6K1", "a4b3 g8f8 b3d5"),
+        ("5k2/8/3q4/8/Q1p5/3p4/3B4/6K1", "d2b4 f8e7 b4d6"),
+        ("8/7k/4q2p/8/4N2R/6P1/6K1/8", "e4g5 h7g7 g5e6"),
+    ),
+    "skewer": (
+        ("8/2k3r1/2p5/1p1p4/8/8/Q7/7K", "a2a7 c7d8 a7g7"),
+        ("8/8/8/7R/1K6/P7/2q2k2/8", "h5h2 f2e3 h2c2"),
+        ("8/5B2/8/8/4kPKP/3r4/8/8", "f7g6 e4d5 g6d3"),
+        ("8/8/6R1/8/8/2r2k2/5P2/6K1", "g6g3 f3e4 g3c3"),
+    ),
+    "backrank": (
+        ("r6k/6pp/8/4R3/8/8/8/4R1K1", "e5e8 a8e8 e1e8"),
+        ("6k1/5ppp/8/3r1Q2/8/8/7K/8", "f5c8 d5d8 c8d8"),
+        ("3r2k1/5ppp/8/8/8/8/4r3/3R2K1", "d1d8 e2e8 d8e8"),
+        ("7k/1p3rpp/8/8/8/8/8/3R2K1", "d1d8 f7f8 d8f8"),
+    ),
+    "mate": (
+        ("3qk3/5p2/8/7Q/2B5/8/8/2K5", "h5f7"),
+        ("5r1k/1p4pp/7N/8/8/1Q6/8/2K5", "b3g8 f8g8 h6f7"),
+        ("k3r3/3R4/B7/R7/8/8/K7/8", "a6b7 a8b8 a5a8"),
+        ("k2r4/2Qq4/pP6/8/8/8/8/6K1", "b6b7 a8a7 b7b8q"),
+    ),
+    "discovered": (
+        ("3q2k1/5pp1/8/8/8/3B4/8/3R2K1", "d3h7 g8h7 d1d8"),
+        ("6k1/8/8/8/3q4/3B3P/8/2KR4", "d3h7 g8h7 d1d4"),
+        ("6k1/5p2/3r4/2pN4/8/8/8/3R2K1", "d5e7 g8f8 d1d6"),
+        ("6k1/7p/4p3/8/8/2qBQ3/8/6K1", "d3h7 g8h7 e3c3"),
+    ),
+    "trapped": (
+        ("6k1/5p1q/5Pp1/4P3/8/8/6K1/4R3", "e1h1 h7h1 g2h1"),
+        ("8/p6k/6p1/7p/8/4B1Pr/8/6K1", "g1g2 h3g3 g2g3"),
+        ("8/1p3k2/8/4Br2/3P1P2/6P1/8/6K1", "g3g4 f5e5 d4e5"),
+    ),
+    "defender": (
+        ("3r2k1/8/3q4/8/5Q2/8/8/4R1K1", "e1e8 d8e8 f4d6"),
+        ("2r3k1/8/8/8/4Q3/8/2q5/3R1K2", "d1d8 c8d8 e4c2"),
+        ("6k1/4npp1/5q2/8/8/8/1Q6/4R1K1", "b2f6 g7f6 e1e7"),
+        ("6k1/5pp1/5n1q/8/3B3Q/8/8/4K3", "h4h6 g7h6 d4f6"),
+    ),
+    "promotion": (
+        ("2R5/2P2k2/8/4K3/1n6/5p2/8/5r2", "c8f8 f7f8 c7c8q"),
+        ("8/3P1n2/8/8/2N1kp2/1K6/8/8", "c4d6 f7d6 d7d8q"),
+        ("8/6K1/4k3/6PP/6n1/8/8/8", "h5h6 e6f5 h6h7 f5g5 h7h8q"),
+        ("8/1N1P1p2/2n5/8/8/1k6/8/5K2", "b7a5 c6a5 d7d8q"),
+    ),
+}

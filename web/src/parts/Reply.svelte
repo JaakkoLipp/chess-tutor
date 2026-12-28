@@ -8,7 +8,7 @@
   let { desk }: { desk: Desk } = $props();
 
   let text = $state('');
-  let pressed = 0; // when the finger or key went down; 0 when it is up
+  let pressed = $state(0); // when the finger or key went down; 0 when it is up
 
   /** Nothing is going on: the ways to start something. */
   const doors: Button[] = [
@@ -100,7 +100,7 @@
       <button class={['send', { ready: text.trim() }]} aria-label="Send" tabindex={text.trim() ? 0 : -1}><Icon name="send" size={22} /></button>
     </div>
   </form>
-  <p class="note" role="status">{#if note}<span class="problem">{note}</span>{:else}<span class="keys">Hold <kbd>Space</kbd> to talk</span>{/if}</p>
+  <p class="note" role="status">{#if note}<span class="problem">{note}</span>{:else if listening}<span>{pressed ? 'Let go to send' : 'Stops by itself when you pause'}</span>{:else}<span class="keys">Hold <kbd>Space</kbd> to talk</span>{/if}</p>
 </div>
 
 <style>
@@ -146,9 +146,6 @@
   .choices[data-count='1'] .choice {
     padding-inline: 22px;
   }
-  .choice:hover {
-    background: color-mix(in oklab, var(--line) 78%, transparent);
-  }
   .choice:active,
   .chip:active {
     background: var(--line);
@@ -158,18 +155,12 @@
     background: var(--ink);
     color: var(--air);
   }
-  .choice.primary:hover {
-    background: color-mix(in oklab, var(--ink) 86%, var(--air));
-  }
   .chip {
     padding-inline: 14px;
     background: none;
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sky) 45%, transparent);
     color: var(--sky);
     font-weight: 450;
-  }
-  .chip:hover {
-    background: color-mix(in oklab, var(--sky) 9%, transparent);
   }
   .bar {
     display: flex;
@@ -191,13 +182,13 @@
     user-select: none;
     transition: background-color var(--calm), color var(--calm);
   }
-  .talk:hover {
-    background: color-mix(in oklab, var(--lamp-fill) 90%, var(--ink));
-  }
   .talk.listening,
   .talk.writing {
     background: var(--sky);
     color: var(--on-sky);
+  }
+  .talk.listening :global(path) {
+    fill: currentColor;
   }
   .talk:focus-visible {
     border-radius: 50%;
@@ -261,6 +252,21 @@
   @media not ((hover: hover) and (pointer: fine)) {
     .keys {
       display: none;
+    }
+  }
+  /* Only for pointers that can hover: on a touch screen the colour would stick to the last button. */
+  @media (hover: hover) {
+    .choice:hover {
+      background: color-mix(in oklab, var(--line) 78%, transparent);
+    }
+    .choice.primary:hover {
+      background: color-mix(in oklab, var(--ink) 86%, var(--air));
+    }
+    .chip:hover {
+      background: color-mix(in oklab, var(--sky) 9%, transparent);
+    }
+    .talk:not(.listening, .writing):hover {
+      background: color-mix(in oklab, var(--lamp-fill) 90%, var(--ink));
     }
   }
   @keyframes appear {

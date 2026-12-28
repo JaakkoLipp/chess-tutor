@@ -135,12 +135,12 @@ PIECE_SOUNDS = {
     "bishop": ("bishops", "bishup", "pishop", "bischop"),
     "queen": ("quin", "quine", "queens", "kween"),
     "king": ("keen", "kings", "kin"),
-    "pawn": ("porn", "pond", "pon", "bawn", "paw", "pwn", "pawns", "palm", "pone", "spawn"),
+    "pawn": ("porn", "pond", "pon", "bon", "bawn", "paw", "pwn", "pawns", "palm", "pone", "spawn"),
 }
 SOUND_OF = {heard: piece for piece, sounds in PIECE_SOUNDS.items() for heard in sounds}
 PIECE_WORDS = set(PIECES.values()) | {"pawn"}
 CHESS_WORDS = PIECE_WORDS | {"check", "checkmate", "mate", "castle", "castles", "castled", "takes", "capture", "captures", "fork", "forks", "forked",
-                             "pin", "pinned", "skewer", "loose", "hanging", "defended", "square", "file", "rank", "diagonal", "hint", "blunder"}
+                             "pin", "pinned", "skewer", "attack", "attacks", "loose", "hanging", "defended", "square", "file", "rank", "diagonal", "hint", "blunder"}
 # Words that lead up to a square: "on e5", "takes d5", "rook to a1".
 BEFORE_SQUARE = PIECE_WORDS | {"takes", "take", "took", "to", "on", "from", "at", "onto", "play", "played", "move", "moved", "and", "or", "then", "square", "x"}
 # Words that can follow a finished move, so a sound-alike before them really was a rank.
@@ -214,6 +214,8 @@ def _square_at(low: list[str], i: int, out: list[str], chessy: bool) -> tuple[st
     prev = out[-1].lower() if out else ""
     led = prev in BEFORE_SQUARE
     closed = after in AFTER_SQUARE
+    if w == "before" and not out and nxt == "to":  # "before to attack" is not English
+        return "b4", 1
     if w == "before" and prev in PIECE_WORDS and closed and nxt != "you":
         return "b4", 1
     letter = w if len(w) == 1 and w in "abcdefgh" else FILE_SOUNDS.get(w)
@@ -246,8 +248,10 @@ def _is_piece(low: list[str], i: int, out: list[str]) -> bool:
     def squareish(a: str, b: str) -> bool:
         return bool(re.fullmatch(r"[a-h][1-8]", a)) or (len(a) == 1 and a in "abcdefgh" or a in FILE_SOUNDS) and (b in NUMBER_WORDS or b in "12345678" and b != "")
 
-    if squareish(nxt, after) or (prev == "the" and len(out) > 1 and out[-2].lower() in ("move", "moved", "take")):
+    if squareish(nxt, after) or (prev == "the" and len(out) > 1 and out[-2].lower() in ("move", "moved", "take", "attack")):
         return True
+    if len(nxt) == 1 and nxt in "abcdefgh" and after in ("to", "takes") and squareish(rest[2], _next(low, i, 4)):
+        return True  # "knight b to d2"
     if nxt in ("takes", "to", "on", "from", "x") and (squareish(after, rest[2]) or after in PIECE_WORDS or after in ("my", "your", "his", "her", "the")):
         return nxt == "takes" or squareish(after, rest[2])
     if low[i] in ("night", "nights", "knights", "pawns", "queens", "kings", "bishops", "porn", "pond", "pishop", "bawn"):

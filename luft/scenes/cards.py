@@ -165,7 +165,7 @@ class Cards(Scene):
         idea, there = find_idea(before, mine), find_idea(before, v.best[0])
         past = tuple(memory.similar(self.room.store, task.skill, None, 1)) if task.source == "own" else ()
         if idea.id != "quiet" and idea.gain >= 1:
-            steps = line_facts(before, Line(mine.moves[: idea.ply + 2], mine.cp, mine.mate), self.names)
+            steps = line_facts(before, mine, self.names)
             facts = tuple(f for f in steps if f.id == steps[0].id or f.kind == "count")
             job = "They have found the move. Say in one or two short lines what it does, from the facts. Do not call it anything."
         elif there.id == "quiet" or there.gain < 1:
@@ -240,9 +240,7 @@ class Cards(Scene):
 
     async def _show(self) -> None:
         lines = await self.room.analyst.lines(self.board, 3)
-        best = lines[0]
-        idea = find_idea(self.board, best)
-        steps = line_facts(self.board, Line(best.moves[: max(1, idea.ply + 1)], best.cp, best.mate), self.names)
+        steps = line_facts(self.board, lines[0], self.names)
         self._record(False, None)
         self.done = True
         cues, boards, board = [], [], self.board

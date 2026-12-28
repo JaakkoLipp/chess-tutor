@@ -9,10 +9,11 @@ import time
 
 import chess
 
-from luft.board import words
+from luft.board import overlay, words
 from luft.board.judge import judge
-from luft.board.model import Fact, Names, Verdict
+from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.lessons import cards, level, skills
+from luft.opponents import banter
 from luft.opponents import play as opponents
 from luft.opponents.roster import EVERYONE
 from luft.scenes import talk
@@ -28,6 +29,9 @@ ENDS = {
     chess.Termination.THREEFOLD_REPETITION: "threefold repetition", chess.Termination.SEVENTYFIVE_MOVES: "seventy-five quiet moves",
     chess.Termination.FIVEFOLD_REPETITION: "fivefold repetition",
 }
+
+
+FULL, GONE = 750, 1250  # how well they see threats: overlays are at full strength below the first number and gone above the second
 
 
 class Game(Scene):
@@ -51,6 +55,10 @@ class Game(Scene):
         self.verdict: Verdict | None = None  # on the student's latest move
         self.watched = 0  # how many of their moves she has looked at
         self.slower, self.paced = 1.0, False
+        self.trap = None  # visitors: the idea they are hoping for right now
+        self.traps = {"set": 0, "seen": 0}
+        self.said: set[str] = set()  # what the opponent has remarked on
+        self.balance: list[int] = []  # material after each of the opponent's moves, from the student's side
         if row:
             self.id, self.rating = row["id"], row["foe_rating"]
             for uci in json.loads(row["moves"]):
@@ -97,13 +105,27 @@ class Game(Scene):
         return {"game": {
             "id": self.id, "you": chess.COLOR_NAMES[self.you], "moves": moves, "result": self.result, "reason": self.reason, "start": self.fen,
             "foe": {"id": self.foe.id, "name": self.foe.name, "rating": self.rating, "job": self.foe.job, "line": self.foe.line, "visitor": self.foe.visitor},
-            "record": {k: score.data[k] for k in ("won", "lost", "drawn")} if score else {"won": 0, "lost": 0, "drawn": 0}}}
+            "record": {k: score.data[k] for k in ("won", "lost", "drawn")} if score else {"won": 0, "lost": 0, "drawn": 0}, "traps": self.traps if self.foe.visitor else None}}
+
+    def overlays(self) -> dict:
+        """Your pieces that can be taken, and holes in your camp, while it is your turn. They come later and fainter as you improve."""
+        setting = self.room.settings["overlays"]
+        if setting == "off" or self.result or self.board.turn != self.you:
+            return super().overlays()
+        eyes = (skills.get(self.room.store, "loose").rating + skills.get(self.room.store, "threats").rating) / 2
+        faded = 0.0 if setting == "on" else max(0.0, min(1.0, (eyes - FULL) / (GONE - FULL)))
+        if faded >= 1:
+            return super().overlays()
+        return {"threats": [t.mark() for t in overlay.threats(self.board, self.you)], "weak": [chess.square_name(s) for s in overlay.weak_squares(self.board, self.you)],
+                "strength": round(1 - 0.75 * faded, 2), "after": round(3000 + 15000 * faded)}
 
     # -- the game -------------------------------------------------------------------------------------------------------
 
     async def enter(self) -> None:
         self.room.noted = 0
         await self.room.show()
+        if not self.board.move_stack and (said := banter.hello(self.room.store, self.foe.id, self.room.rng)):
+            await self.room.foe_says(self.foe, said)
         await self._next()
 
     async def resume(self, result: dict) -> None:
@@ -163,6 +185,12 @@ class Game(Scene):
         self.room.spawn(level.learn(self.room.store, self.room.people, before, move, self.rating))
         if v.is_mistake:
             skills.learn(self.room.store, v.idea.id, False, self.room.rating, 0.6)
+        if self.trap:
+            walked_in = v.is_mistake and v.kind == "allowed" and v.idea.id in opponents.SPECIALITY[self.foe.attacks]
+            self.traps["seen"] += not walked_in
+            self.trap = None
+            if not walked_in:
+                skills.learn(self.room.store, self.foe.attacks, True, self.room.rating, 0.6)
         choice = moments.choose(v, common, setting=settings["interrupts"], stops=self.stops, mood=self.room.mood, working_on=self.room.working_on)
         async with self.room.lock:
             if self.room.top is not self or not self.board.move_stack or self.board.peek() != move:
@@ -226,8 +254,22 @@ class Game(Scene):
                 return
             self.board.push(choice.move)
             self._store()
+            if choice.trap:
+                self.trap = choice.trap
+                self.traps["set"] += 1
             await self.room.show()
+            await self._banter(board, choice.move)
             await self._next()
+
+    async def _banter(self, before: chess.Board, move: chess.Move) -> None:
+        """A word across the board when a piece has changed hands for nothing. At most one of each kind per game."""
+        won = VALUE[before.piece_type_at(move.to_square) or chess.PAWN] >= 3 and not self.board.is_attacked_by(self.you, move.to_square)
+        self.balance.append(sum(VALUE[p.piece_type] * (1 if p.color == self.you else -1) for p in self.board.piece_map().values() if p.piece_type != chess.KING))
+        lost = len(self.balance) >= 3 and self.balance[-1] - self.balance[-3] >= 3 and not before.is_capture(move)
+        event = "took" if won and before.is_capture(move) else "ouch" if lost else None
+        if event and event not in self.said and self.room.rng.random() < 0.6 and (said := banter.line(self.room.store, self.foe.id, event, self.room.rng)):
+            self.said.add(event)
+            await self.room.foe_says(self.foe, said)
 
     def _store(self) -> None:
         self.room.store.set("games", self.id, moves=[m.uci() for m in self.board.move_stack])
@@ -243,13 +285,18 @@ class Game(Scene):
             await self.room.show()
             return await self.room.tell(Brief(act="short_game_over", ask=False, words=18, names=self.who, now=self.board, job="The short game is over; you have seen enough. Say so in a few words, without judging it.", fallback=("That is enough. I have seen what I wanted to see.",)))
         level.settle(s)
-        won = {"won": "You won", "lost": f"{self.foe.name} won", "drawn": "The game was drawn"}[result]
-        facts = [Fact("result", "result", f"{won} by {reason}." if result != "drawn" else f"{won}: {reason}.", 0, self.board.fen())]
+        if said := banter.line(s, self.foe.id, {"won": "lost", "lost": "won", "drawn": "drawn"}[result], self.room.rng):
+            await self.room.foe_says(self.foe, said)
+        foe = self.foe.name
+        text = {"won": f"You won by {reason}.", "drawn": f"The game was drawn: {reason}.", "lost": "You resigned." if reason == "resignation" else f"{foe} won by {reason}."}[result]
+        facts = [Fact("result", "result", text, 0)]
+        if self.traps["set"] >= 2:
+            facts.append(Fact("traps", "traps", f"{foe} set {words.number(self.traps['set'])} traps, and you saw {words.number(self.traps['seen']) if self.traps['seen'] else 'none'} of them.", 0, data=self.traps))
         if self.notes:
-            facts.append(Fact("notes", "notes", f"There {'is one moment' if len(self.notes) == 1 else f'are {words.number(len(self.notes))} moments'} from this game in your notebook to talk about.", 0))
+            facts.append(Fact("notes", "notes", compose.moments(len(self.notes), words.number(len(self.notes)), self.room.rng), 0))
         await self.room.show()
-        await self.room.tell(Brief(act="game_over", facts=tuple(facts), memories=tuple(filter(None, [memory.record(s, self.foe.id)])), ask=None, words=30, lines=2, names=self.who, now=self.board, before=self.board,
-                                   job="The game is over. One or two plain lines: the result as it is, no consolation and no applause. If there are moments to talk about, offer to look at them together.", fallback=(" ".join(f.text for f in facts),)))
+        await self.room.tell(Brief(act="game_over", angle="end", facts=tuple(facts), memories=tuple(filter(None, [memory.record(s, self.foe.id)])), ask=None, words=30, lines=2, names=self.who,
+                                   job="The game is over. One or two plain lines: the result as it is, no consolation and no applause, nothing about the position. If there are moments to talk about, offer to look at them together.", fallback=(" ".join(f.text for f in facts),)))
         await self.room.show()
 
     # -- talk and buttons -----------------------------------------------------------------------------------------------

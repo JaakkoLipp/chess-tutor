@@ -33,23 +33,27 @@ MOODS = ("calm", "curious", "unsure", "frustrated", "tired", "amused", "pleased"
 # What a student's explanation can consist of. The names describe the words, not the mistake: whether an attack was a good
 # idea or a line was counted right is for the board to say, in diagnosis.py.
 REASONS = {
-    "attack": "a concrete thing they were going for: attacking, threatening, chasing or trapping a piece, a check, a mate, a fork, getting at the king",
+    "attack": "a concrete thing they were going for: attacking, threatening, chasing or trapping a piece, winning something, a fork",
+    "king": "going after the enemy king: a check, a mate, getting pieces near him",
+    "alone": "asked about the attack: nobody else was helping, it was just that one piece, or they did not think about who could help",
+    "one_step": "asked about their threat: once the opponent has answered it their piece does nothing there, or they had not thought about that",
     "free": "they took something, or wanted to, because it was free, loose, hanging, offered or just standing there",
     "took_back": "they took back because something of theirs had been taken; one takes back, that is what one does",
     "trade": "they wanted to swap pieces, or thought a swap was fine, even, fair or made things simpler",
-    "line": "a sequence of moves they worked out (I take, he takes, then I...), or the point where their looking ahead ended",
-    "expected": "what they expected, hoped or assumed the opponent would do next, or that the opponent would not notice",
+    "line": "a sequence of moves they worked out (I take, he takes, then I...), an answer they saw coming and thought was fine, or the point where their looking ahead ended",
+    "expected": "a certain answer they expected, hoped for or assumed the opponent would give, or that the opponent would not notice",
     "count": "counting attackers, defenders or points on a square; having enough pieces there; being protected enough",
     "lost_track": "in their head a piece stood somewhere else, was still there or was already gone; they got lost or mixed up in the line",
     "in_between": "surprise that the opponent did not take back, did not have to answer, or could ignore their move",
     "unseen": "a certain piece or move of the opponent they did not see, or that came from nowhere",
-    "carried_on": "the opponent's last move seemed unimportant to them, or they went on with something they had already decided on",
+    "carried_on": "the opponent's last move: they noticed it and thought it did nothing, or did not ask what it changed, and went on with what they had already decided",
     "guard": "their own piece had a job, was protecting or holding something, and they forgot; or they only looked at where it was going",
     "fear": "something of the opponent they were afraid of and wanted to stop, protect against or run from",
-    "own_side": "they were only busy with their own ideas and did not look at the other side",
+    "own_side": "they were only busy with their own ideas and did not look at the other side, or did not think about what the opponent would do",
     "aimless": "they did not know what to do, ran out of ideas, nothing was going on, any move would do",
     "plan": "a general aim without a concrete target: space, activity, development, king safety, opening or closing lines, improving a piece, attacking on one side",
-    "first_look": "it looked good, natural or obvious, or it was the first thing they saw; they did not compare it with anything or hardly thought",
+    "first_look": "it was the first thing they saw, it came by itself, they did not compare it with anything or hardly thought",
+    "vague": "only that it looked good, fine, okay, normal or natural, without saying what it was for",
     "winning": "they felt they were already winning, or that it was over, and eased off or wanted to finish",
     "upset": "annoyed, upset, giving up, wanting something back, or still thinking about what had happened before",
 }
@@ -88,11 +92,17 @@ Examples (student -> reasons; intent):
 "i was worried about his rook coming in so i covered it" -> fear "worried about his rook coming in"; explains
 "oh, my queen was needed at home" -> guard "my queen was needed at home"; explains
 "wanted his queen, never noticed the bishop behind it" -> unseen "never noticed the bishop behind it", attack "wanted his queen"; explains
+"just wanted to give check and see" -> king "wanted to give check"; explains
+"which pieces were helping? well only the queen" -> alone "only the queen"; explains
+"hm if she moves away then nothing i guess" -> one_step "if she moves away then nothing"; explains
+"didnt really picture what he would do" -> own_side "didnt really picture what he would do"; explains
 "i was completely in my own world there" -> own_side "completely in my own world"; explains
 "her move didnt look important, i kept to my plan" -> carried_on "her move didnt look important, i kept to my plan"; explains
 "wanted to get my pieces out" -> plan "wanted to get my pieces out"; explains
 "no clue, there was nothing to do" -> aimless "there was nothing to do"; explains
 "idk just played it" -> first_look "just played it"; no_idea
+"looked like a good move" -> vague "looked like a good move"; explains
+"i saw he can take there and that was ok for me" -> line "i saw he can take there and that was ok for me"; explains
 "a rook up, what can go wrong" -> winning "a rook up, what can go wrong"; explains
 "still cross about that pawn" -> upset "still cross about that pawn"; explains
 "no clue what i should be looking for" -> (no reasons); no_idea
@@ -110,6 +120,10 @@ class Heard:
     goal: str = ""
     about_me: str = ""
     mentions: list = field(default_factory=list)  # moves found by luft.board.words, not by the model
+
+
+# "I didn't think about what she would do" expects nothing.
+_NO_THOUGHT = re.compile(r"\b(?:not|n'?t|never|nothing|no)\b.{0,24}\b(?:think|thinking|thought|picture|imagine|consider|look|expect|ask|check)", re.I)
 
 
 def _words(text: str) -> list[str]:
@@ -131,7 +145,8 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
     reasons = {}
     for r in form["reasons"]:
         if said(r["quote"], text):
-            reasons.setdefault(r["kind"], r["quote"])
+            kind = "own_side" if r["kind"] == "expected" and _NO_THOUGHT.search(r["quote"]) else r["kind"]
+            reasons.setdefault(kind, r["quote"])
     return Heard(text, form["intent"], reasons, form["problem"], form["mood"], form["goal"], form["about_me"])
 
 

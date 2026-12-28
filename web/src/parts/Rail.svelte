@@ -10,7 +10,9 @@
   const items = $derived(
     screens.flatMap((s) => {
       if (!s.rail) return [];
-      const running = !!desk.room && !!s.scenes?.includes(desk.room.scene);
+      // Positions and games inside a lesson belong to the lesson.
+      const scene = desk.room?.lesson ? 'lesson' : desk.room?.scene;
+      const running = !!scene && !!s.scenes?.includes(scene);
       return [{ ...s.rail, to: running ? 'desk' : s.path, here: at === s.path || (at === 'desk' && running) }];
     }),
   );

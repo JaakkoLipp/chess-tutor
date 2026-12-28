@@ -30,7 +30,13 @@
 
   const x = (ply: number) => SIDE + (n ? ply / n : 0) * (width - 2 * SIDE);
   const y = (win: number) => SIDE + (1 - win / 100) * (height - 2 * SIDE);
-  const known = $derived(review.curve.flatMap((win, ply) => (win === null || ply > n ? [] : [{ ply, win }])));
+  /** What has been measured. Before the first and after the last of it the line runs on level, as a barograph does. */
+  const known = $derived.by(() => {
+    const list = review.curve.flatMap((win, ply) => (win === null || ply > n ? [] : [{ ply, win }]));
+    if (list.length && list[0].ply > 0) list.unshift({ ply: 0, win: list[0].win });
+    if (list.length && list[list.length - 1].ply < n) list.push({ ply: n, win: list[list.length - 1].win });
+    return list;
+  });
 
   /** Level at every point, so the line never shows a hill that was not there. */
   const line = $derived(
@@ -105,10 +111,7 @@
       {#if hover !== null && hover !== review.ply}<path class="ghost" d="M{x(hover)} 0V{height}" />{/if}
       <path class="here" d="M{x(review.ply)} 0V{height}" />
       {#each review.moments as m (m.id)}<circle class={['moment', { solved: m.solved }]} cx={x(after(m.ply))} cy={y(win(after(m.ply)))} r="4.5" />{/each}
-      {#if review.good !== null}
-        {@const [gx, gy] = [x(after(review.good)), y(win(after(review.good)))]}
-        <path class="good" d="M{gx} {gy - 6}L{gx + 6} {gy}L{gx} {gy + 6}L{gx - 6} {gy}Z" />
-      {/if}
+      {#if review.good !== null}<path class="good" d="M0-6L6 0L0 6L-6 0Z" transform="translate({x(after(review.good))} {y(win(after(review.good)))})" />{/if}
       <circle class="dot" cx={x(review.ply)} cy={y(win(review.ply))} r="4" />
     </svg>
     {#if hover !== null}<span class="name tabular" style:left="{Math.max(34, Math.min(width - 34, x(hover)))}px">{name(hover)}</span>{/if}

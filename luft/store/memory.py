@@ -164,6 +164,8 @@ def check(text: str, cited: list[Memory], here: str = "") -> list[str]:
         for dated in ("yesterday", "earlier today", "last week", "weeks ago", "last month"):
             if dated in said and dated not in words:
                 problems.append(f'"{said}" does not match the day of the memory')
+    if m := re.search(r"\bsame (?:habit|reason|thinking|thought|way of thinking)\b", text, re.I):
+        problems.append(f'"{m.group(0)}": the memory says what happened, not how they thought')
     for p in EVERYONE.values():
         if re.search(rf"\b{re.escape(p.name)}\b", text) and p.name != here and not any(m.foe == p.name for m in cited):
             problems.append(f"nothing you were given mentions {p.name}")

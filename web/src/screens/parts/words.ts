@@ -1,0 +1,29 @@
+/** Small pieces of plain English that several screens need. */
+
+import type { ClubPerson, Game, Homework } from '../../lib/api';
+
+const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** Numbers up to ten are words, as in a book. */
+export const number = (n: number) => NUMBERS[n] ?? String(n);
+export const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
+export const count = (n: number, one: string, many = `${one}s`) => `${n ? number(n) : 'no'} ${n === 1 ? one : many}`;
+
+export function outcome(g: Game): string {
+  if (!g.result) return `Unfinished, at move ${g.moves}`;
+  if (g.result === 'stopped') return `Stopped ${g.reason ?? ''}`.trim();
+  const how = g.reason === 'checkmate' || g.reason === 'resignation' ? ` by ${g.reason}` : g.reason ? ` (${g.reason})` : '';
+  return `${{ won: 'Won', lost: 'Lost', drawn: 'A draw' }[g.result]}${how}, ${count(g.moves, 'move')}`;
+}
+
+export function score(r: ClubPerson['record']): string {
+  if (!r) return 'You have not played each other yet.';
+  const parts = [r.won && `won ${number(r.won)}`, r.lost && `lost ${number(r.lost)}`, r.drawn && `drawn ${number(r.drawn)}`].filter(Boolean) as string[];
+  return `You have ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}.`;
+}
+
+export function progress(h: Homework): string {
+  if (h.kind === 'game') return h.done >= h.target ? 'Played.' : 'Not played yet.';
+  if (h.done >= h.target) return `Done, ${h.target === 1 ? 'it is' : `all ${number(h.target)} are`} solved.`;
+  return h.done ? `${cap(number(h.done))} of ${number(h.target)} solved.` : 'None solved yet.';
+}

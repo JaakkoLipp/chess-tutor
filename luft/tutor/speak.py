@@ -57,6 +57,8 @@ class Brief:
     steps: tuple[Fact, ...] = ()  # when showing something: exactly one line per step, in this order
     fallback: tuple[str, ...] = ()  # true lines composed by code
     ask: bool | None = None  # True: must end in a question. False: must not ask. None: free
+    must: tuple[str, ...] = ()  # ids of facts of which at least one has to be used
+    like: str = ""  # a line in the right tone, never to be copied
     praise: str = ""  # why praise is earned here; empty means none
     words: int = 32  # per line
     lines: int = 1  # at most
@@ -66,6 +68,7 @@ class Brief:
     now: chess.Board | None = None  # the position the student is looking at
     before: chess.Board | None = None  # the position before their move, if this is about a move
     after: tuple[chess.Board, ...] = ()  # positions along the line that is being shown
+    then: chess.Board | None = None  # the position the last line is about, when that is another one
 
 
 @dataclass
@@ -120,6 +123,10 @@ class Writer:
             parts.append(f"Write {'one line' if b.lines == 1 else f'exactly {b.lines} lines' if b.exactly else f'one to {b.lines} lines'}.")
         if (seeds := [q for f in b.facts for q in f.data.get("ask", ())]) and b.ask:
             parts.append("Questions that would be true and fitting here, only as a starting point; use your own words: " + " / ".join(self.rng.sample(seeds, min(2, len(seeds)))))
+        if like := b.like or (self.rng.choice(b.fallback) if len(b.fallback) >= 4 else ""):
+            parts.append(f"One way to put it, only for the tone; do not copy it: {like}")
+        if len(b.must) == 1:
+            parts.append(f"Use the fact [{b.must[0]}] in any case.")
         limits = [f"at most {b.words} words per line, often far fewer"]
         limits.append("end with exactly one question" if b.ask else "no question" if b.ask is False else "at most one question")
         limits.append(f"praise is earned, once and without superlatives, because {b.praise}" if b.praise else "no praise of any kind")
@@ -149,7 +156,7 @@ class Writer:
             uses = {u.strip("[] ") for u in x["uses"]}
             facts = (b.steps[i],) if b.steps else tuple(f for f in b.facts if f.id in uses)
             memories = tuple(m for m in b.memories if m.id in uses)
-            problems = [p.why for p in claims.check(text, self._context(b, i))]
+            problems = [p.why for p in claims.check(text, self._context(b, i, last=0 < i == len(lines) - 1))]
             problems += memory.check(text, list(b.memories), b.names.foe)
             questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
             problems += style.check(text, seen, bool(b.praise), questions, b.words)
@@ -161,13 +168,16 @@ class Writer:
                     self._note(b.act, text, p)
             said.append(Said(text, facts, memories, i if b.steps else None))
             seen.insert(0, text)
+        if b.must and not any(f.id in b.must for s in said for f in s.facts):
+            trouble.append(f"use one of these facts: {', '.join(b.must)}")
         if b.ask and "?" not in said[-1].text:
             trouble.append("the last line must be a question")
             self._note(b.act, said[-1].text, "no question")
         return (None, trouble) if trouble else (said, [])
 
-    def _context(self, b: Brief, step: int = 0) -> claims.Context:
-        return claims.Context(names=b.names, now=b.after[min(step, len(b.after) - 1)] if b.steps and b.after else b.now, before=b.before,
+    def _context(self, b: Brief, step: int = 0, last: bool = False) -> claims.Context:
+        now = b.after[min(step, len(b.after) - 1)] if b.steps and b.after else b.then if b.then and last else b.now
+        return claims.Context(names=b.names, now=now, before=b.before,
                               line=b.after, cited=(*b.facts, *b.steps, *b.known), secret=b.secret)
 
     def _note(self, act: str, text: str, why: str) -> None:

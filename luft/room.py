@@ -181,7 +181,7 @@ class Room:
                       "movable": {"color": v.movable if dests else None, "dests": dests}, "frame": v.frame, "caption": v.caption or None},
             "tutor": {"mood": self.face, "busy": self.busy},
             "buttons": [{"name": x.name, "label": x.label, "kind": x.kind, "args": x.args} for x in self.top.buttons()],
-            "overlays": {"threats": [], "weak": [], "strength": 0},
+            "overlays": self.top.overlays(),
             "noted": self.noted,
         }
         for scene in self.stack:

@@ -13,7 +13,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "Which other move was in the running, and why did this one win?",
         "Walk me through it, from the first thing that caught your eye.",
         "If everything goes your way, what happens next?",
-        "From one to ten, how sure are you about {move}? And what are the missing points?",
+        "From one to ten, how sure are you about {move}? And what would make it a ten?",
         "What can the {piece} do now that it could not do before?",
         "What do you expect {foe} to play now?",
         "I would like to hear the thinking before {foe} answers. Why there?",
@@ -26,6 +26,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "There. As if nothing had happened. What do you play?",
         "Back to where you had the choice. Take the time you need.",
         "It is your turn again, one move earlier.",
+        "One step back. What would you like instead?",
+        "Here is the moment before it happened. Go ahead.",
+        "The pieces have walked home. You choose.",
+        "Everything is where it was a minute ago, except you know more now.",
+        "Back at the crossing. Which way this time?",
     ),
     "takeback": (
         "Taken back. First tell me, or yourself, what {foe} would like to do here. Then move.",
@@ -38,6 +43,10 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is the one I meant.",
         "You have it.",
         "There it is.",
+        "Yes, that one.",
+        "That is what I was looking at too.",
+        "Found.",
+        "And there is the answer.",
     ),
     "resume": (
         "Then we play on. I have written it down for later.",
@@ -78,17 +87,27 @@ LINES: dict[str, tuple[str, ...]] = {
         "What did you look at this time that you had not looked at before?",
         "Same board, another move. Where did your eyes go?",
         "How did you find it?",
-        "What made you play this one?",
-        "Say it in a sentence: what was different in your head just now?",
-        "And what were you checking before you let go of the piece?",
-        "Which question did you ask yourself this time?",
+        "Which question did you ask yourself before this one?",
+        "What was different in your head this time?",
+        "What made you let go of the other move?",
+        "How would you catch that next time, without me sitting here?",
+        "What did you check before your hand let go?",
+        "Where did you look first this time?",
+        "What does this one do that the other one did not?",
+        "If a friend were about to play the first move, what would you tell them to check?",
+        "One sentence for the notebook: what will you look for next time?",
     ),
     "kept": (
+        "I am writing that down exactly as you said it.",
         "That goes into the notebook, in your words.",
-        "I have written that down exactly as you said it.",
         "Keep that sentence. I have.",
-        "It stands there now as you said it, word for word.",
-        "That one gets a line of its own in the notebook.",
+        "Got it, word for word. It will come up again.",
+        "Your sentence, my pencil. Done.",
+        "That is on paper now. I will ask you about it one of these days.",
+        "Written down, with today's date next to it.",
+        "I could not have put it that way for you. It is in the notebook.",
+        "That one is yours, so I have put your name on it.",
+        "Down it goes. Next time you can read it to me.",
     ),
     "insists": (
         "The same one. What do you see in it that I do not?",
@@ -114,6 +133,20 @@ LINES: dict[str, tuple[str, ...]] = {
         "Point at it for me: which square?",
     ),
 }
+
+# The plain word at the start of the first hint: that it fails, not why. All of them say the same thing.
+COST = ("That move costs you something.", "That move has a price.", "That one gives something away.", "There is a hole in that move.", "That move does not hold.", "That one lets something through.",
+        "Something goes wrong after that move.", "That move leaves a door open.", "You pay for that move.")
+MISSED = ("You had something better than that.", "You walked past something there.", "There was more in that position than you took.", "The position had more to offer you.", "Something was lying there for you.")
+FATAL = ("That move loses the game.", "After that move the game is over.", "That one ends the game, and not in your favour.", "You do not survive that move.")
+MOMENTS = ("{n} from this game {is_are} in the notebook.", "I wrote down {n} while you played.", "{n} in it {is_are} worth a second look.", "There {is_are} {n} I would like to go back to.", "{n} made me pick up the pencil.")
+
+
+def moments(n: int, number: str, rng) -> str:
+    """How many moments of a finished game there are to talk about."""
+    what = f"{number} moment{'' if n == 1 else 's'}"
+    text = rng.choice(MOMENTS).format(n=what, is_are="is" if n == 1 else "are")
+    return text[:1].upper() + text[1:]
 
 
 def lines(kind: str, **words: str) -> tuple[str, ...]:

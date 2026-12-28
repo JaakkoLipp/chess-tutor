@@ -15,7 +15,8 @@ from dataclasses import dataclass
 
 import chess
 
-from luft.board.model import VALUE
+from luft.board.model import VALUE, Idea
+from luft.board.motifs import find_idea
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
 from luft.opponents.roster import Person
@@ -25,11 +26,27 @@ NODES = 60_000
 CENTRE = (chess.D4, chess.E4, chess.D5, chess.E5)
 
 
+# What each visitor is after: the ideas that count as their speciality.
+TACTICS = {"loose", "fork", "pin", "skewer", "backrank", "mate", "discovered", "trapped", "defender"}
+SPECIALITY = {"backrank": {"backrank"}, "loose": {"loose", "trapped"}, "fork": {"fork"}, "pin": {"pin"}, "skewer": {"skewer"}, "threats": TACTICS, "calculation": {"defender", "discovered", "loose"}, "patience": TACTICS, "endgame": {"promotion"}}
+
+
 @dataclass(frozen=True)
 class Choice:
     move: chess.Move
     ms: int  # how long the person seems to think
     share: float  # how many people of this rating play it, 0-1
+    trap: Idea | None = None  # visitors: what they are now hoping for
+
+
+async def hope(board: chess.Board, person: Person, analyst: Analyst) -> Idea | None:
+    """What would this visitor do next if the student did nothing about it? Only their speciality counts."""
+    if not person.visitor or board.is_check() or board.is_game_over():
+        return None
+    b = board.copy(stack=False)
+    b.push(chess.Move.null())
+    idea = find_idea(b, (await analyst.lines(b, 1, 15_000))[0])
+    return idea if idea.id in SPECIALITY[person.attacks] and idea.gain >= 1 else None
 
 
 def _attacked_value(board: chess.Board, square: chess.Square, by: chess.Color) -> float:
@@ -146,9 +163,29 @@ async def choose(person: Person, rating: int, board: chess.Board, people: People
             weights[m] *= 0.75  # a good day more often than a bad one
     if not weights:
         weights = {max(win, key=win.get): 1.0}
+    traps: dict[chess.Move, Idea | None] = {}
+    if person.visitor:
+        traps = await _speciality(person, board, weights, lines, analyst)
     moves = list(weights)
     move = rng.choices(moves, [weights[m] for m in moves])[0]
-    return Choice(move, _ms(person, board, move, odds, rng, slower), odds[move])
+    return Choice(move, _ms(person, board, move, odds, rng, slower), odds[move], traps.get(move))
+
+
+async def _speciality(person: Person, board: chess.Board, weights: dict[chess.Move, float], lines: list, analyst: Analyst) -> dict[chess.Move, Idea | None]:
+    """Visitors play like people of the student's level, except in the one thing they are very good at: they see it when it is
+    there, and they steer towards it when it is not."""
+    best = lines[0]
+    now = find_idea(board, best)
+    if now.id in SPECIALITY[person.attacks] and now.gain >= 1 and best.moves[0] in weights:
+        weights[best.moves[0]] *= 12
+    traps = {}
+    for m in weights:
+        after = board.copy(stack=False)
+        after.push(m)
+        traps[m] = await hope(after, person, analyst)
+        if traps[m]:
+            weights[m] *= math.exp(min(1.8, 0.8 * person.style.get("motif", 1.5)))
+    return traps
 
 
 def _ms(person: Person, board: chess.Board, move: chess.Move, odds: dict[chess.Move, float], rng: random.Random, slower: float) -> int:

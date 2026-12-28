@@ -108,29 +108,35 @@ class Evening:
 
     async def spend(self) -> dict:
         started = time.monotonic()
-        for i in candidates(self.library, self.s.error, self.rng, self.used)[:8]:
+        for i in candidates(self.library, self.s.error, self.rng, self.used)[:4]:
             x = self.library[i]
             self.talk = []
             await self._sit_down(x)
             board, move = position(x), chess.Move.from_uci(x["move"])
             await self.play(move, self.rng.randrange(1500, 2600) if self.s.error in QUICK else self.rng.randrange(7000, 21000), board)
             if self.room.top.name == "moment":
-                self.used.add(i)
                 break
-        else:
-            return {"student": self.s.name, "error": self.s.error, "trouble": "she never stopped the game"}
+        self.used.add(i)
+        if later := self.room.top.name != "moment":  # not worth an interruption: then they talk about it after the game
+            if not self.game.result:
+                await self.press("resign")
+            await self.press("start_review", game=self.game.id)
+            await self.press("next")
         moment = self.room.top
+        if moment.name != "moment":
+            return {"student": self.s.name, "error": self.s.error, "trouble": "she never spoke about the mistake"}
         self.note = mind(moment.v, self.s.error, await self._harmless(moment)) + (" You are playing " + self.foe + ".")
         await self._moment(moment)
         row = self.room.store.row("select * from mistakes where id=?", moment.row)
-        await self._play_on()
+        if not later:
+            await self._play_on()
         if question := QUESTIONS.get(self.s.asks):
             await self.say(question)
             await self._quiet()
         if self.game.result is None and self.room.top is self.game:
             await self.press("resign")
         s = self.room.store
-        return {"student": self.s.name, "manner": self.s.manner, "error": self.s.error, "note": self.note, "found": row["error"], "family": row["family"], "solved": row["solved"], "hints": row["hints"],
+        return {"student": self.s.name, "manner": self.s.manner, "error": self.s.error, "note": self.note, "later": later, "found": row["error"], "family": row["family"], "solved": row["solved"], "hints": row["hints"],
                 "fen": moment.v.board.fen(), "move": moment.v.move.uci(), "reply": moment.v.reply.moves[0].uci() if moment.v.reply.moves else None, "you": x["you"], "foe": self.foe, "today": self.today.isoformat(), "talk": self.talk,
                 "games": s.rows("select id, started, foe, result, (select group_concat(idea) from mistakes m where m.game = g.id) as ideas from games g"), "log": moment.log,
                 "why": moment.diagnosis.why, "tally": dict(self.room.writer.tally), "rejected": [list(r) for r in self.room.writer.rejected], "seconds": round(time.monotonic() - started)}

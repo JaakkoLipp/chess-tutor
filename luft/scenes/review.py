@@ -112,9 +112,9 @@ class Review(Scene):
             job, cues = "The talk is nearly over. End with the one move of theirs that you wrote down because it was good, from the fact. Then stop.", [[CLEAR, place(now, "game")]]
         elif keep := memory.notes(s, "takeaway", 1):
             job = "The talk is over. End with the sentence they took from it, from the memory, and stop."
-            await self.room.tell(Brief(act="review_end", memories=tuple(keep), ask=False, words=26, names=self.who, now=now, job=job, fallback=("That is enough for one game.",)))
+            await self.room.tell(Brief(act="review_end", angle="end", memories=tuple(keep), ask=False, words=26, names=self.who, now=now, job=job, fallback=("That is enough for one game.",)))
             return await self.room.show()
-        await self.room.tell(Brief(act="review_end", facts=tuple(facts), ask=False, words=34, lines=2, names=self.who, now=now, job=job, praise="it was a hard move that the position needed" if facts else "", fallback=(facts[0].text if facts else "That is enough for one game.",)), cues=cues)
+        await self.room.tell(Brief(act="review_end", angle="end", facts=tuple(facts), ask=False, words=34, lines=2, names=self.who, now=now, job=job, praise="it was a hard move that the position needed" if facts else "", fallback=(facts[0].text if facts else "That is enough for one game.",)), cues=cues)
         await self.room.show()
 
     async def resume(self, result: dict) -> None:

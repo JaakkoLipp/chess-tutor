@@ -183,8 +183,8 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="ground" aria-hidden="true" bind:this={ground} onpointerdown={() => ontouch?.()}></div>
   {#if overlay}
-    <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="below" />
-    <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="above" />
+    <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="below" quiet />
+    <Marks marks={overlay.marks} strength={overlay.strength} {view} layer="above" quiet />
   {/if}
   <Marks marks={all} {view} layer="below" />
   <Marks marks={all} {view} layer="above" />

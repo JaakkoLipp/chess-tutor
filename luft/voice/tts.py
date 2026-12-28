@@ -100,6 +100,8 @@ class Speaker:
             self._styles = {who: sum(share * parts[p] for p, share in v.blend) for who, v in VOICES.items()}
             options = ort.SessionOptions()
             options.intra_op_num_threads = threads()
+            # Idle threads must not spin: Stockfish and the opponent want these cores too.
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
             self._session = ort.InferenceSession(str(home.fetch(MODEL)), options, providers=["CPUExecutionProvider"])
 
     def voices(self) -> list[str]:

@@ -51,20 +51,21 @@ function knock(rate: number, modes: Mode[], pitch: number, click: number): Wave 
   return out;
 }
 
+// Short: a wooden knock is over after 40 ms. What rings longer sounds like a drum.
 const PIECE: Mode[] = [
-  [86, 0.95, 17],
-  [212, 0.42, 14],
-  [498, 0.85, 9.5],
-  [742, 0.6, 7.5],
-  [1105, 0.3, 5],
-  [1630, 0.14, 3.2],
+  [96, 0.6, 9],
+  [236, 0.4, 7.5],
+  [528, 0.95, 5.6],
+  [786, 0.7, 4.8],
+  [1170, 0.38, 3.4],
+  [1730, 0.18, 2.3],
 ];
 const RAP: Mode[] = [
-  [178, 0.3, 12],
-  [655, 0.7, 13],
-  [983, 0.75, 11],
-  [1490, 0.4, 7],
-  [2260, 0.2, 4],
+  [178, 0.25, 8],
+  [655, 0.7, 8],
+  [983, 0.75, 7],
+  [1490, 0.42, 4.6],
+  [2260, 0.22, 2.8],
 ];
 
 export const makers = {
