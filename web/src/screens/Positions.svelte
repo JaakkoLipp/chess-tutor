@@ -43,7 +43,7 @@
   const text = $derived.by(() => {
     if (!data) return '';
     if (waiting.length) return 'All of them are from your own games. What is in them, you find out at the board.';
-    if (days.length) return `The next one comes back ${days[0].due}. Until then you can practise a subject.`;
+    if (days.length) return `The next ${days[0].cards.length === 1 ? 'one comes' : 'ones come'} back ${days[0].due}. Until then you can practise a subject.`;
     return data.cards.length ? 'You have learned all of them. New ones come from your next games.' : 'After a game, the moments that mattered come back here: after a day, a week and a month. Until then you can practise a subject.';
   });
 </script>

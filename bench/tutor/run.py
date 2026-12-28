@@ -31,6 +31,7 @@ from luft.room import Room
 from luft.scenes.game import Game
 from luft.scenes.lobby import Lobby
 from luft.store.db import Store
+from luft.tutor.diagnosis import ERRORS
 from luft.tutor.llm import LLM
 
 QUICK = {"automatic_recapture", "grabbed_material", "first_idea_only", "rushed_after_setback", "relaxed_when_winning"}
@@ -60,7 +61,7 @@ class Evening:
         self.rng.shuffle(games)
         for days, g in zip(sorted(self.rng.sample(range(1, 11), 3), reverse=True), games, strict=True):
             clock[0] = self.today - timedelta(days=days)
-            past.game(store, g, self.rng.choice([p.id for p in REGULARS[:5]]), "white")
+            past.game(store, g, self.rng.choice([p.id for p in REGULARS[:5]]), "white", self._talks(g))
         clock[0] = self.today
         self.room = Room(store, self.analyst, self.people, self.llm, None, seed=self.no)
         self.room.tempo = 0
@@ -71,6 +72,14 @@ class Evening:
         id = store.add("games", started=store.stamp(minutes=-9), foe=foe.id, foe_rating=foe.rating, you=x["you"], moves=x["moves"], curve=x["curve"])
         self.game = Game.again(self.room, id)
         await self.room.push(self.game)
+
+    def _talks(self, g: dict) -> dict[int, tuple[str, str, str]]:
+        """In about half of their old games they had a talk about one move: twice in three about the same kind of thinking."""
+        at = [m["at"] for m in g["mistakes"] if m["you"] == "white" and m["idea"] != "quiet"]
+        if not at or self.rng.random() < 0.5:
+            return {}
+        error = self.s.error if self.rng.random() < 0.67 else self.rng.choice(list(ERRORS))
+        return {self.rng.choice(at): (ERRORS[error]["family"], error, self.rng.choice(ERRORS[error]["says"]))}
 
     async def _heard(self, m: dict) -> None:
         if m["t"] == "tutor":

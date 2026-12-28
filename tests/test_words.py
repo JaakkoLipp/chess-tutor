@@ -85,3 +85,25 @@ def test_a_move_without_a_square_is_no_move(text, move, open_):
     named = words.moves_in(text, [b], words.Names(chess.WHITE, "Tomasz", "he", "him", "his"))
     assert (m := words.definite(named, b)) == (chess.Move.from_uci(move) if move else None), m
     assert words.open_ended(named, b) == open_
+
+
+UMAR = chess.Board("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9")
+
+
+@pytest.mark.parametrize(("text", "move"), [
+    ("my queen on h5, that's check", "f3h5"),
+    ("My queen on f3, I could just put her on h5 and that's check on his king.", "f3h5"),
+    ("his king on f7", None),  # not his move
+    ("the queen on h5", None),  # hers or mine? it may be a slip
+    ("my queen on f3 looks at f6", None),
+    ("before that my queen on h5 was fine", None),
+    ("my knight on d2 could help", "b1d2"),
+])
+def test_a_piece_where_one_move_takes_it(text, move):
+    found = words.arrival(text, UMAR, chess.WHITE)
+    assert (found.uci() if found else None) == move
+
+
+def test_my_own_rook_is_mine():
+    [p] = words.read_pieces("it's my own rook", chess.Board("8/1pr4R/4k1p1/p3p1P1/B2b4/1K6/N7/8 b - - 0 36"), chess.WHITE)
+    assert p.whose == "me" and p.squares == (chess.H7,)

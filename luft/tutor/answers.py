@@ -11,7 +11,8 @@ import chess
 
 from luft.board import words
 from luft.board.facts import refused
-from luft.board.model import MATE_GAIN, Fact, Names, Verdict
+from luft.board.model import MATE_GAIN, VALUE, Fact, Names, Verdict
+from luft.board.motifs import exchange
 from luft.tutor.listen import RETAKES, Heard
 from luft.tutor.llm import LLM
 
@@ -56,6 +57,8 @@ class Back:
     square: chess.Square
     kind: chess.PieceType | None  # what they would do it with
     can: tuple[chess.PieceType, ...]  # and what of theirs really can
+    nothing: bool = False  # they say that nothing can
+    then: tuple[chess.PieceType, chess.PieceType] | None = None  # what takes there again, and what it takes: the exchange is not over
 
 
 @dataclass(frozen=True)
@@ -96,7 +99,7 @@ def by_move(v: Verdict, heard: Heard) -> bool:
     board, blow = scene(v)
     if blow is None:
         return False
-    named = []
+    named = [m] if (m := words.arrival(heard.text, board, v.board.turn)) else []
     for x in heard.mentions:
         can = [m for m in dict.fromkeys(x.own_moves + x.foe_moves) if m in board.legal_moves]
         if len(can) <= 3:  # "The pawn" can mean a dozen moves. Only words that leave two or three of them name one.
@@ -112,7 +115,10 @@ def parts(v: Verdict, text: str) -> Parts:
     squares, spoken = set(words.read_squares(text)), words.read_pieces(text, board, v.board.turn)
     targets, striker, others, stray, safe = squares & hit, blow.from_square in squares, [], "", []
     involved = {board.piece_type_at(s) for s in (*hit, blow.from_square)}
+    mine = {p.kind for p in spoken if p.whose == "me"}
     for p in spoken:
+        if not p.whose and p.kind in mine:  # "The rook. It's my own rook.": the second word settles the first
+            p = replace(p, squares=tuple(s for s in p.squares if board.color_at(s) == v.board.turn))
         aim = hit & set(p.squares)
         if aim and not (aim <= targets and blow.from_square in p.squares):
             targets |= aim
@@ -156,16 +162,49 @@ def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names) -> str:
     return f"{names.foe}'s {piece} does not reach {square}." if n == 1 else f"None of {names.foe}'s {piece}s can take on {square}."
 
 
-def takes_back(v: Verdict, text: str) -> tuple[Back, str] | None:
-    """"If he takes, I take back with the pawn": is there such a pawn? And the rest of what they say."""
+ASKS_BACK = re.compile(r"\brecapture\b|\btakes? back\b", re.I)  # her question was what they could take back with
+_NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing|none|no ?body|no one|no(?: piece)?|not (?:a|one) (?:piece|thing))\b|\b(?:i (?:can'?t|cannot|couldn'?t|have nothing)|nothing (?:can|of mine|left))\b", re.I)
+_SOMETHING = re.compile(r"\b(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))\b", re.I)
+
+
+def takes_back(v: Verdict, text: str, asked: bool = False) -> tuple[Back, str] | None:
+    """"If he takes, I take back with the pawn": is there such a pawn? And the rest of what they say. `asked`: it was her
+    question, and then "the bishop on g4" is an answer to it, and not the piece that strikes."""
     board, blow = scene(v)
     m = RETAKES.search(text := text.replace("\u2019", "'"))
-    if not m or v.kind == "missed" or blow is None or not board.is_capture(blow):
+    if v.kind == "missed" or blow is None or not board.is_capture(blow) or not (m or asked):
         return None
     after = board.copy(stack=False)
     after.push(blow)
-    can = dict.fromkeys(after.piece_type_at(x.from_square) for x in after.legal_moves if x.to_square == blow.to_square)
-    return Back(blow.to_square, next((chess.PIECE_NAMES.index(g.lower()) for g in m.groups() if g), None), tuple(can)), text[: m.start()] + text[m.end():]
+    kind, nothing, rest = next((chess.PIECE_NAMES.index(g.lower()) for g in m.groups() if g), None) if m else None, False, text
+    if m:  # "her bishop takes on f6, and I take back": the first half is an answer of its own
+        own = [x.start() for x in re.finditer(r"\b(?:i|we)\b", m.group(0), re.I)]
+        rest = text[: m.start() + (own[-1] if own else 0)] + text[m.end():]
+    if asked and kind is None:
+        kind, nothing = _their_own(v, board, blow, text), bool(_NOTHING.search(text))
+        if kind is None and not (m or nothing or _SOMETHING.search(text)):
+            return None
+    by = sorted((x for x in after.legal_moves if x.to_square == blow.to_square), key=lambda x: (after.piece_type_at(x.from_square) != kind, VALUE[after.piece_type_at(x.from_square)] or 99))
+    return Back(blow.to_square, kind, tuple(dict.fromkeys(after.piece_type_at(x.from_square) for x in by)), nothing and kind is None, _and_again(after, by[0]) if by else None), rest
+
+
+def _their_own(v: Verdict, board: chess.Board, blow: chess.Move, text: str) -> chess.PieceType | None:
+    """The first piece they name that can only be one of their own, or that they call their own."""
+    for p in words.read_pieces(text, board, v.board.turn):
+        own = [s for s in p.squares if board.color_at(s) == v.board.turn and s != blow.to_square]
+        if p.whose == "me" and (own or not p.squares) or not p.whose and own and len(own) == len(p.squares):
+            return p.kind
+    return None
+
+
+def _and_again(board: chess.Board, back: chess.Move) -> tuple[chess.PieceType, chess.PieceType] | None:
+    """They take back, and something is still aimed at the square and wins what stands there now."""
+    piece, there = board.piece_type_at(back.from_square), board.copy(stack=False)
+    there.push(back)
+    if exchange(there, back.to_square, there.turn) <= 0:
+        return None
+    again = min((there.piece_type_at(x.from_square) for x in there.legal_moves if x.to_square == back.to_square), key=lambda k: VALUE[k] or 99, default=None)
+    return (again, piece) if again else None
 
 
 def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
@@ -182,6 +221,34 @@ def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
     if v.idea.id == "fork":
         return got.striker and (len(got.targets) >= 2 or bool(_BOTH.search(text)))
     return got.striker and bool(got.targets) and bool(re.search(_NAMED.get(v.idea.id, r"(?!)"), text, re.I))
+
+
+def names_it(v: Verdict, heard: Heard) -> bool:
+    """They have said the move itself, or who does it and what is hit. Then nobody has to read it out to them again."""
+    got, (board, blow) = parts(v, heard.text), scene(v)
+    return by_move(v, heard) or not any(m.illegal for m in heard.mentions) and bool(got.targets) and (got.striker or blow is not None and board.piece_type_at(blow.from_square) in hands(v, heard))
+
+
+_AFTER_ALL_NOT = re.compile(r"^\W*(?:(?:wait|oh|hm+),? )?(?:no\b|(?:but |except )?(?:that|it|he|she|they) (?:can'?t|cannot|doesn'?t|isn'?t|is not|does not))", re.I)
+
+
+def has_it(v: Verdict, heard: Heard, names: Names, shown: bool = False) -> bool:
+    """Is the whole answer in their words, whatever else they ask or say with it? "The bishop can just take it, was that ok?"
+    One sentence with all of it is enough: "His bishop takes d5. I didn't count that one." """
+    whole = heard.text.replace("\u2019", "'")
+    denies = lambda text: bool(_DENIES.search(_TAG.sub("", text)))  # noqa: E731
+    if v.kind == "missed" or not denies(whole) and wrong_hand(v, hands(v, heard), names):
+        return False
+    said = [s for s in re.split(r"(?<=[.?!])\s+|\s+[\u2013\u2014]\s*", whole) if s.strip()]
+    if any(_AFTER_ALL_NOT.search(s) for s in said[1:]):
+        said = []
+    for text in dict.fromkeys((whole, *said)):
+        if denies(text):
+            continue
+        one = replace(heard, text=text, mentions=words.moves_in(text, (scene(v)[0], v.board), names))
+        if not wrong_hand(v, hands(v, one), names) and (by_move(v, one) or complete(v, text, parts(v, text), shown)):
+            return True
+    return False
 
 
 def _barred(v: Verdict, kinds: tuple[chess.PieceType, ...], names: Names | None) -> Fact | None:
@@ -205,7 +272,7 @@ async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], *, stric
         board, blow = scene(v)
         got = replace(got, striker=not wrong and (got.striker or blow is not None and board.piece_type_at(blow.from_square) in said))
     done = lambda verdict: Answer(verdict, got.targets, got.striker, barred, got.stray, got.safe, wrong)  # noqa: E731
-    if not denies and not wrong and (by_move(v, heard) or complete(v, heard.text, got, shown)):
+    if not denies and not wrong and (by_move(v, heard) or complete(v, heard.text, got, shown)) or names and has_it(v, heard, names, shown):
         return done("found")
     if wrong:
         return done("partly" if got.targets else "other")

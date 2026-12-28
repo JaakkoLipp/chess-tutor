@@ -1,5 +1,9 @@
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
+import pytest
+
+from luft.pages import forget_moment, notebook
 from luft.store import memory
 from luft.store.db import Store
 
@@ -102,3 +106,16 @@ def test_erasing_forgets_the_student_and_keeps_the_settings(tmp_path):
     assert s.get("rating") is None and s.get("settings") == {"pace": 0.9}
     s.sql.execute("pragma wal_checkpoint(truncate)")
     assert b"nobody else may read" not in (tmp_path / "luft.db").read_bytes()  # gone from the file as well
+
+
+@pytest.mark.asyncio
+async def test_a_moment_that_is_crossed_out_does_not_come_back():
+    """The mistake, what they said about it, and the position that waits because of it."""
+    s = Store(":memory:")
+    ids = [s.add("mistakes", ply=3, at=s.stamp(), source="game", fen=FEN, played="a2a1", idea="loose", kind="allowed", words=w, pieces="[]") for w in ("i did not look", "too fast")]
+    for i in ids:
+        s.add("cards", mistake=i, fen=FEN, idea="loose", answer="a2e6", due=s.stamp(), created=s.stamp())
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(room=SimpleNamespace(store=s))))
+    await forget_moment(ids[0], request)
+    assert [m["words"] for m in (await notebook(request))["mistakes"]] == ["too fast"]
+    assert [r["mistake"] for r in s.rows("select mistake from cards")] == ids[1:]

@@ -145,6 +145,23 @@ def _check(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | N
     return Look("No, that is not check.", (), arrow)
 
 
+def _block(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | None:
+    """"Queen to h5, that's check. Can he block it?" The check can be on the board or in what they say."""
+    b = board.copy(stack=False)
+    if move := words.definite(words.moves_in(text, [board], names), board) or words.arrival(text, board, names.you):
+        if move not in b.legal_moves:
+            b.push(chess.Move.null())
+        b.push(move)
+    if not b.is_check() or b.turn == names.you:
+        return None
+    king, checkers = b.king(b.turn), b.checkers()
+    ways = [x for x in b.legal_moves if x.from_square != king and not (b.is_capture(x) and x.to_square in checkers)]
+    drawn = tuple((x.from_square, x.to_square) for x in ways)
+    if ways:
+        return Look(f"Yes: {words.join((words.say(b, x) for x in ways), 'or')}." if len(ways) <= 4 else f"Yes, in {words.number(len(ways))} ways. I have marked them.", (), drawn)
+    return Look("No, nothing can go in between.")
+
+
 def _in_check(m: re.Match, text: str, board: chess.Board, names: Names) -> Look:
     side = names.you if m.group("who").lower() in ("i", "my king") else not names.you
     if board.turn != side or not board.is_check():
@@ -323,6 +340,7 @@ _QUESTIONS: tuple[tuple[re.Pattern, Answer], ...] = tuple((re.compile(p, re.I), 
     (r"\b(?:am|is|are) (?P<who>i|he|she|they) (?:still )?(?:allowed|able) to castle\b", _castle),
     (r"\ben passant\b", _en_passant),
     (r"\b(?:am|is|are) (?P<who>i|he|she|they|my king|his king|her king|their king|[a-z]+'s king) (?:still |now )?in check\b", _in_check),
+    (r"\b(?:can|could) (?:he|she|they|[a-z]+) (?:\w+ )?(?:block|(?:put|get|move|place) (?:something|anything|a piece) (?:in between|in the way|in front))\b", _block),
     (r"\b(?:is|would|does|will|that's|thats|it's|its|that is|it is|gives?)\b.*\b(?:check|mate|checkmate)\b", _check),
     (r"\bwhat(?:'s| is)? (?:this|that|the) opening\b|\b(?:what|which) (?:opening|defen[cs]e|variation|line) (?:is|was|do|did|are|am|have)\b|\bopening\b.*\b(?:called|name)\b|\bname of (?:this|the) opening\b", _opening),
     (rf"\b(?:what|who|which(?: \w+)?|how many(?: \w+)?|(?:is )?anything|does anything|is (?:any|some)(?:thing|body))(?:'s| is| are|s)? (?:\w+ )?(?P<verb>{_HIT}|{_HOLD}) (?P<what>(?:my|his|her|their|the|\w+'s|your) .+|[a-h][1-8])", _lookers),

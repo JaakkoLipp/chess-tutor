@@ -187,20 +187,27 @@ def _mate_in_one(board: chess.Board) -> chess.Move | None:
     return None
 
 
+def _only_king(board: chess.Board) -> bool:
+    """Nothing can be put in between and nothing can take the piece that gives check: the king has to move itself."""
+    return all(board.piece_type_at(m.from_square) == chess.KING for m in board.legal_moves)
+
+
 def _king_moves(look: _Look) -> Iterator[Reason]:
     """A check that takes castling away, or one check after another."""
     if not look.then.is_check() or len(look.line) < 2:
         return
     n, king = look.names, look.after.king(look.you)
     who, who_proof = look.starts
-    steps = look.after.piece_type_at(look.line[1].from_square) == chess.KING
+    steps = look.then.piece_type_at(look.line[1].from_square) == chess.KING
     ask = ((f"Which checks does {n.foe} have?", "How safe is your king where it stands?", f"What would {n.foe} play with two moves in a row?", "Where would your king go after a check?"),
-           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can give check?", "What could you put in between, and would it hold?", "Which square would your king have to go to?"), look.ask_doer())
+           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can give check?", "What could you put in between, and would it hold?", "Where could your king go after that?"), look.ask_doer())
     about = ("It is about your king.", [_on(look.after, king)])
     if steps and look.after.has_castling_rights(look.you):
-        yield Reason("cannot_castle", 1.2, ("After this move your king has to move by itself, and then it cannot castle any more.", about[0], who), ask,
-                     why="Your king has to move now, and after that you cannot castle any more.", rings=(king,), proof=([["castling", chess.COLOR_NAMES[look.you]]], about[1], who_proof),
-                     why_proof=[["check"], ["castling", chess.COLOR_NAMES[look.you]]])
+        forced, side = _only_king(look.then), chess.COLOR_NAMES[look.you]
+        yield Reason("cannot_castle", 1.2, ("After this move there is a check that can cost you castling.", about[0], who), ask,
+                     why="Your king has to move, and after that it cannot castle any more." if forced else "The best answer is a step with your king, and after that it cannot castle any more.", rings=(king,),
+                     proof=([["castling", side], ["after", [look.blow.uci()], "steps_cost", look.line[1].uci()]], about[1], who_proof),
+                     why_proof=[["check"], ["only_king"] if forced else ["king_step", look.line[1].uci()], ["steps_cost", look.line[1].uci()]])
     board, checks, told = look.after, 0, []
     for ply, m in enumerate(look.line[:6]):
         board = look._play(board, m)
@@ -309,13 +316,15 @@ def _busy(look: _Look) -> Iterator[Reason]:
     if len(look.best) < 2 or b.is_game_over():
         return
     was, was_proof = look.was
-    ask = (("Which checks and which attacks did you have before you moved?", f"Which of your moves would {n.foe} have had to answer?", f"What was the most annoying thing you could do to {n.foe}?", f"Which of {n.owner(look.foe)} pieces stands badly?"),)
+    ask = (("Which checks and which attacks did you have before you moved?", f"Which of your moves would {n.foe} have had to answer?", f"What could you have done that {n.foe} cannot just ignore?", f"Which of {n.owner(look.foe)} pieces stands badly?"),)
     if b.is_check() and look.before.has_castling_rights(look.foe) and b.piece_type_at(look.best[1].from_square) == chess.KING:
-        king = b.king(look.foe)
-        yield Reason("their_king", 1.1, (f"You had a move that {n.foe} could not have ignored.", f"It is about {n.owner(look.foe)} king.", was),
-                     (*ask, ("Which check would have hurt?", f"What happens to {n.owner(look.foe)} king after a check?", f"Can {n.foe} put something in between?", "Which lines lead to that king?"), look.ask_mine()),
-                     better=f"{n.owner(look.foe)[:1].upper()}{n.owner(look.foe)[1:]} king has to move, and after that it cannot castle any more.", rings=(king,),
-                     proof=([["after", [m.uci()], "check"]], [_on(look.before, king)], was_proof), better_proof=[["check"], ["castling", chess.COLOR_NAMES[look.foe]]], here=False)
+        king, whose, forced = b.king(look.foe), n.owner(look.foe), _only_king(b)
+        yield Reason("their_king", 1.1, (f"You had a check that {n.foe} would not have liked.", f"It is about {whose} king.", was),
+                     (("Which checks did you have before you moved?", f"Go through your checks one by one. What does {n.foe} do against each of them?", f"How safe is {whose} king where it stands?", f"Which way to {whose} king was open?"),
+                      (f"What can {n.foe} do after a check?", f"If you give check, can {n.foe} put something in between, and at what price?", f"Where could {whose} king go after a check?", f"Which lines lead to {whose} king?"), look.ask_mine()),
+                     better=f"{whose[:1].upper()}{whose[1:]} king has to move, and after that it cannot castle any more." if forced else f"The best answer is a step with {whose} king, and after that it cannot castle any more.", rings=(king,),
+                     proof=([["after", [m.uci()], "check"]], [_on(look.before, king)], was_proof),
+                     better_proof=[["check"], ["only_king"] if forced else ["king_step", look.best[1].uci()], ["steps_cost", look.best[1].uci()]], here=False)
         return
     already = _turned(look.before, look.you)
     hits = [s for s in b.attacks(m.to_square) & b.occupied_co[look.foe] if b.piece_type_at(s) not in (chess.KING, chess.PAWN) and exchange(b, s, look.you) > 0 and exchange(already, s, look.you) <= 0

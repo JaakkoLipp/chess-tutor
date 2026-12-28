@@ -414,9 +414,8 @@ def _end_proof(after: chess.Board) -> list[list]:
     return [["mate"]] if after.is_checkmate() else [["check"]] if after.is_check() else []
 
 
-def _count(before: chess.Board, s: Story) -> Fact:
-    """What the pieces on the board say after the part of the line that is told, compared with `before`."""
-    end, names = s.boards[s.end + 1], s.names
+def _tally(before: chess.Board, end: chess.Board, names: Names) -> tuple[Counter, Counter, Counter, list[str]]:
+    """What the student has lost and got between these two positions, what both sides have lost, and who has a new queen."""
 
     def balance(colour: chess.Color) -> tuple[Counter, Counter]:
         gone = Counter({k: chess.popcount(before.pieces_mask(k, colour)) - chess.popcount(end.pieces_mask(k, colour)) for k in _KINDS})
@@ -426,11 +425,20 @@ def _count(before: chess.Board, s: Story) -> Fact:
 
     (mine, my_new), (theirs, their_new) = balance(names.you), balance(not names.you)
     both = mine & theirs
-    lost, got = mine - both, theirs - both
-    fresh = [f"{who} a new {chess.piece_name(max(new))}" for who, new in ((f"{names.foe} has", their_new), ("you have", my_new)) if new]
+    return mine - both, theirs - both, both, [f"{who} a new {chess.piece_name(max(new))}" for who, new in ((f"{names.foe} has", their_new), ("you have", my_new)) if new]
+
+
+def _sum(end: chess.Board, lost: Counter, got: Counter, names: Names) -> str:
     says = hints.MATED if end.is_checkmate() else hints.SWAPPED if lost and got else hints.LOST if lost else hints.GOT if got else ()
-    if says:
-        text = hints.fill(hints.pick(list(says), end.fen())[0], {"lost": _pieces(lost), "got": _pieces(got), "foe": names.foe, "has": "have" if names.foe == "they" else "has"})
+    return hints.fill(hints.pick(list(says), end.fen())[0], {"lost": _pieces(lost), "got": _pieces(got), "foe": names.foe, "has": "have" if names.foe == "they" else "has"}) if says else ""
+
+
+def _count(before: chess.Board, s: Story) -> Fact:
+    """What the pieces on the board say after the part of the line that is told, compared with `before`."""
+    end, names = s.boards[s.end + 1], s.names
+    lost, got, both, fresh = _tally(before, end, names)
+    if text := _sum(end, lost, got, names):
+        pass
     elif fresh:
         text = f"After that {fresh.pop(0)}."
     elif both:
@@ -473,8 +481,8 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
         return "", [], []
     # 1. It wins something itself.
     best = v.best[0]
-    chance = find_idea(v.board.copy(stack=False), best)
-    if chance.gain >= 1:
+    chance = find_idea(v.board.copy(stack=False), best) if move == best.moves[0] else None
+    if chance and chance.gain >= 1:
         own = Story(v.board, best, chance, names)
         if chance.gain >= MATE_GAIN:
             n = (len(best.moves) + 1) // 2
@@ -545,6 +553,42 @@ def point(board: chess.Board, move: chess.Move, names: Names) -> Fact | None:
         return None
     why, arrows, proof = found
     return Fact("point", "line", f"{_cap(_says(board, move, names))}. {why}", 4, after.fen(), arrows=tuple(arrows), tone="you", data={"move": move.uci(), "before": board.fen(), "proof": proof})
+
+
+def why_it_holds(v: Verdict, move: chess.Move, names: Names) -> Fact | None:
+    """What the student's second move does about the blow, or what it does at all. It stands on the board already, so it is
+    not read out again: "That protects your knight on e5." """
+    after = _after(v.board, move)
+    if after.is_game_over():
+        return None
+    story = Story(v.board, v.best[0], v.idea, names) if v.kind == "missed" else Story(_after(v.board, v.move), v.reply, v.idea, names) if v.reply.moves else None
+    text, arrows, proof = _reason(v, names, story, after, move)
+    if not text:
+        return None
+    if proof == [["nothing_free"]]:
+        text = _cap(hints.fill(hints.pick(list(hints.CALM_NOW), after.fen())[0], {"foe": names.foe}))
+    elif text == "Nothing attacks it there.":
+        text = f"Nothing attacks your {chess.piece_name(after.piece_type_at(move.to_square))} there."
+    return Fact("holds", "line", re.sub(r"^It ", "That ", text), 4, after.fen(), arrows=tuple(arrows), tone="good", data={"move": move.uci(), "before": v.board.fen(), "proof": proof})
+
+
+def taken_back(v: Verdict, back: chess.Move, line: Line, names: Names) -> Fact | None:
+    """"And then I take back." So they can, and what comes of it: what the other side takes next, or who has more when it is
+    over. `line`: the best play for the other side after it. None for an even trade with nothing behind it."""
+    taken = _after(_after(v.board, v.move), v.reply.moves[0])
+    after, piece = _after(taken, back), chess.piece_name(taken.piece_type_at(back.from_square))
+    move, idea = line.moves[0] if line.moves else None, find_idea(after, line)
+    why, arrows, rings, proof = _why(Story(after, line, idea, names), 0) if move and idea.gain >= 1 else ("", [], [], [])
+    takes = move and bool(after.piece_type_at(move.to_square))
+    if move and idea.gain >= 1 and (takes or why or _after(after, move).is_checkmate()):
+        text, end = f"Your {piece} can take back, and then {_says(after, move, names)}. {'' if takes else why}".strip(), _after(after, move)
+        proof = [["before", "legal", back.uci()], *_end_proof(end), *([] if takes else proof)]
+    else:
+        lost, got, _, _ = _tally(v.board, after, names)
+        if sum(VALUE[k] * n for k, n in lost.items()) <= sum(VALUE[k] * n for k, n in got.items()):
+            return None
+        text, end, move, proof = f"Your {piece} can take back. {_sum(after, lost, got, names)}", after, None, [["before", "legal", back.uci()]]
+    return Fact("back", "line", text, 4, end.fen(), tuple(rings), tuple(arrows), "danger", {"move": back.uci(), "before": taken.fen(), "next": move.uci() if move else "", "proof": proof})
 
 
 def _calm(after: chess.Board, names: Names) -> tuple[str, list[tuple[int, int]], list[list]]:

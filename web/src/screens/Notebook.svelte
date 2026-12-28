@@ -68,41 +68,49 @@
 
   // -- crossing out -------------------------------------------------------------------------------------------------------------
 
-  const GRACE = 5000; // ms in which a crossed out note can still be taken back
-  let crossed = $state<Record<number, ReturnType<typeof setTimeout>>>({});
+  const GRACE = 5000; // ms in which something crossed out can still be taken back
+  type Line = `notebook/${number}` | `moments/${number}`; // where the server deletes it
+  let crossed = $state<Partial<Record<Line, ReturnType<typeof setTimeout>>>>({});
   let trouble = $state('');
 
-  async function forget(id: number) {
+  async function forget(line: Line) {
     try {
-      await call('DELETE', `notebook/${id}`);
-      if (book.data) book.put({ ...book.data, notes: book.data.notes.filter((n) => n.id !== id) });
+      await call('DELETE', line);
+      const [where, id] = line.split('/');
+      const others = <T extends { id: number }>(all: T[]) => all.filter((x) => x.id !== Number(id));
+      if (book.data) book.put(where === 'moments' ? { ...book.data, mistakes: others(book.data.mistakes) } : { ...book.data, notes: others(book.data.notes) });
     } catch {
-      trouble = 'That note could not be deleted. Is Luft still running?';
+      trouble = 'That could not be deleted. Is Luft still running?';
     }
-    delete crossed[id];
+    delete crossed[line];
   }
-  function cross(id: number) {
+  function cross(line: Line) {
     trouble = '';
-    if (id in crossed) {
-      clearTimeout(crossed[id]);
-      delete crossed[id];
-    } else crossed[id] = setTimeout(() => forget(id), GRACE);
+    if (line in crossed) {
+      clearTimeout(crossed[line]);
+      delete crossed[line];
+    } else crossed[line] = setTimeout(() => forget(line), GRACE);
   }
   // Leaving the page does not change your mind.
   $effect(() => () => {
-    for (const [id, timer] of Object.entries(crossed)) {
+    for (const [line, timer] of Object.entries(crossed)) {
       clearTimeout(timer);
-      void forget(Number(id));
+      void forget(line as Line);
     }
   });
 
   let all = $state(false);
 </script>
 
+{#snippet eraser(line: Line, text: string)}
+  <button class="eraser" onclick={() => cross(line)} aria-label="{line in crossed ? 'Keep' : 'Cross out'}: {text}">{line in crossed ? 'Keep it' : 'Cross out'}</button>
+{/snippet}
+
 <section class="notebook" aria-label="Notebook">
   <header>
     <h1>Notebook</h1>
-    <p>Everything Maren has written down about you is on these pages. Cross out a note and it is deleted for good.</p>
+    {#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+    <p>Everything Maren has written down about you is on these pages. What you cross out is deleted for good.</p>
   </header>
 
   {#if book.failed}
@@ -118,16 +126,15 @@
               <h2>{p.title}</h2>
               <ul>
                 {#each notes(p.kind) as n (n.id)}
-                  <li class={{ crossed: n.id in crossed }} out:slide={{ duration: 240 }}>
+                  <li class={{ crossed: `notebook/${n.id}` in crossed }} out:slide={{ duration: 240 }}>
                     <span class="when">{cap(n.when)}</span>
                     <p class="yours"><span>{n.text}</span></p>
-                    <button onclick={() => cross(n.id)} aria-label="{n.id in crossed ? 'Keep' : 'Cross out'}: {n.text}">{n.id in crossed ? 'Keep it' : 'Cross out'}</button>
+                    {@render eraser(`notebook/${n.id}`, n.text)}
                   </li>
                 {/each}
               </ul>
             {/if}
           {/each}
-          {#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
         {/if}
       </div>
 
@@ -138,7 +145,7 @@
             {#each families as f (f.id)}
               <li>
                 <p class="family">{FAMILIES[f.id]}<Tally n={f.n} label={f.n === 1 ? 'once' : `${number(f.n)} times`} /></p>
-                {#each f.finer as e (e.error)}<p class="finer">{ERRORS[e.error!]}{#if f.finer.length > 1}<span class="tabular"> {e.n}</span>{/if}</p>{/each}
+                {#each f.finer as e (e.error)}<p class="finer">{ERRORS[e.error!]}{#if e.n > 1}<span class="times">{e.n === 2 ? 'Twice' : `${cap(number(e.n))} times`}</span>{/if}</p>{/each}
               </li>
             {/each}
           </ul>
@@ -147,10 +154,13 @@
           <h2>Moments, in your words</h2>
           <ul class="told">
             {#each all ? told : told.slice(0, 6) as m (m.id)}
-              <li in:fade={{ duration: 200 }}>
+              <li class={{ crossed: `moments/${m.id}` in crossed }} in:fade={{ duration: 200 }} out:slide={{ duration: 240 }}>
                 <p class="family">{cap(m.when)}{#if m.foe}, against {within(m.foe)}{/if}, {m.what}.</p>
-                <p class="yours">{m.words}</p>
-                {#if m.game}<Way label="Talk about the game against {within(m.foe)}, {m.when}" onclick={() => start(desk, 'start_review', { game: m.game })}>Open the game</Way>{/if}
+                <p class="yours"><span>{m.words}</span></p>
+                <p class="ways">
+                  {#if m.game}<Way label="Talk about the game against {within(m.foe)}, {m.when}" onclick={() => start(desk, 'start_review', { game: m.game })}>Open the game</Way>{/if}
+                  {@render eraser(`moments/${m.id}`, m.words)}
+                </p>
               </li>
             {/each}
           </ul>
@@ -232,7 +242,7 @@
     font-size: var(--t-2);
     color: var(--ink-2);
   }
-  li button {
+  .eraser {
     justify-self: end;
     align-self: start;
     height: var(--row);
@@ -242,12 +252,12 @@
     opacity: 0;
     transition: opacity var(--quick), color var(--quick);
   }
-  li:hover button,
-  li button:focus-visible,
-  .crossed button {
+  li:hover .eraser,
+  .eraser:focus-visible,
+  .crossed .eraser {
     opacity: 1;
   }
-  li button:hover {
+  .eraser:hover {
     color: var(--ink);
     text-decoration: underline 1px;
     text-underline-offset: 0.25em;
@@ -282,13 +292,18 @@
   .told .yours {
     padding-left: 18px;
   }
-  .page :global(.told button) {
+  .times {
+    margin-left: 0.8em;
+  }
+  .ways {
+    display: flex;
+    column-gap: 26px;
+    padding-left: 18px;
+  }
+  .ways :global(button) {
     min-height: var(--row);
     height: var(--row);
-    margin-left: 18px;
     font-size: var(--t-2);
-    opacity: 1;
-    color: var(--ink);
   }
   .nothing {
     max-width: 30rem;
@@ -297,7 +312,7 @@
   }
 
   @media (hover: none) {
-    li button {
+    .eraser {
       opacity: 1;
     }
   }

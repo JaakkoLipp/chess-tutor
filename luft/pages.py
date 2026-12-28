@@ -107,6 +107,15 @@ async def forget(id: int, request: Request) -> dict:
     return {"ok": True}
 
 
+@router.delete("/moments/{id}")
+async def forget_moment(id: int, request: Request) -> dict:
+    """A moment, what they said about it, and the position that would come back because of it."""
+    sql = _room(request).store.sql
+    sql.execute("delete from cards where mistake=?", (id,))
+    sql.execute("delete from mistakes where id=?", (id,))
+    return {"ok": True}
+
+
 @router.get("/lessons")
 async def lessons(request: Request) -> dict:
     """The next lesson and the ones that were."""

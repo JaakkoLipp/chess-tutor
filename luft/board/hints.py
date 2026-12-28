@@ -368,6 +368,7 @@ STANDING_ASK: tuple[str, ...] = (
     "What did {foe} want, one move ago?",
 )
 # About a better move that does nothing special, but after which no capture of {foe} wins anything.
+CALM_NOW: tuple[str, ...] = ("{foe} has nothing to take for free now.", "Now {foe} cannot win anything by taking.", "Nothing of yours can be won with a simple capture now.")
 CALM: tuple[str, ...] = (
     "After that {foe} has nothing to take for free.",
     "Then {foe} cannot win anything by taking.",

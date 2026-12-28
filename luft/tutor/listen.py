@@ -180,6 +180,14 @@ def had_seen(heard: Heard) -> bool | None:
     return True if _SEEN.search(text) or {"line", "expected", "count"} & set(heard.reasons) else None
 
 
+_OWNED_UP = re.compile(r"\b(?:did|had|have|was)(?:n'?t| not| never)\b(?:\W+\w+){0,2}?\W+(?:see|seen|spot\w*|notice\w*|look(?:ed|ing)? at|register\w*|realis\w*|realiz\w*|aware)\b|\bnever (?:even )?(?:saw|looked at|noticed|spotted|registered)\b|\b(?:missed|overlooked|forgot)\b", re.I)
+
+
+def owned_up(heard: Heard) -> bool:
+    """They say by themselves that they had not seen it. Then nobody has to ask."""
+    return bool(_OWNED_UP.search(heard.text.replace("’", "'")))
+
+
 # "I look at what is attacked before I move" is a habit, and no wish.
 _WISH = re.compile(r"\b(?:want|wanna|like to|love to|goal|aim|hop(?:e|ing)|wish|dream|plan(?:ning)? to|reach|get (?:to|past|better|good|over)|improve|become|beat|stop \w+ing|be able to|so (?:that )?i can)\b|\b\d{3,4}\b", re.I)
 
@@ -228,7 +236,7 @@ _PIECE = r"(king|queen|rook|bishop|knight|pawn)"
 _WITH = rf"[^.,;?!]*? with (?:my (?:own )?|the |a |one of my )?{_PIECE}"
 _AGAIN = r"(?:take|capture|get|grab|win) (?:(?:him|her|them|(?:the|his|her|their) \w+) )?(?:right |straight )?back\b(?! (?:my|that|this|the|a)\b)(?:" + _WITH + ")?"
 RETAKES = re.compile(
-    rf"{_I} (?:take|capture|get|grab|win) (?:\w+ ){{0,2}}back{_WITH}|{_I} (?:be )?(?:recaptur(?:e|ing)|retake)\b(?:{_WITH})?"
+    rf"{_I} (?:take|capture|get|grab|win) (?:\w+ ){{0,2}}back(?:{_WITH}| with\b)|{_I} (?:be )?(?:recaptur(?:e|ing)|retake)\b(?:{_WITH})?"
     rf"|\b(?:if|when|once|after|then|but|takes?|captures?)\b[^.?!]*?{_I} {_AGAIN}|\b(?:i|we) (?:can|could|would)(?: (?:just|then|still|always))? {_AGAIN}"
     rf"|\b(?:my|the) {_PIECE} (?:(?:can|could|would|will|just|then) )*(?:takes? (?:it |that |him |her )?back|recaptures?|retakes?)\b", re.I)
 

@@ -324,3 +324,14 @@ async def test_a_question_about_the_board_when_there_is_none(analyst):  # noqa: 
     assert d.room.offer == ("start_review", {"game": id})
     await d.say("yes")
     assert d.room.top.name == "review"
+
+
+@pytest.mark.parametrize(("text", "answer"), [
+    ("my queen on h5, that's check. can he block it?", "Yes: knight to f7 or pawn to g6."),
+    ("queen to h5, can he put something in between?", "Yes: knight to f7 or pawn to g6."),
+    ("can he block?", None),  # there is no check to block
+])
+async def test_can_he_block_it(text, answer):
+    board = chess.Board("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9")
+    found = look_up(text, board, Names(chess.WHITE, "Tomasz", "he", "him", "his"))
+    assert (found.text if found else None) == answer

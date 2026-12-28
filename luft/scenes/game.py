@@ -339,7 +339,7 @@ class Game(Scene):
         how = self.reason.removeprefix("by ")
         early = reason == "resignation" and result == "lost" and (self.curve.get(self.board.ply()) or 0) >= STILL_THERE
         kind = "resigned_early" if early else f"{result}_resigned" if reason == "resignation" else result
-        text = self.room.pick(compose.lines(kind, foe=self.foe.name, how=how))
+        text = self.room.pick(compose.lines(kind, foe=self.foe.name, he=self.who.he, how=how))
         facts = [Fact("result", "result", text, 0, data={"result": result, "reason": reason})]
         if self.traps["set"] >= 2:
             text += f" {self.foe.name} set {words.number(self.traps['set'])} traps, and you saw {words.number(self.traps['seen']) if self.traps['seen'] else 'none'} of them."

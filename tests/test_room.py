@@ -227,15 +227,20 @@ async def _queen_lost_for_nothing(d: Desk):
     return moment
 
 
-async def test_their_own_explanation_is_kept_and_the_thinking_error_gets_a_name(analyst):
-    from luft.tutor.diagnosis import ERRORS
+async def test_their_own_explanation_is_kept_and_answered(analyst):
+    """They say what they looked at this time. If that is just what the first move had lacked, her answer is about that look."""
+    from luft.tutor import compose
 
     d = Desk(analyst)
     moment = await _queen_lost_for_nothing(d)
     await d.say("um, honestly? i looked at what his knight could take before i moved")
     assert d.acts[-1] == "kept"
     assert d.room.store.value("select text from notes where kind='takeaway'") == "I looked at what his knight could take before i moved"
-    assert any(t.rstrip(".").lower() in d.last.lower() for t in ERRORS[moment.diagnosis.error]["about_you"]), d.last
+    assert d.last in moment._lines(f"look_{moment.diagnosis.error}"), d.last
+    d = Desk(analyst)
+    await _queen_lost_for_nothing(d)
+    await d.say("honestly i was only staring at my own attack")
+    assert d.last in compose.lines("knows_it"), d.last
 
 
 async def test_a_sentence_about_a_piece_that_is_not_there_is_not_kept(analyst):
@@ -260,6 +265,8 @@ async def test_she_does_not_claim_an_empty_notebook_after_a_talk(analyst):
 
 async def test_the_truth_may_come_out_at_the_end(analyst):
     """At first they only say what they wanted. When they explain the better move, they say what had slipped their mind."""
+    from luft.tutor import compose
+
     d = Desk(analyst)
     await d.room.push(Lobby(d.room))
     board = chess.Board("r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 16")
@@ -275,7 +282,7 @@ async def test_the_truth_may_come_out_at_the_end(analyst):
     assert talk.stage == "why"
     await d.say("my queen was still guarding the knight on f6 the first time, and i forgot that")
     assert talk.diagnosis.error == "moved_the_guard" and any("still guarding" in quote for _, _, quote in talk.diagnosis.why)
-    assert d.acts[-1] == "kept" and re.search("job|guard|protect|old", d.last)
+    assert d.acts[-1] == "kept" and d.last in compose.lines("knows_it")  # they have said it themselves
 
 
 async def test_a_lesson_that_is_broken_off_does_not_swallow_the_homework(analyst):
@@ -344,6 +351,8 @@ async def test_a_false_belief_is_put_right_without_giving_the_answer_away(analys
 
 
 async def test_a_game_that_is_not_lost_is_not_given_up_without_a_question(analyst):
+    from luft.tutor import compose
+
     d = Desk(analyst)
     game = await d.game(["e2e4", "e7e5", "g1f3", "b8c6"])
     await d.press("resign")
@@ -353,7 +362,8 @@ async def test_a_game_that_is_not_lost_is_not_given_up_without_a_question(analys
     assert game.result is None and "resign" in [b.name for b in game.buttons()] and not game.unsure
     await d.press("resign")
     await d.press("resign")
-    assert (game.result, game.reason) == ("lost", "resignation") and "not lost" in d.last or "still a game" in d.last
+    assert (game.result, game.reason) == ("lost", "resignation")
+    assert any(d.last.startswith(x) for x in compose.lines("resigned_early", foe=game.foe.name, he=game.who.he)), d.last
 
 
 async def test_a_lost_game_may_be_resigned_at_once(analyst):

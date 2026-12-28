@@ -19,7 +19,7 @@ LOOSE = "r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11"  # Nxd5
 
 
 @pytest.mark.parametrize("fen,move,reasons,words,kind,says", [
-    (FORK, "e2e3", ["fear"], "", "credit_hit", "knight"),
+    (FORK, "e2e3", ["fear"], "", "credit_hit", "queen"),
     (FORK, "e2e3", ["plan"], "", None, ""),  # the queen came out long ago
     (FORK, "f2f3", ["fear"], "", None, ""),  # that pawn was in no danger
     (LOOSE, "c3d5", ["free"], "", "credit_takes", "pawn"),
@@ -36,3 +36,4 @@ def test_credit(fen, move, reasons, words, kind, says):
     if got:
         lines = [t.format(**got[1]) for t in LINES[kind]]
         assert all("{" not in t for t in lines) and (not says or any(says in t for t in lines))
+        assert kind != "credit_hit" or not any("knight" in t for t in lines)  # who attacks it may be the answer to the next question

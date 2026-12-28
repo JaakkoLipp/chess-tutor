@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 import chess
@@ -24,7 +24,7 @@ NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight",
 # What went wrong, as the end of the sentence "On Tuesday, against Rosa, ...".
 # What was wrong in an old moment, for the end of a sentence. {a} and {b} are pieces with their squares, from the stored row.
 HAPPENED = {
-    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "your {a} was there for the taking", "nobody looked after your {a} well enough", "your {a} needed more protection than it had", "you left a piece without enough protection"),
+    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "nobody looked after your {a} well enough", "your {a} needed more protection than it had", "you left a piece without enough protection"),
     "fork": ("one move hit your {a} and your {b} at once", "your {a} and your {b} were hit by one and the same move", "your {a} and your {b} could be attacked with a single move", "one enemy move hit two of your pieces at once"),
     "pin": ("your {a} was pinned and could not help you", "your {a} was tied to its line", "your {a} could not leave its line", "a pinned piece could not help you"),
     "skewer": ("your {a} had to step aside, and there was something behind it", "your bigger piece had to step aside and the one behind it fell"),
@@ -38,7 +38,7 @@ HAPPENED = {
     # mistakes without a tactic, by their plain reason (luft/board/plans.py)
     "chased": ("one of your pieces was chased around", "you spent your moves running with one piece"),
     "mate_threat": ("you let a threat of mate in",),
-    "cannot_castle": ("your king had to move and could not castle any more", "a check took castling away from you"),
+    "cannot_castle": ("there was a check that could cost you castling", "a check could take castling away from you"),
     "hunted": ("your king was chased from check to check",),
     "strong_square": ("a knight settled down on your side of the board",),
     "their_free_pawn": ("a free pawn started to walk, and nobody stood in its way",),
@@ -138,6 +138,24 @@ def similar(store: Store, idea: str, not_game: int | None = None, limit: int = 1
         """select m.*, g.foe from mistakes m left join games g on g.id = m.game
            where (m.idea = ? and m.idea <> 'quiet' and m.kind = 'allowed' or m.plain = ?) and (m.game is null or m.game is not ?) order by m.at desc limit ?""", idea, idea, not_game, limit)
     return [_mistake(store, r) for r in rows]
+
+
+def alike(store: Store, error: str, not_game: int | None = None) -> Memory | None:
+    """The last time the same thinking error was behind a move, in another game, with what they said about it then
+    (`data["quote"]`). Only talks in which it was clear what the error was."""
+    rows = store.rows("select m.*, g.foe from mistakes m join games g on g.id = m.game where m.error = ? and m.sure = 1 and m.words <> '' and m.game is not ? order by m.at desc limit 5", error, not_game)
+    for r in rows:
+        if quote := _quotable(r["words"]):
+            m = _mistake(store, r)
+            return replace(m, text=f"{m.text[:-1]}. You said: \"{quote}\"", data=m.data | {"quote": quote})
+    return None
+
+
+def _quotable(said: str) -> str:
+    """Their first sentence, if it can stand alone weeks later. What they called themselves in anger stays out of it."""
+    first = re.split(r"(?<=[.!?…])\s+", " ".join(said.split()))[0].strip(" .,;!…")
+    fits = 3 <= len(first.split()) <= 16 and not re.search(r"[?\"“”]|\b(?:stupid|idiot\w*|dumb|hate|sorry|sucks?|shit|damn|fuck\w*)\b", first, re.I)
+    return first if fits else ""
 
 
 def of(store: Store, mistake: int) -> Memory:

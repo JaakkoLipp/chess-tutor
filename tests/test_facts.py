@@ -9,7 +9,7 @@ import chess
 import pytest
 import replay
 
-from luft.board.facts import line_facts, mistake_facts, point, position_facts, safe_because
+from luft.board.facts import line_facts, mistake_facts, point, position_facts, safe_because, taken_back, why_it_holds
 from luft.board.model import VALUE, Fact, Line, Names
 
 NAMES = {chess.WHITE: Names(chess.WHITE, "Rosa", "she", "her", "her"), chess.BLACK: Names(chess.BLACK)}
@@ -185,6 +185,12 @@ def holds(fact: Fact, claim: list) -> bool:
             return any(c in board.castling_xfen() for c in ("KQ" if args[0] == "white" else "kq"))
         case "cannot_castle":
             return not any(c in board.castling_xfen() for c in ("KQ" if args[0] == "white" else "kq"))
+        case "only_king":
+            return board.is_check() and {board.piece_type_at(m.from_square) for m in board.legal_moves} == {chess.KING}
+        case "king_step":
+            return board.piece_type_at(chess.Move.from_uci(args[0]).from_square) == chess.KING and chess.Move.from_uci(args[0]) in board.legal_moves
+        case "steps_cost":
+            return holds_costs(board, args[0])
         case "costs_castling":
             return holds_costs(chess.Board(fact.data["before"]), args[0])
         case "checks":
@@ -295,6 +301,47 @@ def test_every_fact_is_proven(ladders):
                 checked += 1
             assert not read_back(f, names), (v.board.fen(), v.move.uci(), f.text)
     assert checked > 2000
+
+
+def test_why_a_second_move_is_good(ladders):
+    """Whatever they play instead: what she says about it has to be so on the board after it."""
+    said = 0
+    for v, names, _ in ladders:
+        moves = sorted(v.board.legal_moves, key=lambda m: m.uci())
+        for move in (v.best[0].moves[0], *moves[:: max(1, len(moves) // 6)]):
+            if f := why_it_holds(v, move, names):
+                assert f.fen == played(v.board, [move.uci()]).fen() and well_formed(f.text) and not f.text.startswith("It ")
+                assert all(holds(f, claim) for claim in f.data["proof"]) and not read_back(f, names), (v.board.fen(), move.uci(), f.text)
+                said += 1
+    assert said > 1000
+
+
+def test_what_comes_after_taking_back(ladders):
+    """"And then I take back." The recapture is possible, and so is what follows it."""
+    follows = sums = 0
+    for v, names, _ in ladders:
+        if v.kind != "allowed" or not v.reply.moves:
+            continue
+        before = played(v.board, [v.move.uci()])
+        taken = played(before, [v.reply.moves[0].uci()])
+        for back in [m for m in taken.legal_moves if m.to_square == v.reply.moves[0].to_square and before.is_capture(v.reply.moves[0])]:
+            after = played(taken, [back.uci()])
+            for line in [Line((m,), None, None) for m in after.legal_moves] + [Line((), None, None)]:
+                f = taken_back(v, back, line, names)
+                if f is None:
+                    continue
+                assert all(holds(f, claim) for claim in f.data["proof"]), f.text
+                assert f.data["before"] == taken.fen() and well_formed(f.text) and f.text.startswith(f"Your {chess.piece_name(taken.piece_type_at(back.from_square))} can take back"), f.text
+                if uci := f.data["next"]:
+                    follows += 1
+                    end, victim, square = played(after, [uci]), after.piece_type_at(chess.Move.from_uci(uci).to_square), uci[2:4]
+                    assert f.fen == end.fen() and (f"takes your {chess.piece_name(victim)} on {square}" in f.text if victim else f"to {square}" in f.text or "becoming" in f.text or "castles" in f.text or "en passant" in f.text), f.text
+                    assert ("mate" in f.text) == end.is_checkmate() and (", check" in f.text) == (end.is_check() and not end.is_checkmate()), f.text
+                else:
+                    sums += 1
+                    lost, _ = material_change(v.board, after, names.you)
+                    assert f.fen == after.fen() and lost and all(k in f.text for k in lost), f.text
+    assert follows > 15 and sums > 10, (follows, sums)
 
 
 def test_the_ladder_has_every_step_and_ends_with_the_answer(ladders):

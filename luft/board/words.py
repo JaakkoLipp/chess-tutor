@@ -356,7 +356,7 @@ def _noun(words: list[Word], i: int, foe: str) -> tuple[int, Spoken] | None:
             where &= chess.BB_SQUARES[chess.parse_square(w)]
         elif len(w) == 1 and w in "abcdefgh" and at(i + (2 if at(i + 1) == "-" else 1)) in ("pawn", "pawns", "rook") and (w != "a" or i > start or at(i + 1) == "-"):
             where &= chess.BB_FILES["abcdefgh".index(w)]
-        elif w not in _ARTICLES:
+        elif w not in _ARTICLES and not (w == "own" and whose):
             break
         i += 1
     if at(i) not in _KINDS:
@@ -405,6 +405,29 @@ def invented(text: str, boards: list[chess.Board], you: chess.Color) -> bool:
     """Does it name a piece that stands on none of these boards? "The knight on d4", and there is no knight on d4."""
     seen = [read_pieces(text, b, you) for b in boards]
     return any(not any(p.squares for p in same) for same in zip(*seen, strict=True))
+
+
+_NOT_THERE_YET = re.compile(r"\b(?:was|were|stood|had|left|before|earlier|gone|used to|from)\b", re.I)
+
+
+_PUTS = re.compile(r"\b(?:put|move|bring|play|place|swing|get|take|send|slide|push)(?:ing)? (?:her|him|it|that one|this one) (?:back |over |up |down |out )?(?:on|to|onto) ([a-h][1-8])\b", re.I)
+
+
+def arrival(text: str, board: chess.Board, you: chess.Color) -> chess.Move | None:
+    """"My queen on h5, that's check." She is not there, but one move takes her there: then this is the move they name. So it is
+    with "my queen, I could put her on h5". Only for a piece they call their own or the other side's; "the queen on h5" may
+    be a slip."""
+    if (m := _PUTS.search(text)) and (named := [p for p in read_pieces(text[: m.start()], board, you) if _colour(p.whose, you) == board.turn]):
+        can = [x for x in board.legal_moves if x.to_square == chess.parse_square(m.group(1).lower()) and x.from_square in named[-1].squares]
+        if len(can) == 1:
+            return can[0]
+    for clause in re.split(r"[.?!;]|,? but ", text):
+        for p in () if _NOT_THERE_YET.search(clause) else read_pieces(clause, board, you):
+            if not p.squares and _colour(p.whose, you) == board.turn and chess.popcount(p.where) == 1:
+                can = [m for m in board.legal_moves if chess.BB_SQUARES[m.to_square] == p.where and board.piece_type_at(m.from_square) == p.kind]
+                if len(can) == 1:
+                    return can[0]
+    return None
 
 
 # ---------------------------------------------------------------- moves the student talks about
