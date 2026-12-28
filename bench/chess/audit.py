@@ -66,7 +66,11 @@ def false_statements(text: str, bs: list[chess.Board], you: chess.Color, foe: st
         could = any(mv.to_square == sq and b.piece_type_at(mv.from_square) == kind for b in bs for side in (b, _other(b)) if side for mv in side.legal_moves)
         if not (here or could):
             out.append(f"impossible: {m.group(0)}")
-    if re.search(r"\b(?:check)?mate\b", t, re.I) and not re.search(r"\b(?:no|not|isn't|without|stop|avoid|prevents?|against|threat\w*|net)\b", t, re.I) and not any(b.is_checkmate() for b in bs) and not any(_mates(b) for b in bs):
+    if m := re.search(r"\bmate in (one|two|three|four|five|\d)\b", t, re.I):
+        n = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}.get(m.group(1).lower()) or int(m.group(1))
+        if not any(_forced(b.copy(stack=False), n) for b in bs):
+            out.append(f"not proven: {m.group(0)}")
+    elif re.search(r"\b(?:check)?mate\b", t, re.I) and not re.search(r"\b(?:no|not|isn't|without|stop|avoid|prevents?|against|threat\w*|net)\b", t, re.I) and not any(b.is_checkmate() for b in bs) and not any(_mates(b) for b in bs):
         out.append("no mate anywhere")
     for m in re.finditer(r"\b(?:down|lost|lose|loses|up|win|wins|won) (?:a|the|your|her|his) (?:whole )?(queen|rook|bishop|knight|pawn|piece)\b", t, re.I):
         word = m.group(1).lower()
@@ -93,6 +97,27 @@ def _mates(b: chess.Board) -> bool:
         mate = b.is_checkmate()
         b.pop()
         if mate:
+            return True
+    return False
+
+
+def _forced(b: chess.Board, n: int) -> bool:
+    """A proof of mate in n: checks at every move, and in the last two moves quiet moves as well. Every reply is looked at."""
+    moves = [m for m in b.legal_moves if n <= 2 or b.gives_check(m)]
+    for m in sorted(moves, key=b.gives_check, reverse=True):
+        b.push(m)
+        replies = [] if n == 1 and not b.is_checkmate() else list(b.legal_moves)
+        won = b.is_checkmate()
+        if not won and n > 1 and replies:
+            won = True
+            for r in replies:
+                b.push(r)
+                won = _forced(b, n - 1)
+                b.pop()
+                if not won:
+                    break
+        b.pop()
+        if won:
             return True
     return False
 

@@ -12,7 +12,7 @@ import chess
 from luft.board import words
 from luft.board.facts import refused
 from luft.board.model import MATE_GAIN, Fact, Names, Verdict
-from luft.tutor.listen import Heard
+from luft.tutor.listen import RETAKES, Heard
 from luft.tutor.llm import LLM
 
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["their_answer", "match"], "properties": {
@@ -36,6 +36,15 @@ _PLAIN = {k: re.compile(v, re.I) for k, v in {
     "castle": r"\bcastl\w*", "trade_when_ahead": r"\b(?:trad|swap|exchang)\w*", "queens_off": r"\b(?:trad|swap|exchang)\w*|\bqueens? off\b|\btake (?:the|her|his|their) queen\b", "traded_behind": r"\b(?:trad|swap|exchang)\w*",
     "at_home": r"\bdevelop\w*|\bbring\w* (?:\w+ ){0,3}out\b|\bstill (?:at home|on (?:its|their))\b|\bget (?:\w+ ){0,3}(?:out|into the game)\b", "centre": r"\bcent(?:er|re)\b|\bmiddle\b", "mate_threat": r"\bmat(?:e|es|ing)\b",
     "king_joins": r"\bking\b.*\b(?:active|middle|cent(?:er|re)|closer|up|help|walk|come)\b", "free_pawn": r"\bpass(?:ed)? pawn\b|\b(?:push|run|advance)\w*\b.*\bpawn\b|\bpawn\b.*\b(?:push|run|walk|promot|advance|queen)\w*"}.items()}
+
+
+@dataclass(frozen=True)
+class Back:
+    """They say that they would take back."""
+
+    square: chess.Square
+    kind: chess.PieceType | None  # what they would do it with
+    can: tuple[chess.PieceType, ...]  # and what of theirs really can
 
 
 @dataclass(frozen=True)
@@ -107,6 +116,18 @@ def parts(v: Verdict, text: str) -> Parts:
             own = [s for s in p.squares if board.color_at(s) == v.board.turn]
             safe += own if len(own) == 1 else []
     return Parts(frozenset(targets), striker, tuple(others), stray, tuple(safe))
+
+
+def takes_back(v: Verdict, text: str) -> tuple[Back, str] | None:
+    """"If he takes, I take back with the pawn": is there such a pawn? And the rest of what they say."""
+    board, blow = scene(v)
+    m = RETAKES.search(text := text.replace("\u2019", "'"))
+    if not m or v.kind == "missed" or blow is None or not board.is_capture(blow):
+        return None
+    after = board.copy(stack=False)
+    after.push(blow)
+    can = dict.fromkeys(after.piece_type_at(x.from_square) for x in after.legal_moves if x.to_square == blow.to_square)
+    return Back(blow.to_square, next((chess.PIECE_NAMES.index(g.lower()) for g in m.groups() if g), None), tuple(can)), text[: m.start()] + text[m.end():]
 
 
 def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:

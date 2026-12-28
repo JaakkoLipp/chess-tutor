@@ -18,7 +18,7 @@ async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move,
         text = rng.choice((f"This time your {piece} is not on {square}, so there is nothing to take there.", f"Nothing of yours stands on {square} now. {their} has nothing to take there.",
                            f"No {piece} of yours on {square} this time, and nothing for {their} to take there.", f"Your {piece} is not on {square} any more, and that was the piece {their} was after.",
                            f"There is no {piece} of yours on {square} now for {their} to take.", f"{their} was after your {piece} on {square}. It is not there any more.",
-                           f"What {their} took on {square} is not there this time."))
+                           f"{their} has nothing left to take on {square}."))
     elif blow not in board.legal_moves:
         text = rng.choice((f"{their} can no longer {does}.", f"Now {their} cannot {does}.", f"That takes it away: {their} cannot {does} any more.", f"{their} would like to {does}, and cannot.",
                            f"And {their} cannot {does} now.", f"With that on the board, {their} cannot {does}."))

@@ -55,7 +55,6 @@ ANGLES: dict[str, tuple[str, ...]] = {
         "One short plain sentence, then the question.",
         "Give their eyes one thing to do, then stop.",
         "Ask it slowly, one thing to look at, nothing else.",
-        "Ask it as if you had only just noticed it yourself.",
         "Point at one spot on the board first, then ask.",
     ),
     "found": (

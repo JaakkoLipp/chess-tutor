@@ -28,6 +28,8 @@ NAMES = Names(chess.WHITE, "Tomasz", "he", "him", "his")
     ("his king can't move", False, "It can: Tomasz's king to d8."),
     ("the knight on e5 is hanging", False, "On e5 stands your bishop, not a knight."),
     ("my queen protects the bishop on e5", False, "Your queen on a4 does not defend your bishop on e5."),
+    ("oh. the knight on a5 comes and takes my queen, doesn't it", False, "There is no knight on a5."),
+    ("his bishop on f1 looks at my king", False, "The bishop on f1 is yours."),
 ])
 def test_what_a_look_at_the_board_can_settle(text, true, fact):
     h = weigh(text, [AFTER, BEFORE], NAMES, "Your bishop on e5. What could take it?")
@@ -37,6 +39,8 @@ def test_what_a_look_at_the_board_can_settle(text, true, fact):
 @pytest.mark.parametrize("text", [
     "my bishop is protected",  # one is, the other is not
     "i wanted to attack his queen",
+    "the knight on f6 hits my knight",  # no knight there, but one could go: they may be a move ahead
+    "i had a knight on a5 before",
     "if he takes i take back",
     "then my queen is lost",
     "i thought the bishop was protected",

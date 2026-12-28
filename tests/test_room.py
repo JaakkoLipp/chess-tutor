@@ -312,6 +312,21 @@ async def test_an_objection_is_weighed_and_answered(analyst):
     assert d.acts[-1] == "weighed" and "knight on" in d.last and "does not defend" in d.last
 
 
+async def test_a_recapture_that_does_not_exist_is_not_confirmed(analyst):
+    d = Desk(analyst)
+    await d.game([], BISHOP)
+    await d.move("c3d5")
+    while d.room.top.stage in ("ask", "probe"):
+        await d.say("i win a pawn and hit the queen")
+    await d.say("if he takes i take back with the pawn")  # nobody has named a square yet
+    assert d.acts[-1] == "back" and d.last.endswith(("?", ".")) and "e5" not in d.last and d.room.top.level == 1
+    await d.press("hint")
+    await d.say("if he takes i take back with the pawn")
+    assert d.acts[-1] == "back" and "pawn" in d.last and d.room.top.level == 2
+    await d.say("the queen takes my knight on e5")  # the right square, and the wrong name for what stands on it
+    assert d.acts[-1] == "found" and "On e5 stands your bishop, not a knight." in d.last
+
+
 async def test_a_false_belief_is_put_right_without_giving_the_answer_away(analyst):
     d = Desk(analyst)
     await d.game([], BISHOP)

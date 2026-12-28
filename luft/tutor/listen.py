@@ -190,7 +190,8 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
             kind = "own_side" if r["kind"] == "expected" and _NO_THOUGHT.search(r["quote"]) else r["kind"]
             reasons.setdefault(kind, r["quote"])
     goal = form["goal"] if len(_words(form["goal"])) >= 2 and set(_words(form["goal"])) <= set(_words(text)) else ""
-    return second_look(Heard(text, form["intent"], reasons, form["problem"], form["mood"], goal, form["about_me"] if lasting(form["about_me"], text) else ""))
+    intent = "answers" if form["intent"] == "takeback" and RETAKES.search(text.replace("’", "'")) else form["intent"]
+    return second_look(Heard(text, intent, reasons, form["problem"], form["mood"], goal, form["about_me"] if lasting(form["about_me"], text) else ""))
 
 
 def second_look(h: Heard) -> Heard:
@@ -206,6 +207,16 @@ def second_look(h: Heard) -> Heard:
 
 
 # -- without a language model ------------------------------------------------------------------------------------------
+
+# "If he takes, I take back with the pawn." That is a recapture, and no wish to undo the move.
+_I = r"\b(?:i|we)(?:'(?:d|ll))?(?: (?:would|could|can|will|just|simply|then|also|still|always|easily|have to))*"
+_PIECE = r"(king|queen|rook|bishop|knight|pawn)"
+_WITH = rf"[^.,;?!]*? with (?:my (?:own )?|the |a |one of my )?{_PIECE}"
+_AGAIN = r"(?:take|capture|get|grab|win) (?:(?:him|her|them|(?:the|his|her|their) \w+) )?(?:right |straight )?back\b(?! (?:my|that|this|the|a)\b)(?:" + _WITH + ")?"
+RETAKES = re.compile(
+    rf"{_I} (?:take|capture|get|grab|win) (?:\w+ ){{0,2}}back{_WITH}|{_I} (?:be )?(?:recaptur(?:e|ing)|retake)\b(?:{_WITH})?"
+    rf"|\b(?:if|when|once|after|then|but|takes?|captures?)\b[^.?!]*?{_I} {_AGAIN}|\b(?:i|we) (?:can|could|would)(?: (?:just|then|still|always))? {_AGAIN}"
+    rf"|\b(?:my|the) {_PIECE} (?:(?:can|could|would|will|just|then) )*(?:takes? (?:it |that |him |her )?back|recaptures?|retakes?)\b", re.I)
 
 _KEYS = (
     ("was_it_ok", ("good move?", "did i blunder", "did i mess")),
@@ -269,7 +280,7 @@ _WAS_IT = re.compile(r"\bwas\b[^.!?]{0,40}\b(?:ok|okay|fine|good|bad|right|wrong
 def _by_keywords(text: str) -> Heard:
     """Rougher than the model, but she still understands the usual reasons. The quotes are the student's words, as always."""
     low = text.lower().replace("’", "'")
-    h = Heard(text, intent="was_it_ok" if _WAS_IT.search(low) else next((name for name, keys in _KEYS if _has(low, keys)), "explains"))
+    h = Heard(text, intent="was_it_ok" if _WAS_IT.search(low) else next((name for name, keys in _KEYS if _has(low, keys) and not (name == "takeback" and RETAKES.search(low))), "explains"))
     for clause in re.split(r"(?<=[.!?;])\s+|,\s+(?=(?:so|but|and i|i )\b)", text.replace("’", "'")):
         for kind, pattern in _REASONS.items():
             if len(h.reasons) < 3 and kind not in h.reasons and pattern.search(clause):

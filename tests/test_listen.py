@@ -2,7 +2,7 @@
 
 import pytest
 
-from luft.tutor.listen import lasting
+from luft.tutor.listen import _by_keywords, lasting
 
 
 @pytest.mark.parametrize(("quote", "text", "kept"), [
@@ -26,3 +26,13 @@ def test_there_is_no_ugh_in_though():
 
     assert _by_keywords("the knight hits the queen though").mood == "calm"
     assert _by_keywords("ugh, not again").mood == "frustrated"
+
+
+@pytest.mark.parametrize("text", ["if he takes i take back with the pawn", "I can take back", "then i just recapture", "my knight takes back", "he takes, i take his queen back with my rook", "when she takes it I'd take back"])
+def test_a_recapture_is_no_wish_to_undo_the_move(text):
+    assert _by_keywords(text).intent != "takeback"
+
+
+@pytest.mark.parametrize("text", ["can i take back?", "can i take it back", "i want to take back my move", "let me take that back", "i can take back my move right?", "undo"])
+def test_a_wish_to_undo_the_move(text):
+    assert _by_keywords(text).intent == "takeback"

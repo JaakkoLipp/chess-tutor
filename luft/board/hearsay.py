@@ -33,6 +33,8 @@ _ON_IT = re.compile(r"\b((?:tak|attack|protect|defend|guard|cover|hit|reach|capt
 _NAMES_ONE = re.compile(r"\b(?:king|queen|rook|bishop|knight|pawn)\b", re.I)
 _PIECE_ON = re.compile(r"\b(?:your|his|her|their|the|\w+'s) (?:king|queen|rook|bishop|knight|pawn) on [a-h][1-8]\b", re.I)
 
+_WHERE = re.compile(r"(?:\b(my|your|his|her|their|the|\w+'s) )?\b(king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I)
+
 
 @dataclass(frozen=True)
 class Hearsay:
@@ -43,6 +45,7 @@ class Hearsay:
     mine: bool  # it is about what their own pieces do
     his: bool  # it is about what the other side can do
     board: chess.Board  # the position on which it was decided
+    meant: str = ""  # the right square with the wrong name for the piece on it: what they say, with the right name
 
 
 def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = "") -> Hearsay | None:
@@ -54,6 +57,8 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
             said = _TAIL.sub("", _LEAD.sub("", part.strip(" ,?!.\u2026"))).strip(" ,")
             if len(said.split()) < 3 or _NOT_NOW.search(said):
                 continue
+            if ghost := _ghost(said, boards, names):
+                return replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
             for pattern, word in _TURN:
                 said = pattern.sub(word, said)
             if len(spoken_of) == 1 and not _NAMES_ONE.search(text[: text.find(part)]):  # "nobody can take it": the piece she has just spoken of
@@ -76,6 +81,32 @@ def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = 
                 his = any(c.what in ("event", "attack") or c.what == "state" and "protected" not in c.more.get("state", "") for c in claims) and not mine
                 return Hearsay(_sentence(said), true, fact, bool(asks), mine, his, board)
     return None
+
+
+def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
+    """A piece they see that is not there. If one could get there with a single move, they may be a move ahead, and she is silent."""
+    for m in _WHERE.finditer(said):
+        whose, kind, square = (m.group(1) or "the").lower(), chess.PIECE_NAMES.index(m.group(2).lower()), chess.parse_square(m.group(3).lower())
+        colour = names.you if whose == "my" else None if whose in ("the", "your") else not names.you
+        there = [b.piece_at(square) for b in boards]
+        if any(p and p.piece_type == kind and colour in (None, p.color) for p in there) or any(_can_get(b, side, kind, square) for b in boards for side in chess.COLORS if colour in (None, side)):
+            continue
+        p, piece, on = there[0], chess.piece_name(kind), chess.square_name(square)
+        if p is None:
+            fact = f"There is no {piece} on {on}."
+        elif p.piece_type == kind:
+            fact = f"The {piece} on {on} is {'yours' if p.color == names.you else names.foe + chr(39) + 's'}."
+        else:
+            fact = f"On {on} stands {'your' if p.color == names.you else names.foe + chr(39) + 's'} {chess.piece_name(p.piece_type)}, not a {piece}."
+        meant = said.replace(m.group(0), re.sub(rf"\b{m.group(2)}\b", chess.piece_name(p.piece_type), m.group(0))) if p and p.piece_type != kind and colour in (None, p.color) else ""
+        return Hearsay(_sentence(said), False, fact, bool(_ASKS.match(said)), colour == names.you, colour != names.you, boards[0], meant)
+    return None
+
+
+def _can_get(board: chess.Board, side: chess.Color, kind: chess.PieceType, square: chess.Square) -> bool:
+    board = board.copy(stack=False)
+    board.turn = side
+    return any(m.to_square == square and board.piece_type_at(m.from_square) == kind for m in board.pseudo_legal_moves)
 
 
 _SAFE = re.compile(r"^(?:is |so )?your (king|queen|rook|bishop|knight|pawn)(?: on ([a-h][1-8]))?(?: (?:is|really|still|now|completely))* (safe|ok|okay|in danger|hanging|loose)$", re.I)

@@ -93,3 +93,20 @@ def test_a_wrong_guess_is_named():
     assert judge(BISHOP, "hmm my knight on d5?").stray == "knight"
     assert judge(BISHOP, "my queen on a4").stray == "queen on a4"  # another queen is involved, so the square has to be said
     assert judge(BISHOP, "the bishop").stray == ""
+
+
+@pytest.mark.parametrize(("text", "kind"), [
+    ("if he takes it, i'd just take back with the pawn", chess.PAWN),
+    ("i can recapture", None),
+    ("my knight takes back", chess.KNIGHT),
+    ("then i take his queen back with my own knight", chess.KNIGHT),
+])
+def test_taking_back_is_about_their_own_pieces(text, kind):
+    back, rest = answers.takes_back(BISHOP, text)
+    assert back.square == chess.E5 and back.kind == kind and back.can == ()
+    assert "pawn" not in rest and "knight" not in rest
+
+
+@pytest.mark.parametrize("text", ["can i take it back?", "his queen takes the bishop", "i want to go back"])
+def test_and_other_words_with_back_are_not(text):
+    assert answers.takes_back(BISHOP, text) is None

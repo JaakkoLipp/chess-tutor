@@ -285,6 +285,25 @@ LINES: dict[str, tuple[str, ...]] = {
         "The {piece} is in it, yes.",
         "You have your finger on the {piece}, and that is where it belongs.",
     ),
+    # "I just take back with the pawn."
+    "back_where": ("Take back where? Put your finger on the square.", "On which square would that be?", "Which square are we talking about?", "Where would the taking happen? Point at it."),
+    "back_no": (
+        "Show me that {piece}. None of yours can take on {square}.", "With which {piece}? I see none of yours that reaches {square}.",
+        "Look for that {piece} again. No {piece} of yours can take on {square}. What happens then?", "No {piece} of yours reaches {square}. So what is your answer when {foe} takes?",
+        "I have looked for that {piece}. None of yours can take on {square}. What is left?",
+    ),
+    "back_none": (
+        "With what? Nothing of yours can take on {square}.", "Which piece would do it? I see none of yours that reaches {square}.",
+        "I have looked for the piece that does it. Nothing of yours can take on {square}.", "Try it: which of your pieces reaches {square}? I find none.",
+    ),
+    "back_other": (
+        "Not with a {piece}. Your {other} can. And when the taking is over, who has more?", "No {piece} of yours reaches {square}, but your {other} does. Now count what each side has given.",
+    ),
+    "back_yes": (
+        "Your {piece} can, that is so. Now count: what have you given by then, and what did you get?", "True, the {piece} takes back. And when the taking is over, who has more?",
+        "You can. What did it cost you, and what did it cost {foe}?", "That works, as a move. Now do the bill: what is gone on each side?",
+        "The {piece} takes back, yes. Is that a good trade for you?",
+    ),
     "half_striker": (
         "The {piece}, yes.", "The {piece} is the one to watch.", "Right piece.", "Yes, {foe}'s {piece}.", "That is the piece that does it.", "The {piece} it is.",
         "The {piece} does it, yes.",
