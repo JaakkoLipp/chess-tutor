@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import type { Skill } from '../../lib/api';
   import { light } from '../../lib/light.svelte';
-  import { Fog, type FogInk, type Ink } from './fog';
+  import { CLEAR, Fog, type FogInk, type Ink } from './fog';
   import { survey, type Inset, type Survey } from './land';
 
   interface Props {
@@ -120,7 +120,7 @@
   }
 
   /** The names in the order of the land, with what is known about each. */
-  const names = $derived((land?.hills ?? []).map((h) => ({ ...h, skill: of(h.id), clear: of(h.id).sure >= 0.28 })));
+  const names = $derived((land?.hills ?? []).map((h) => ({ ...h, skill: of(h.id), clear: of(h.id).sure >= CLEAR })));
   /** Figures on the lines are for land one can see. */
   const figures = $derived(
     (land?.figures ?? []).filter((f) => {

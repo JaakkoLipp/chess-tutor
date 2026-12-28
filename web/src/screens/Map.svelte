@@ -4,6 +4,7 @@
   import { ask, type Skill } from '../lib/api';
   import type { Desk } from '../lib/desk.svelte';
   import { go } from '../lib/router.svelte';
+  import { CLEAR } from './parts/fog';
   import Land from './parts/Land.svelte';
   import Press from './parts/Press.svelte';
   import Spark from './parts/Spark.svelte';
@@ -19,7 +20,8 @@
   const data = $derived(map.data);
   const skills = $derived(data?.skills ?? []);
   /** Highest first, what is still in fog at the end. */
-  const ranked = $derived([...skills].sort((a, b) => Number(b.n > 0) - Number(a.n > 0) || b.rating - a.rating));
+  const known = (s: { sure: number }) => s.sure >= CLEAR;
+  const ranked = $derived([...skills].sort((a, b) => Number(known(b)) - Number(known(a)) || (known(a) ? b.rating - a.rating : b.sure - a.sure)));
 
   let chosen = $state<string | null>(null);
   let pointed = $state<string | null>(null);
@@ -72,7 +74,8 @@
   function stands(s: Skill): string[] {
     if (!s.n) return ['Nothing has been seen of this yet. The fog lifts with the first positions and games.'];
     const tried = s.tried ? `${cap(count(s.tried, 'position'))} tried, ${s.right === s.tried ? 'all right' : s.right ? `${number(s.right)} right` : 'none right'}.` : 'No positions tried yet.';
-    return [tried, s.games ? `It cost you something in ${count(s.games, 'game')}.` : 'It has not cost you a game yet.'];
+    const cost = s.games ? `It cost you something in ${count(s.games, 'game')}.` : 'It has not cost you a game yet.';
+    return known(s) ? [tried, cost] : [tried, cost, 'Still in fog: that is too little to put a height on it.'];
   }
 </script>
 
@@ -91,7 +94,7 @@
         <div class="back"><Way back onclick={() => choose(null)}>All skills</Way></div>
         <h1 tabindex="-1" bind:this={head}>{skill.name}</h1>
         <p class="what">{cap(skill.what)}.</p>
-        {#if skill.n}
+        {#if known(skill)}
           <div class="height">
             <p class="figure tabular">{skill.rating}</p>
             {#if skill.history.length > 1}
@@ -130,7 +133,7 @@
               <span class="air" style:--sure={s.sure}></span>
               <span class="name">{s.name}</span>
               {#if s.now}<span class="now">your goal</span>{/if}
-              <span class="tabular">{s.n ? s.rating : 'in fog'}</span>
+              <span class="tabular">{known(s) ? s.rating : 'in fog'}</span>
             </button>
           </li>
         {/each}

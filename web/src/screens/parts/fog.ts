@@ -6,6 +6,9 @@
 import type { Point } from './line';
 import { at, tile, type Tile } from './noise';
 
+/** From here on a hill has a height that means something. Below it, map and list both say that it lies in fog. */
+export const CLEAR = 0.28;
+
 export type Ink = [red: number, green: number, blue: number];
 export interface FogInk {
   lit: Ink;
