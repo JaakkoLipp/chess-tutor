@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -316,16 +317,23 @@ ABOUT: dict[str, tuple[str, ...]] = {
     "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?", "Why do you think {foe} had played that last move?"),
     "relaxed_when_winning": ("How did the game feel to you just before that move?", "How did you think you were standing?", "How sure of the game were you at that point?"),
     "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?", "Had you put the last few moves out of your mind when you played this one?"),
-    "grabbed_material": ("How do you think that {taken} came to stand there?", "What did you think when you saw that {taken} standing there?", "Was there a reason for {foe} to leave that {taken} there?"),
+    "grabbed_material": ("What did you look at before you took the {taken}?", "What did you think when you saw that {taken} standing there?", "Was there a reason for {foe} to leave that {taken} there?"),
     "automatic_recapture": ("What did you look at before you took back?", "{foe} had just taken something. What went through your head then?", "Was there anything else to choose from, or only taking back?"),
 }
 
 
-def question(d: Diagnosis) -> tuple[str, ...]:
-    """What to ask when it is not clear yet: about the error the board points to, or else what tells the two leading families apart."""
+_REPLY = re.compile(r"\b(?:answer|reply|do about it|busy with)\b", re.I)
+
+
+def question(d: Diagnosis, told: Iterable[str] = ()) -> tuple[str, ...]:
+    """What to ask when it is not clear yet: about the error the board points to, or else what tells the two leading families apart.
+    `told`: the kinds of reason they have given. Who has said which reply they expected is not asked for it again."""
     top = max(d.scores.values())
     near = sorted((e for e in d.signs if e in ABOUT and d.scores[e] >= top - 2.2), key=lambda e: -d.scores[e])
-    return ABOUT[near[0]] if near else BETWEEN[frozenset(name for name, _ in d.ranked[:2])]
+    if near:
+        return ABOUT[near[0]]
+    asks = BETWEEN[frozenset(name for name, _ in d.ranked[:2])]
+    return tuple(q for q in asks if not _REPLY.search(q)) or asks if {"expected", "line"} & set(told) else asks
 
 
 # -- the result --------------------------------------------------------------------------------------------------------------

@@ -59,6 +59,8 @@ class Hearsay:
 def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = "") -> Hearsay | None:
     """The first thing they say that the board can settle. It is true if it holds in one of the positions; the first position
     is the one they most likely mean. `before` is what Maren has just said, for "it"."""
+    if not boards:  # in the lobby, with no game open
+        return None
     spoken_of = {(x := m.group(0)).lower(): re.sub(r"^(?:Your|His|Her|Their|The)\b", lambda w: w.group(0).lower(), x) for m in _PIECE_ON.finditer(before)}
     for raw in sentences(text.replace("\u2019", "'")):
         for part in re.split(r";|\s+[\u2013\u2014-]\s+|,\s+(?:but|and|so)\s+", raw):

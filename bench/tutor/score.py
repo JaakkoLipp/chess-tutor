@@ -5,7 +5,8 @@
 - Found: is the family of the hidden error the one the tutor wrote down? (And, stricter, the exact error out of twenty.)
 - Asked first: the first thing she says about a move is a question, and nothing in it gives the trouble away.
 - The past: every weekday, "last week", opponent or count she mentions is compared with the stored games.
-- The board: every plain statement about pieces must be true in one of the positions she was talking about.
+- The board: every plain statement about pieces must be true in one of the positions she was talking about. A rule or a piece
+  of general advice, read out word for word from the glossary, is not about this board and is left out.
 - Phrases that turn up in several conversations are listed for a human reader.
 """
 
@@ -21,6 +22,7 @@ from pathlib import Path
 import chess
 
 from bench.chess.audit import false_statements
+from luft.tutor.glossary import ENTRIES
 
 FAMILY = {e: f for f, errors in {
     "missed_threat": "saw_only_own_attack ignored_last_move moved_the_guard missed_far_piece answered_wrong_threat", "wrong_calculation": "stopped_early assumed_reply miscounted_exchange lost_track_of_board missed_in_between",
@@ -90,13 +92,16 @@ def positions(moves: str) -> list[chess.Board]:
 
 def board_errors(r: dict) -> list[str]:
     """What is true neither on the boards she was talking about nor, when she speaks of an old game, in that game."""
-    out = []
+    out, general = [], {e.text for e in ENTRIES}
     for t in r["talk"]:
         if t["who"] != "maren":
             continue
-        wrong = false_statements(t["text"], [chess.Board(f) for f in t["fens"]], r["you"] == "white", r["foe"])
+        said = t["text"]
+        for rule in general:
+            said = said.replace(rule, "")
+        wrong = false_statements(said, [chess.Board(f) for f in t["fens"]], r["you"] == "white", r["foe"])
         for g in (meant(r, t["text"]) or []) if wrong else []:
-            wrong = [w for w in wrong if w in false_statements(t["text"], positions(g["moves"]), g["you"] == "white", g["foe"])]
+            wrong = [w for w in wrong if w in false_statements(said, positions(g["moves"]), g["you"] == "white", g["foe"])]
         out += [f"{t['text']}  [{why}]" for why in wrong]
     return out
 

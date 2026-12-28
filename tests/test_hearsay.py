@@ -86,3 +86,8 @@ def test_a_piece_does_not_take_its_own_side():
     h = weigh("oh, the bishop on g4 could take on f6, right?", [b, chess.Board("rnbqkb1r/ppp2ppp/3p1n2/3Pp1B1/4P3/8/PPP2PPP/RN1QKBNR b KQkq - 2 4")], Names(chess.BLACK, "Rosa", "she", "her", "her"))
     assert h and not h.true and h.asked and (h.fact, h.meant) == ("The bishop on g4 is yours. Rosa's is on g5.", "the bishop on g5 could take on f6")
     assert weigh("if she takes, my queen on d8 takes on f6", [b], Names(chess.BLACK, "Rosa", "she", "her", "her")) is None  # after her move that is a bishop of hers
+
+
+@pytest.mark.parametrize("text", ["i went further past the bishop to f6", "my knight on d5 was hanging", "is my bishop safe?", "the bishop on g4 takes the knight on f6", "his queen is pinned"])
+def test_without_a_board_there_is_nothing_to_weigh(text):
+    assert weigh(text, [], NAMES) is None

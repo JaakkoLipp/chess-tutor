@@ -25,7 +25,8 @@ LOOSE = "r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11"  # Nxd5
     (LOOSE, "c3d5", ["free"], "", "credit_takes", "pawn"),
     (LOOSE, "c3d5", ["attack"], "i hit the queen", "credit_attacks", "queen"),
     (LOOSE, "a2a3", ["attack"], "", None, ""),
-    (LOOSE, "f1b5", ["plan"], "", "credit_out", "bishop"),
+    (LOOSE, "f1b5", ["plan"], "i wanted to get my bishop out", "credit_out", "bishop"),
+    (LOOSE, "f1b5", ["plan"], "i was going after his king", None, ""),  # it does come out, and that is not what they were talking about
     (LOOSE, "e1c1", ["plan"], "", "credit_castles", ""),
     (LOOSE, "a4d7", ["king"], "", "credit_check", ""),
     (LOOSE, "c3d5", ["unseen", "own_side"], "", None, ""),  # that is no idea at all

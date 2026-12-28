@@ -52,7 +52,7 @@ LOOKS: dict[str, str] = {
 _LOOKS = {error: re.compile(pattern, re.I) for error, pattern in LOOKS.items()}
 
 _INSTEAD = re.compile(r"\b(?:instead of|rather than|besides|without) (?:\w+ )?(?:taking|recapturing|to take|tak\w+ back)", re.I)
-_OWNS = re.compile(r"\b(?:did(?:n'?t| not)|never|had(?:n'?t| not)|was(?:n'?t| not)|(?:was|were) (?:only|just|still|so|too|busy)|i (?:only|just)|just (?:saw|assumed|wanted|grabbed|took|blanked)|assumed|forgot|missed|before,? i)\b", re.I)
+_OWNS = re.compile(r"\b(?:did(?:n'?t| not)|never|had(?:n'?t| not)|was(?:n'?t| not)|(?:was|were) (?:only|just|still|so|too|busy)|i (?:only|just)(?! (?:look|check|ask|count|trac|made sure))|just (?:saw|assumed|wanted|grabbed|took|blanked)|assumed|forgot|missed|before,? i(?! (?:\w+ )?(?:move|play|let|put|go|took|touch|decid|did|commit|pick)))\b", re.I)
 
 
 def now(text: str) -> str:

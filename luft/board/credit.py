@@ -5,11 +5,14 @@ Only what the board confirms, and only about a reason the student gave. This is 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 import chess
 
 from luft.board.model import VALUE, Names, Verdict
+
+_OUT = re.compile(r"\bdevelop\w*|\b(?:out|into the game|active|activate|off the back|first square|still at home)\b", re.I)
 
 
 def credit(v: Verdict, reasons: Iterable[str], names: Names, words: str = "") -> tuple[str, dict[str, str]] | None:
@@ -40,7 +43,7 @@ def credit(v: Verdict, reasons: Iterable[str], names: Names, words: str = "") ->
             case "plan":
                 if b.is_castling(m):
                     return "credit_castles", {}
-                if piece in ("knight", "bishop") and chess.square_rank(m.from_square) == (0 if b.turn else 7):
+                if piece in ("knight", "bishop") and chess.square_rank(m.from_square) == (0 if b.turn else 7) and _OUT.search(words):
                     return "credit_out", {"piece": piece}
         if reason in ("free", "attack", "trade", "took_back") and b.is_capture(m):
             return "credit_takes", {"taken": chess.piece_name(b.piece_type_at(m.to_square) or chess.PAWN)}

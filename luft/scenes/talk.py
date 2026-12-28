@@ -40,7 +40,8 @@ def weighed(scene: Scene, h: Hearsay) -> tuple[str, list[dict]]:
             return f"{yes} {line('his_turn')} {reply.text}", draw((reply,))
         return (yes, []) if h.asked else (f"{yes} {line('and_then')}", [])
     known, secret = scene.held_back()
-    if not h.fact or given_away(h.fact, names, h.board, None, known, secret):
+    there = h.ghost or h.not_theirs or h.meant  # where a piece stands and whose it is: that is no secret
+    if not h.fact or not there and given_away(h.fact, names, h.board, None, known, secret):
         return line("find_out" if h.asked else "look_at_his" if h.his else "look_closer"), []
     return f"{line('no_asked' if h.asked else 'not_so')} {h.fact}", _drawn(h)
 

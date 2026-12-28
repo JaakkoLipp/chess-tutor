@@ -28,7 +28,8 @@ Judge only whether the two mean the same thing. Casual or misspelled words are f
 
 _DENIES = re.compile(r"\b(?:can ?not|\w+n'?t|not|never|no ?body|nothing|no one|protect\w*|defend\w*|cover\w*|guard\w*|safe)\b", re.I)
 _TAG = re.compile(r",?\s*\b\w+n'?t (?:it|he|she|they|i|you)\b(?=\s*(?:$|[.?!,;]))", re.I)  # "can't it?" denies nothing
-_FALLS = re.compile(r"\b(?:hang\w*|undefended|unprotected|free|en prise|los(?:e|es|ing|t)|gone|drops?|falls?|tak(?:e|es|en|ing)|captur\w+|eats?|grabs?|wins?)\b", re.I)
+# It falls: said of now, and not of what stood there before their move ("the pawn was free, so I took it").
+_FALLS = re.compile(r"(?<!was )(?<!was just )(?<!looked )(?<!seemed )\b(?:hang(?:s|ing)?|left (?:\w+ ){1,3}hanging|undefended|unprotected|for free|en prise|los(?:e|es|ing)|gone|drops?|falls?|(?:can|could|will|would|gets?|be|being) (?:\w+ ){0,2}?(?:taken|captured|grabbed|won|eaten|snapped))\b", re.I)
 _BOTH = re.compile(r"\b(?:fork\w*|both|two (?:pieces|things)|double|at (?:the same time|once))\b", re.I)
 _MATE = re.compile(r"\b(?:check)?mat(?:e|es|ed|ing)\b", re.I)
 _NAMED = {"pin": r"\bpin\w*", "skewer": r"\bskewer\w*|\bbehind\b|\bx-?ray", "discovered": r"\bdiscover\w*|\bbehind\b|\bopens?\b", "promotion": r"\bpromot\w*|\bqueens?\b", "trapped": r"\btrap\w*|\bnowhere\b|\bstuck\b|\bescape"}
@@ -46,6 +47,18 @@ _THEIR = r"(?:his|her|their|the|that|a|one of (?:his|her|their)|\w+'s)"
 _STRIKES = r"(?:tak(?:e|es|ing)|captur(?:e|es|ing)|grab(?:s|bing)?|win(?:s|ning)?|get(?:s|ting)?|eat(?:s|ing)?|snap(?:s|ping)?|hit(?:s|ting)?|attack(?:s|ing)?|fork(?:s|ing)?)"
 _LOOKS = r"(?:(?:look|star|point|aim|eye)(?:s|e|es|ing)? (?:\w+ )?(?:at|on)|see(?:s|ing)?|reach(?:es|ing)?|cover(?:s|ing)?|guard(?:s|ing)?|watch(?:es|ing)?|protect(?:s|ing)?|gets? to)"
 _HAND = re.compile(rf"\b({_THEIR} {_KIND}s?(?:,? (?:or|and) (?:{_THEIR} )?{_KIND}s?)*)(?:'s|'ll|'d)?(?: (?:on|from|at|along|over) (?:the )?\w+)?(?: (?:\w+ ){{0,3}}?)(?:{_STRIKES}|{_LOOKS})\b|\b{_STRIKES}\b[^.?!;,]*? with ({_THEIR} {_KIND})\b", re.I)
+
+# The same as a sentence about the other side: "it can just take her", "something of his grabs the knight". Nothing they tell
+# about their own hand ("I just took it"), and nothing that happened before.
+_NAME = r"(?-i:(?!(?:I|My|We|You|What|Which|Who|Whether|When|Where|Why|How|Maybe|Then|So|And|But|Just|Oh|Not|If|Yes|Yeah|No|Nothing|Nobody|Like|Because|After|Before)\b)[A-Z][a-z]+)"
+_THEY = rf"(?:he|she|they|it|that|this|which|who|some ?(?:one|body|thing)|any ?(?:one|body|thing)|one|{_THEIR} (?:\w+ )?{_KIND}|(?<!my ){_KIND}|{_NAME})(?:'s|'d|'ll|'re)?"
+_ONLY = r"(?:(?:can|could|will|would|might|may|just|simply|also|then|even|actually|now|still|already|really|probably|is|are|to|gonna|going|has|have|able|straight|right|there|over|down|out|way|back|the|on|from|of|at|along|long|diagonal|file|theirs?|his|hers?|only|sitting|standing|staring|looking|thing|that|it|[a-h][1-8])\W+){0,7}?"
+_HITS = re.compile(rf"\b{_THEY},?\s+{_ONLY}(?:{_STRIKES}|{_LOOKS}|ey(?:es|ing|eing)|lined up)\b", re.I)
+# "Nobody protects it" says that it falls, and denies nothing. "I checked what could take it" tells what they did, and not what they found.
+_ALONE = re.compile(r"\b(?:no ?body|no one|nothing|none)(?:'s| is| was| of mine| behind| there)? ?(?:\w+ ){0,2}?(?:back|cover|protect|guard|defend|hold|help|support)\w*|\bnot (?:protect|guard|defend|cover)ed\b|\bnothing (?:behind|there)\b", re.I)
+_REPORT = re.compile(r"\b(?:check(?:ed)?|look(?:ed)? at|look(?:ed)? to see|ask(?:ed)?|wonder(?:ed)?|made sure|counted|went through)(?: \w+){0,2}? (?:what|which|whether|if|who|how|where|everything|every)\b[^.?!\u2014]*", re.I)
+_WAS = re.compile(r"\b(?:took|grabbed|captured|traded|swapped|recaptured|snatched|moved|went|played|put|pushed)\b", re.I)
+_SAYS = re.compile(rf"\b{_KIND}s?\b|\bhorse\b|[a-h][1-8]|\bcastl|\bpromot", re.I)
 
 _BELONGS = re.compile(r"(?:his|her|their|one of|(?!that's|it's|what's)\w+'s)\b", re.I)
 
@@ -99,12 +112,15 @@ def by_move(v: Verdict, heard: Heard) -> bool:
     board, blow = scene(v)
     if blow is None:
         return False
-    named = [m] if (m := words.arrival(heard.text, board, v.board.turn)) else []
+    named, takes = [m] if (m := words.arrival(heard.text, board, v.board.turn)) else [], False
     for x in heard.mentions:
+        said = heard.text[slice(*x.span)]
+        if not _SAYS.search(said) or _WAS.search(said) or re.fullmatch(r"\W*[a-h][1-8]\W*", said) and len(heard.text.split()) > 4:
+            continue  # "which capture?", "they took on f6, so I just took back", "g6 looked soft": no move that could come now
         can = [m for m in dict.fromkeys(x.own_moves + x.foe_moves) if m in board.legal_moves]
         if len(can) <= 3:  # "The pawn" can mean a dozen moves. Only words that leave two or three of them name one.
-            named += can
-    return blow in named or bool(named) and all(m.to_square == blow.to_square for m in named)
+            named, takes = named + can, takes or bool(re.search(_STRIKES, said, re.I))
+    return blow in named or takes and bool(named) and all(m.to_square == blow.to_square for m in named)
 
 
 def parts(v: Verdict, text: str) -> Parts:
@@ -136,6 +152,52 @@ def parts(v: Verdict, text: str) -> Parts:
     return Parts(frozenset(targets), striker, tuple(others), stray, tuple(safe))
 
 
+_UNSEEN = re.compile(r"\b(?:did(?:n'?t| not) (?:even |really |actually )?(?:notice|see|spot|think (?:of|about)|look at|reali[sz]e|register|consider)|never (?:even |really )?(?:noticed|saw|looked at|thought (?:of|about)|registered|considered)|"
+                     r"missed|forg[eo]t(?:ten)?|overlooked|escaped me|lost sight of|slipped (?:past|by|my)|was(?:n'?t| not) (?:really |even )?(?:looking at|thinking (?:of|about)|aware of)|blanked on)\b", re.I)
+_GUARDED = re.compile(r"\b(?:guard|protect|defend|cover|hold|keep|look(?:ing)? after|watch|shield)\w*\b", re.I)
+
+
+_CLAUSES = re.compile(r"(?<=[.?!\u2026])\s+|\s*[\u2013\u2014;]\s*|,\s+|\s+(?:and|but|so|because|cause|cos|then|when|while)\s+", re.I)
+_IT = re.compile(rf"{_UNSEEN.pattern}\W+(?:it|him|her|that|that one|this one)\b|\b(?:it|that|that one|which) (?:\w+ ){{0,2}}(?:escaped|slipped)\b", re.I)
+
+
+def noticed(v: Verdict, text: str) -> tuple[str, chess.Square] | None:
+    """Nobody has asked them about the answer yet, and they say themselves that they had not seen the piece that strikes
+    ("striker"), or that the piece they moved had been guarding the one that falls ("guard"). And the square it stands on."""
+    board, blow = scene(v)
+    if v.kind == "missed" or blow is None:
+        return None
+    said = [c for c in _CLAUSES.split(text.replace("\u2019", "'")) if c and c.strip()]
+    for i, unseen in enumerate(said):
+        if not _UNSEEN.search(unseen):
+            continue
+        # "That bishop on c1, way over there, I didn't see it": the piece can be named a little earlier.
+        far, guards = 3 if _IT.search(unseen) and not re.search(rf"\b{_KIND}\b", unseen, re.I) else 1, False
+        for clause in reversed(said[max(0, i - far + 1): i + 1]):
+            got, guards = parts(v, clause), guards or bool(_GUARDED.search(clause))
+            if guards:  # what a piece of their own had been doing
+                if blow.to_square in got.targets and blow.to_square != v.move.to_square and blow.to_square in v.board.attacks(v.move.from_square):
+                    return "guard", blow.to_square
+            elif got.striker:
+                return "striker", blow.from_square
+    return None
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.?!\u2026])\s+|\s+[\u2013\u2014]\s*", text) if s.strip()]
+
+
+# "Um, maybe his knight?", "is it the bishop?", "Maybe she just takes my queen?"
+_WELL = r"^\W*(?:(?:um+|uh+|oh|hm+|er+|so|well|okay|ok|sorry|honestly|i (?:don'?t|do not) (?:know|see(?: it)?)|idk|dunno|no idea|(?:i'?m )?not sure|or|and|then|i guess|i mean)\b[\s,.:\u2026-]*)*"
+_BARE = re.compile(rf"{_WELL}(?:(?:maybe|perhaps|possibly|probably|is it|is that|could it be|would it be|it'?s|it is|it must be|about)\b\s*(?:it'?s |about )?)*(?:the|that|this|my|his|her|their|\w+'s|one of (?:my|his|her|their)) (?:other )?{_KIND}s?(?: (?:on|at) [a-h][1-8])?(?:,? (?:then|maybe|right|again|i guess|i think|or something))?\W*$", re.I)
+_PREY = re.compile(rf"{_WELL}(?:maybe |perhaps |probably |(?:can|could|does|will|is) )?(?:he|she|they|\w+)(?:'s| is| can| could| might| will| would|'ll|'d)? ?(?:just |simply |maybe |only )?(?:tak(?:e|es|ing)|attack(?:s|ing)?|want(?:s|ing)?|hit(?:s|ting)?|win(?:s|ning)?|get(?:s|ting)?|grab(?:s|bing)?) my {_KIND}\b[^.?!]{{0,24}}\W*$", re.I)
+
+
+def guesses(text: str) -> list[str]:
+    """The sentences that are nothing but a guess at a piece."""
+    return [s for s in _sentences(text.replace("\u2019", "'")) if _BARE.search(s) or _PREY.search(s)]
+
+
 def hands(v: Verdict, heard: Heard) -> set[chess.PieceType]:
     """The pieces that do the taking, in their words. "The knight takes" can be one of their own; then it does not count."""
     mine = {v.board.piece_type_at(m.from_square) for x in heard.mentions for m in x.own_moves}
@@ -163,7 +225,7 @@ def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names) -> str:
 
 
 ASKS_BACK = re.compile(r"\brecapture\b|\btakes? back\b", re.I)  # her question was what they could take back with
-_NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing|none|no ?body|no one|no(?: piece)?|not (?:a|one) (?:piece|thing))\b|\b(?:i (?:can'?t|cannot|couldn'?t|have nothing)|nothing (?:can|of mine|left))\b", re.I)
+_NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing\b(?! (?:jumps|comes to|i can see))|none\b|no ?body\b|no one\b|no piece\b|no\W*$|not (?:a|one) (?:piece|thing)\b)|\b(?:i (?:can'?t|cannot|couldn'?t)(?= (?:take|recapture|get|do|win)\b|\W*$)|i have nothing\b|nothing (?:can|of mine|left)\b)", re.I)
 _SOMETHING = re.compile(r"\b(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))\b", re.I)
 
 
@@ -207,6 +269,14 @@ def _and_again(board: chess.Board, back: chess.Move) -> tuple[chess.PieceType, c
     return (again, piece) if again else None
 
 
+def _twin(v: Verdict, text: str) -> bool:
+    """A rook takes a rook. "Who looks at your rook?" \u2014 "The rook": that is the other one, and the answer."""
+    board, blow = scene(v)
+    if board.piece_type_at(blow.from_square) != board.piece_type_at(blow.to_square):
+        return False
+    return any(blow.from_square in p.squares and p.whose != "me" for s in guesses(text) for p in words.read_pieces(s, board, v.board.turn))
+
+
 def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
     """Is that the whole answer? `shown`: she has already told them which piece it is about."""
     board, blow = scene(v)
@@ -217,7 +287,13 @@ def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
     if v.idea.gain >= MATE_GAIN:
         return bool(_MATE.search(text)) and (got.striker or blow.to_square in words.read_squares(text) or v.idea.id == "backrank" and "back" in text.lower())
     if set(v.idea.targets) <= {blow.to_square} and board.is_capture(blow):  # something is simply taken
-        return bool(got.targets) and (got.striker or not got.others and bool(_FALLS.search(text))) or shown and got.striker
+        if shown:
+            return got.striker or _twin(v, text)
+        if got.striker:
+            return bool(got.targets) and bool(_HITS.search(text))
+        falls = chess.piece_name(board.piece_type_at(blow.to_square) or chess.PAWN)
+        # "The queen take" is about their queen, and no word about who takes her.
+        return bool(got.targets) and not got.others and falls in text.lower() and bool(_FALLS.search(text) or any(falls not in m.group(0).lower() for m in _HITS.finditer(text)))
     if v.idea.id == "fork":
         return got.striker and (len(got.targets) >= 2 or bool(_BOTH.search(text)))
     return got.striker and bool(got.targets) and bool(re.search(_NAMED.get(v.idea.id, r"(?!)"), text, re.I))
@@ -226,7 +302,12 @@ def complete(v: Verdict, text: str, got: Parts, shown: bool = False) -> bool:
 def names_it(v: Verdict, heard: Heard) -> bool:
     """They have said the move itself, or who does it and what is hit. Then nobody has to read it out to them again."""
     got, (board, blow) = parts(v, heard.text), scene(v)
-    return by_move(v, heard) or not any(m.illegal for m in heard.mentions) and bool(got.targets) and (got.striker or blow is not None and board.piece_type_at(blow.from_square) in hands(v, heard))
+    if blow is None or any(m.illegal for m in heard.mentions):
+        return False
+    does = chess.piece_name(board.piece_type_at(blow.from_square))
+    if by_move(v, heard):  # "something of his takes the queen": that is the move, and they do not know yet what does it
+        return got.striker or does == "pawn" or does in heard.text.lower() or bool(re.search(r"\b[NBRQK][a-h1-8]?x?[a-h][1-8]\b", heard.text))
+    return bool(got.targets) and (got.striker or board.piece_type_at(blow.from_square) in hands(v, heard))
 
 
 _AFTER_ALL_NOT = re.compile(r"^\W*(?:(?:wait|oh|hm+),? )?(?:no\b|(?:but |except )?(?:that|it|he|she|they) (?:can'?t|cannot|doesn'?t|isn'?t|is not|does not))", re.I)
@@ -235,20 +316,31 @@ _AFTER_ALL_NOT = re.compile(r"^\W*(?:(?:wait|oh|hm+),? )?(?:no\b|(?:but |except 
 def has_it(v: Verdict, heard: Heard, names: Names, shown: bool = False) -> bool:
     """Is the whole answer in their words, whatever else they ask or say with it? "The bishop can just take it, was that ok?"
     One sentence with all of it is enough: "His bishop takes d5. I didn't count that one." """
-    whole = heard.text.replace("\u2019", "'")
-    denies = lambda text: bool(_DENIES.search(_TAG.sub("", text)))  # noqa: E731
+    whole = _REPORT.sub("", heard.text.replace("\u2019", "'"))
+    denies = lambda text: bool(_DENIES.search(_ALONE.sub("", _TAG.sub("", text))))  # noqa: E731
     if v.kind == "missed" or not denies(whole) and wrong_hand(v, hands(v, heard), names):
         return False
-    said = [s for s in re.split(r"(?<=[.?!])\s+|\s+[\u2013\u2014]\s*", whole) if s.strip()]
+    said = _sentences(whole)
     if any(_AFTER_ALL_NOT.search(s) for s in said[1:]):
         said = []
+    if len(whole.split()) > 4:  # "e4... I am looking, but nothing jumps out"
+        said = [s for s in said if not re.fullmatch(r"\W*[a-h][1-8]\W*", s)]
     for text in dict.fromkeys((whole, *said)):
         if denies(text):
             continue
         one = replace(heard, text=text, mentions=words.moves_in(text, (scene(v)[0], v.board), names))
-        if not wrong_hand(v, hands(v, one), names) and (by_move(v, one) or complete(v, text, parts(v, text), shown)):
+        if not wrong_hand(v, hands(v, one), names) and (by_move(v, one) or _slip_of_side(v, one) or complete(v, text, parts(v, text), shown)):
             return True
     return False
+
+
+def _slip_of_side(v: Verdict, heard: Heard) -> bool:
+    """"My bishop could take on f6", where a knight of their own stands: they have the move, and mix up whose it is."""
+    board, blow = scene(v)
+    if blow is None or not board.is_capture(blow):
+        return False
+    piece = chess.piece_name(board.piece_type_at(blow.from_square))
+    return any(x.illegal and x.whose == "me" and blow.to_square in x.squares and piece in heard.text[slice(*x.span)].lower() and not RETAKES.search(heard.text) for x in heard.mentions)
 
 
 def _barred(v: Verdict, kinds: tuple[chess.PieceType, ...], names: Names | None) -> Fact | None:
@@ -264,7 +356,7 @@ def _barred(v: Verdict, kinds: tuple[chess.PieceType, ...], names: Names | None)
 
 async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], *, strict: bool = False, shown: bool = False, names: Names | None = None) -> Answer:
     """`strict`: nobody has asked them yet, so only a clear answer counts. `shown`: she has told them which piece it is about."""
-    got, denies = parts(v, heard.text), bool(_DENIES.search(_TAG.sub("", heard.text.replace("\u2019", "'"))))
+    got, denies = parts(v, heard.text), bool(_DENIES.search(_ALONE.sub("", _TAG.sub("", heard.text.replace("\u2019", "'")))))
     barred = None if denies else _barred(v, got.others, names)
     said = set() if denies or names is None else hands(v, heard)
     wrong = wrong_hand(v, said, names) if said else ""
@@ -272,7 +364,7 @@ async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], *, stric
         board, blow = scene(v)
         got = replace(got, striker=not wrong and (got.striker or blow is not None and board.piece_type_at(blow.from_square) in said))
     done = lambda verdict: Answer(verdict, got.targets, got.striker, barred, got.stray, got.safe, wrong)  # noqa: E731
-    if not denies and not wrong and (by_move(v, heard) or complete(v, heard.text, got, shown)) or names and has_it(v, heard, names, shown):
+    if names and has_it(v, heard, names, shown) or not names and not denies and not wrong and (by_move(v, heard) or complete(v, heard.text, got, shown)):
         return done("found")
     if wrong:
         return done("partly" if got.targets else "other")

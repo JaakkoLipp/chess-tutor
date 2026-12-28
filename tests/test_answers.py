@@ -1,6 +1,8 @@
 """When is an answer an answer? Everything here is settled by code; the language model would only see what is left."""
 
 import asyncio
+import json
+from pathlib import Path
 
 import chess
 import pytest
@@ -129,3 +131,62 @@ LOOSE_QUEEN = verdict("r1bqk1nr/ppp4p/5p2/2bpp3/3n1P2/3Q2PB/PPPP3P/RNB1K1NR w KQ
 def test_the_right_square_and_the_wrong_piece_is_not_the_answer(v, text, expected, why):
     a = judge(v, text)
     assert (a.verdict, a.wrong) == (expected, why)
+
+
+SAID = json.loads((Path(__file__).parent / "data" / "said.json").read_text())
+
+
+@pytest.mark.parametrize("row", SAID, ids=[r["said"][:40] for r in SAID])
+def test_what_students_have_really_said(row):
+    """Sentences from talks with simulated students. The ones that are no answer have all been taken for one once."""
+    v = verdict(row["fen"], row["move"], row["reply"])
+    names = Names(v.board.turn, row["foe"], "he", "him", "his")
+    board, _ = answers.scene(v)
+    heard = Heard(row["said"], "explains", mentions=words.moves_in(row["said"], (board, v.board), names))
+    assert answers.has_it(v, heard, names) == row["answer"]
+
+
+ALONG_THE_DIAGONAL = verdict("rnbqkb1r/p2ppnpp/2p5/1p6/8/1P1P1Q2/P1P2PPP/RNB1K1NR b KQkq - 0 7", "f7g5", "c1g5 g7g6")
+LEFT_ITS_POST = verdict("r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 16", "e5e2", "g5f6 c8f5 d5e7")
+
+
+@pytest.mark.parametrize(("v", "text", "what"), [
+    (ALONG_THE_DIAGONAL, "I was looking at the pieces near the action. Didn't even notice their bishop sitting way back on c1.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "There's a bishop on c1, way over there, I never saw it.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "The bishop on c1 can't do anything, I looked.", None),
+    (ALONG_THE_DIAGONAL, "I wanted to attack the king with the knight.", None),
+    (LEFT_ITS_POST, "I kind of forgot she was still guarding my knight on f6.", ("guard", chess.F6)),
+    (LEFT_ITS_POST, "I was only looking at where my queen was going, not at what she was doing before. She was protecting the knight on f6, and I forgot that.", ("guard", chess.F6)),
+    (LEFT_ITS_POST, "I took the bishop because it was free.", None),
+])
+def test_what_they_notice_by_themselves(v, text, what):
+    assert answers.noticed(v, text) == what
+
+
+@pytest.mark.parametrize(("text", "guess"), [
+    ("i don't see it. is it the bishop?", "is it the bishop?"),
+    ("Um, I'm not sure... maybe his knight? Sorry, I'm probably way off.", "maybe his knight?"),
+    ("I don't see it... maybe she just take my queen? I was not thinking she can do that.", "maybe she just take my queen?"),
+    ("the rook then", "the rook then"),
+    ("I looked at the bishop and thought it was fine there.", None),
+    ("My knight was guarding the pawn.", None),
+    ("no idea", None),
+])
+def test_a_guess_is_a_piece_and_nothing_else(text, guess):
+    assert answers.guesses(text) == ([guess] if guess else [])
+
+
+def test_a_rook_that_takes_a_rook():
+    v = verdict("r2qk1r1/ppp2p2/2n1bB2/4p3/5p2/3P4/PPP5/R2QKBR1 b Qq - 0 16", "d8f6", "g1g8 e8e7")
+    assert judge(v, "the rook then", shown=True).verdict == "found"
+    assert judge(v, "her rook?", shown=True).verdict == "found"
+    assert judge(v, "my rook", shown=True).verdict == "partly"
+    assert judge(v, "the rook").verdict == "partly"
+
+
+@pytest.mark.parametrize(("text", "nothing"), [
+    ("no idea", None), ("i can't see it", None), ("no clue, sorry", None), ("nothing", True), ("no", True), ("nobody", True), ("i can't", True), ("nothing of mine can", True), ("no piece", True), ("i can't take back", True),
+])
+def test_no_idea_is_not_the_same_as_nothing(text, nothing):
+    back = answers.takes_back(BISHOP, text, asked=True)
+    assert (back and back[0].nothing) == nothing

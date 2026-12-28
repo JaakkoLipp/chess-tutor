@@ -1,3 +1,4 @@
+import random
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -6,6 +7,7 @@ import pytest
 from luft.pages import forget_moment, notebook
 from luft.store import memory
 from luft.store.db import Store
+from luft.tutor import compose
 
 NOW = datetime(2026, 12, 24, 18, 0, tzinfo=UTC)  # a Thursday
 FEN = "6k1/5ppp/8/8/8/8/q4PPP/1R4K1 b - - 0 1"
@@ -119,3 +121,30 @@ async def test_a_moment_that_is_crossed_out_does_not_come_back():
     await forget_moment(ids[0], request)
     assert [m["words"] for m in (await notebook(request))["mistakes"]] == ["too fast"]
     assert [r["mistake"] for r in s.rows("select mistake from cards")] == ids[1:]
+
+
+def test_the_same_thinking_comes_back_with_their_own_words():
+    """The move is another one, and the thinking error is the same: then she has what they said about it that day."""
+    s = store_with(2)
+    s.set("mistakes", 1, error="grabbed_material", words="It was just standing there for free. I didn't think at all.")
+    assert memory.alike(s, "grabbed_material", 99) is None  # nobody has been sure about that one
+    s.set("mistakes", 1, sure=1)
+    m = memory.alike(s, "grabbed_material", 99)
+    assert m.data["quote"] == "It was just standing there for free" and m.foe == "Rosa" and m.when == "on Tuesday"
+    assert memory.alike(s, "grabbed_material", 1) is None and memory.alike(s, "stopped_early", 99) is None  # this very game, and another error
+    for seed in range(8):
+        line = compose.echo(m, random.Random(seed))
+        assert "It was just standing there for free" in line and "Rosa" in line and "on tuesday" in line.lower() and memory.check(line, [m]) == []
+
+
+@pytest.mark.parametrize("words", ["idk", "was that bad?", "I'm so stupid, I just took it", "he said \"take it\" and i did", "well " * 20])
+def test_not_everything_is_worth_quoting(words):
+    s = store_with(2)
+    s.set("mistakes", 1, error="grabbed_material", words=words, sure=1)
+    assert memory.alike(s, "grabbed_material", 99) is None
+
+
+def test_the_day_and_the_name_are_in_every_link():
+    [m] = memory.similar(store_with(2), "backrank")
+    said = {compose.connect(m, random.Random(seed)) for seed in range(60)}
+    assert len(said) > 6 and all("Rosa" in t and "uesday" in t and memory.check(t, [m]) == [] for t in said)
