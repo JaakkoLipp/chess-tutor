@@ -23,6 +23,11 @@ BELONGS = {"trapped": "loose", "defender": "calculation", "promotion": "endgame"
            "missed_threat": "threats", "wrong_calculation": "calculation", "bad_plan": "planning", "rushed_move": "patience"}
 
 
+def of(id: str) -> str:
+    """The skill that an idea, a plain reason or a thinking error counts towards."""
+    return BELONGS.get(id, id)
+
+
 @dataclass(frozen=True)
 class Skill:
     id: str
@@ -59,7 +64,7 @@ def everything(store: Store) -> list[Skill]:
 
 def learn(store: Store, id: str, right: bool, against: float, weight: float = 1.0) -> None:
     """One piece of evidence: did they handle it, and how hard was it?"""
-    id = BELONGS.get(id, id)
+    id = of(id)
     if id not in NAMES:
         return
     skills = _all(store)

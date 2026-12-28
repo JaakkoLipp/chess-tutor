@@ -13,7 +13,7 @@ from luft.board import overlay, words
 from luft.board.judge import judge
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.board.motifs import material
-from luft.lessons import cards, level, skills
+from luft.lessons import cards, level, plan, skills
 from luft.opponents import banter
 from luft.opponents import play as opponents
 from luft.opponents.roster import EVERYONE
@@ -194,7 +194,7 @@ class Game(Scene):
             self.trap = None
             if not walked_in:
                 skills.learn(self.room.store, self.foe.attacks, True, self.room.rating, 0.6)
-        choice = moments.choose(v, common, setting=settings["interrupts"], stops=self.stops, mood=self.room.mood, working_on=self.room.working_on)
+        choice = moments.choose(v, common, setting=settings["interrupts"], stops=self.stops, mood=self.room.mood, working_on=self.room.working_on, weak=set(plan.weak_points(self.room.store)))
         async with self.room.lock:
             if self.room.top is not self or not self.board.move_stack or self.board.peek() != move:
                 return

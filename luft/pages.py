@@ -75,7 +75,7 @@ async def map_(request: Request) -> dict:
     out = []
     for k in skills.everything(s):
         t = tried.get(k.id, {"tried": 0, "right": 0})
-        games = {m["game"] for m in s.rows("select game, coalesce(plain, idea) as idea, family from mistakes where (kind = 'allowed' or plain is not null) and game is not null") if k.id in (skills.BELONGS.get(m["idea"], m["idea"]), skills.BELONGS.get(m["family"] or "", ""))}
+        games = {m["game"] for m in s.rows("select game, coalesce(plain, idea) as idea, family from mistakes where (kind = 'allowed' or plain is not null) and game is not null") if k.id in (skills.of(m["idea"]), skills.of(m["family"] or ""))}
         out.append({"id": k.id, "name": k.name, "rating": round(k.rating), "n": k.n, "sure": round(k.sure, 2), "trend": round(k.trend), "history": skills.history(s, k.id), "what": plan.GOALS[k.id][0], "habit": plan.GOALS[k.id][1],
                     "tried": t["tried"], "right": t["right"], "games": len(games), "now": k.id == goal, "practice": bool(plan.materials(k.id))})
     return {**_level(s), "skills": out}

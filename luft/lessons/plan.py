@@ -47,7 +47,7 @@ def _cost(store: Store, games: int = 8) -> dict[str, set[int]]:
     out: dict[str, set[int]] = {}
     for m in store.rows("select idea, family, game from mistakes where kind = 'allowed' and game in (select id from games where result is not null order by id desc limit ?)", games):
         for key in {m["idea"], m["family"]}:
-            if (skill := skills.BELONGS.get(key or "", key)) in GOALS:
+            if (skill := skills.of(key or "")) in GOALS:
                 out.setdefault(skill, set()).add(m["game"])
     return out
 

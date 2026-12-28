@@ -14,6 +14,7 @@ import chess
 
 from luft.board.model import MATE_GAIN, Verdict
 from luft.engine.maia import People
+from luft.lessons import skills
 
 PER_GAME = {"none": 0, "few": 1, "some": 3, "many": 6}
 APART = {"none": 0, "few": 16, "some": 8, "many": 4}  # half moves between two interruptions
@@ -56,14 +57,14 @@ def decided(v: Verdict) -> bool:
 def simple_enough(v: Verdict) -> float:
     """Can the point be explained in a move or two? Long quiet lines are for later."""
     if v.idea.id == "quiet":
-        return 0.45
+        return 0.6 if v.plain else 0.4
     if v.idea.ply <= 1:
         return 1.0
     return 0.7 if v.idea.ply <= 3 else 0.4
 
 
 def choose(v: Verdict, c: Common | None, *, setting: str = "some", stops: list[int] = (), mood: str = "calm", working_on: set[str] = frozenset(), weak: set[str] = frozenset()) -> Choice:
-    """`stops` are the half moves at which she has stopped this game already."""
+    """`stops` are the half moves at which she has stopped this game already, `weak` the skills the student has most trouble with."""
     if not v.is_mistake:
         return Choice(False, False, 0.0, "no mistake")
     ply = v.board.ply()
@@ -72,9 +73,9 @@ def choose(v: Verdict, c: Common | None, *, setting: str = "some", stops: list[i
         value *= 1.2
     if c is not None:
         value *= 0.55 + 0.75 * c.teachable
-    if v.idea.id in working_on:
+    if {v.idea.id, v.plain} & working_on:
         value *= 1.5
-    elif v.idea.id in weak:
+    elif skills.of(v.plain or v.idea.id) in weak:
         value *= 1.2
     if decided(v):
         return Choice(False, True, value, "the game was decided anyway")

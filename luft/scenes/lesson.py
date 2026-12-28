@@ -153,7 +153,7 @@ class Lesson(Scene):
         """The student's own unsolved positions for today's goal."""
         ideas = plan.materials(self.goal.skill)
         rows = self.room.store.rows("select c.*, m.game, m.at, m.played, m.reply, m.kind, g.foe, g.you from cards c join mistakes m on m.id = c.mistake left join games g on g.id = m.game order by c.due limit 60")
-        return [r for r in rows if skills.BELONGS.get(r["idea"], r["idea"]) in {skills.BELONGS.get(i, i) for i in ideas} | {self.goal.skill}][:2]
+        return [r for r in rows if skills.of(r["idea"]) in {skills.of(i) for i in ideas} | {self.goal.skill}][:2]
 
     async def _practice(self) -> None:
         from luft.scenes import cards as scene
