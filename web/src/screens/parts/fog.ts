@@ -46,9 +46,12 @@ export class Fog {
     this.image = this.ctx.createImageData(this.w, this.h);
     this.depth = new Float32Array(this.w * this.h);
     const wide = (reach * 1.28) ** 2;
+    const [bend, noise] = [reach * 1.5, sheets[0]];
     this.share = hills.map(() => new Float32Array(this.w * this.h));
     for (let i = 0; i < this.depth.length; i++) {
-      const [x, y] = [(i % this.w) * GRAIN, Math.floor(i / this.w) * GRAIN];
+      const [c, r] = [i % this.w, Math.floor(i / this.w)];
+      // Bent, or the border between a clear hill and a foggy one would be a straight line.
+      const [x, y] = [c * GRAIN + bend * (at(noise, c * 1.7, r * 1.7) - 0.5), r * GRAIN + bend * (at(noise, c * 1.7 + 120, r * 1.7 + 60) - 0.5)];
       let sum = 0.05; // land that belongs to no hill is unknown
       hills.forEach(([a, b], k) => (sum += this.share[k][i] = Math.exp(-((x - a) ** 2 + (y - b) ** 2) / wide)));
       for (const s of this.share) s[i] /= sum;

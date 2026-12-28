@@ -12,10 +12,11 @@ from luft.scenes.base import Scene, View
 from luft.store import memory
 from luft.tutor.speak import Brief
 
+AWAY = 3  # hours after which coming back deserves a hello
+
 
 class Lobby(Scene):
     name = "lobby"
-    greeted = False
 
     def view(self) -> View:
         return View(chess.Board(), chess.WHITE)
@@ -23,12 +24,12 @@ class Lobby(Scene):
     async def enter(self) -> None:
         await self.room.show()
 
-    async def hello(self) -> None:
-        """Said once, when the student comes in."""
-        if self.greeted:
-            return
-        self.greeted = True
+    def greeting(self) -> Brief | None:
+        """What she says when the student comes in. Nothing if they were here a moment ago: then the talk just goes on."""
         s = self.room.store
+        last = s.value("select max(at) from said")
+        if last and last > s.stamp(hours=-AWAY):
+            return None
         games = s.value("select count(*) from games where result is not null")
         waiting = cards.waiting(s)
         facts, memories = [], []
@@ -45,8 +46,7 @@ class Lobby(Scene):
         else:
             job = f"The student is back.{f' Their name is {name}.' if name else ''} One or two short lines to pick up where you left off, using at most one fact or memory. No generic welcome."
             fallback = ("There you are. The board is set.",)
-        await self.room.tell(Brief(act="hello", facts=tuple(facts), memories=tuple(memories), ask=None, words=28, lines=2, job=job, fallback=fallback))
-        await self.room.show()
+        return Brief(act="hello", facts=tuple(facts), memories=tuple(memories), ask=None, words=28, lines=2, job=job, fallback=fallback)
 
     async def on_say(self, text: str) -> None:
         heard = await self.room.hear(text, "They are sitting down with their tutor; no game is running.")

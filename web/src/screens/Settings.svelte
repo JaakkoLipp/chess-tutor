@@ -138,7 +138,7 @@
           value={data?.interrupts ?? 'some'}
           options={[
             { value: 'none', label: 'Never', text: 'She keeps it for after the game.' },
-            { value: 'few', label: 'Hardly', text: 'Once a game at most.' },
+            { value: 'few', label: 'Rarely', text: 'Once a game at most.' },
             { value: 'some', label: 'Sometimes', text: 'Three times a game at most.' },
             { value: 'many', label: 'Often', text: 'Six times a game at most.' },
           ]}

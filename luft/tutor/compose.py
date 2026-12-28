@@ -9,10 +9,10 @@ LINES: dict[str, tuple[str, ...]] = {
     "ask": (
         "{Move}. What did you want from it?",
         "Before {foe} answers: what was the idea behind {move}?",
-        "Tell me about {move}. How did you get there?",
+        "{Move}. How did you get there?",
         "What were you looking at when you picked up the {piece}?",
         "Which other move was in the running, and why did this one win?",
-        "Walk me through it, from the first thing that caught your eye.",
+        "Can you walk me through it, from the first thing that caught your eye?",
         "If everything goes your way, what happens next?",
         "From one to ten, how sure are you about {move}? And what would make it a ten?",
         "What can the {piece} do now that it could not do before?",
@@ -54,14 +54,18 @@ LINES: dict[str, tuple[str, ...]] = {
         "Consider it unplayed. Go once around the board from {foe}'s side before you choose.",
     ),
     "found": (
-        "Yes. That is what {he} had.",
-        "That is the one I meant.",
+        "Yes.",
+        "That is the one.",
         "You have it.",
         "There it is.",
         "Yes, that one.",
         "That is what I was looking at too.",
         "Found.",
         "And there is the answer.",
+        "Quite so.",
+        "That is it, on the board.",
+        "Mm. That one.",
+        "Now you see what I saw.",
     ),
     "resume": (
         "Then we play on. I have written it down for later.",
@@ -75,10 +79,53 @@ LINES: dict[str, tuple[str, ...]] = {
         "You are the one playing. Go on.",
         "Your move, your story. We will read it together at the end.",
     ),
-    "not_that": (
-        "That can be played, but it does not hurt you. Keep looking.",
+    "harmless": (  # they show a move of the opponent that does nothing
+        "{That} can be played, but it does not hurt you. Keep looking.",
         "{He} could do that, and you would be fine. There is something else.",
         "You survive that one easily. Something else on the board does not let you go so lightly.",
+        "{That} would leave you standing. Look for one that does not.",
+        "If {he} plays that, you may breathe out. What would make you hold your breath?",
+        "{That} is a move, not a problem. Go on looking.",
+    ),
+    "weaker": (  # they show a move that hurts a little, but it is not the one
+        "{That} is there, and you would not like it. But {he} has something stronger.",
+        "That one stings. There is another one that bites.",
+        "{That} would annoy you. Now look for the move that would keep you awake.",
+        "You are on to something with that, only {he} can do better still.",
+        "That is one of {his} good moves. It is not the best one.",
+    ),
+    "simple": (  # the student's own position, with fewer pieces
+        "I have taken away everything that does not matter here. {Who} to move: which move is it?",
+        "Fewer pieces, same thing. What is the move for {who}?",
+        "I have swept the board a little. {Who} to move.",
+        "This is what is left when the noise is gone. Which move does {who} have?",
+        "The same position, with the crowd sent home. {Who} to move. What is it?",
+    ),
+    "simple_yours": (
+        "I have taken away everything that does not matter here. You are to move: which move is it?",
+        "Fewer pieces, same thing. What do you have here?",
+        "I have swept the board a little. It is your move.",
+        "This is what is left when the noise is gone. Which move is in there for you?",
+        "The same position, with the crowd sent home. What do you play?",
+    ),
+    "example": (  # a small position of her own with the same idea
+        "This one is mine, not from your game. Same idea, fewer pieces. {Who} to move.",
+        "Here is a small one from my drawer. The idea is the same. What is the move for {who}?",
+        "Leave your game for a minute. In this little one, find the move for {who}.",
+        "I use this one to show the idea without the furniture. {Who} to move.",
+    ),
+    "example_yours": (
+        "This one is mine, not from your game. Same idea, fewer pieces. You are to move.",
+        "Here is a small one from my drawer. The idea is the same. What do you play?",
+        "Leave your game for a minute. In this little one, find your move.",
+        "I use this one to show the idea without the furniture. Your move.",
+    ),
+    "simple_found": (
+        "That is it, in small. Here is your own position again. Where is the same thing in it?",
+        "Yes. Now with all the pieces back: can you see it here too?",
+        "That is the idea. The full board is back. Find it once more.",
+        "The same thing is hiding in this one. Go and get it.",
+        "Now you have seen it bare. Look for it with its coat on.",
     ),
     "stuck": (
         "Then we take it more slowly.",
@@ -117,6 +164,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "What does this one do that the other one did not?",
         "If a friend were about to play the first move, what would you tell them to check?",
         "One sentence for the notebook: what will you look for next time?",
+        "What told you that this one is safe?",
+        "Before you play the next one: what did you do differently here?",
+        "And how did you come by this one?",
+        "What do you know now that you did not know two minutes ago?",
+        "Tell me how you checked it.",
+        "Put it in your own words: why this one and not the first?",
     ),
     "kept": (
         "I am writing that down exactly as you said it.",
@@ -138,11 +191,38 @@ LINES: dict[str, tuple[str, ...]] = {
         "I wrote it the way you said it, commas and all.",
         "On the page it goes. Now let us see it at work.",
     ),
+    "goodbye": (
+        "Off you go.",
+        "Until then.",
+        "Now put the kettle on.",
+        "That is enough for one day.",
+        "See you across the board.",
+        "Mind the step on your way out.",
+        "I will put the pieces away.",
+        "Go and do something else for a while. It sinks in better that way.",
+        "The chair is yours whenever you come back.",
+        "I am here most evenings.",
+    ),
+    "lend": (
+        "Then take mine until you have a better one. {Habit}",
+        "I will lend you a sentence. {Habit}",
+        "No sentence yet? That is no shame. Here is an old one of mine. {Habit}",
+        "Borrow this one for a week. {Habit}",
+        "I will write one down for you, in pencil. {Habit}",
+    ),
     "insists": (
         "The same one. What do you see in it that I do not?",
         "You trust it, then. What is your answer to the best reply {foe} has?",
         "Twice the same move. Convince me.",
         "It is your game, and you may keep it. Tell me what you are counting on.",
+        "You are fond of that one. What does it do that I am not seeing?",
+        "Again. Then you must know something. What is it?",
+    ),
+    "alone": (  # earned: solved with one general hint
+        "That was you, not me.",
+        "I only pointed at the board. You found it.",
+        "One small push was enough for that.",
+        "You did the looking there. I noticed.",
     ),
     "point": (
         "What can get at this?",
@@ -155,6 +235,53 @@ LINES: dict[str, tuple[str, ...]] = {
         "Did it cross your mind, or never?",
         "Seen and waved off, or not seen at all?",
         "Was that on your list, or is it a surprise?",
+        "Did you see that reply before you moved, or only now?",
+        "Be honest with me: had you looked at that one?",
+        "Had that move been in your head at all?",
+        "When you let go of the piece, did you know about that reply?",
+    ),
+    "still": (  # what they looked at the second time is what they looked at the first time
+        "That is where you looked the first time as well. {Habit}",
+        "Those are still your own plans talking. {Habit}",
+        "Now you have told me about your side again. {Habit}",
+        "That explains why you like it, not why it is safe. {Habit}",
+    ),
+    "quiet_solved": (
+        "Nothing to find in this one, and you did not invent anything.",
+        "A quiet position and a quiet move. That is all it wanted.",
+        "There was no trick here. Knowing that is part of the job.",
+        "Nothing was going on. You left it at that.",
+        "No fireworks in this one. A sound move is the answer.",
+        "This one was empty. You moved on without breaking anything.",
+        "Calm on both sides. Your move keeps it so.",
+        "There was nothing here to win, and nothing to fear.",
+        "I put this one in to see whether you would chase ghosts. You did not.",
+    ),
+    "as_good": (
+        "That is another way, and it is just as good.",
+        "Not the one in my book, but it does the same.",
+        "Your road, same village.",
+        "There was more than one good move here. That is one of them.",
+        "I had another one in mind. Yours is as good.",
+    ),
+    "look_again": (
+        "The pieces are back. Look again.",
+        "Back it goes. What else is there?",
+        "Take it back and look once more.",
+        "As before, then. Another idea?",
+        "Same position. Another try.",
+        "That was not it. The board is yours again.",
+        "Leave that one. What else do you see?",
+        "Once more, a little slower.",
+        "There is another move in there.",
+    ),
+    "safe": (
+        "That holds.",
+        "That stands.",
+        "Nothing wrong with that one.",
+        "This one stays on the board.",
+        "I have nothing against that.",
+        "That one is sound.",
     ),
     "unsure": (
         "Say that once more, in other words?",
@@ -165,9 +292,43 @@ LINES: dict[str, tuple[str, ...]] = {
 
 # The plain word at the start of the first hint: that it fails, not why. All of them say the same thing.
 COST = ("That move costs you something.", "That move has a price.", "That one gives something away.", "There is a hole in that move.", "That move does not hold.", "That one lets something through.",
-        "Something goes wrong after that move.", "That move leaves a door open.", "You pay for that move.")
-MISSED = ("You had something better than that.", "You walked past something there.", "There was more in that position than you took.", "The position had more to offer you.", "Something was lying there for you.")
-FATAL = ("That move loses the game.", "After that move the game is over.", "That one ends the game, and not in your favour.", "You do not survive that move.")
+        "Something goes wrong after that move.", "That move leaves a door open.", "You pay for that move.", "That move does not work.", "This one has a snag.", "That one comes apart.",
+        "There is a price on that move, and it is not small.", "That move has a leak.", "I would not let that one stand.", "That one does not survive a second look.")
+MISSED = ("You had something better than that.", "You walked past something there.", "There was more in that position than you took.", "The position had more to offer you.", "Something was lying there for you.",
+          "You left something on the table.", "There was a better move there, and it was yours.", "That was not all you had.", "The board had a present for you, and you stepped over it.")
+FATAL = ("That move loses the game.", "After that move the game is over.", "That one ends the game, and not in your favour.", "You do not survive that move.", "That is the end of the game, if it stands.", "After that one there is no next move.")
+AS_WELL = ("This one has a hole too.", "That does not hold either.", "Another hole, in another place.", "This one fails as well.", "Same trouble, different move.", "That one has a price of its own.")
+SHARE = ("{Share} of the players at your level choose it too.", "You are in company: {share} of the players at your level play the same.", "{Share} of the players at your level would have done the same.")
+
+# How she connects a mistake with an old one. The end of the sentence comes from the stored row (memory.HAPPENED).
+CONNECT = (
+    "It is the same kind of thing as {when}, against {foe}: {what}.",
+    "We have met this before. {When}, against {foe}, {what}.",
+    "It has a relative in my notebook. {When}, against {foe}, {what}.",
+    "I have a page on this one. {When}, against {foe}, {what}.",
+    "Same shape as {when}, against {foe}: {what}.",
+    "You know this one. {When} it was {foe}, and {what}.",
+    "It is an old acquaintance: {when}, against {foe}, {what}.",
+    "{When}, against {foe}, {what}. Here it is again, in other clothes.",
+    "Turn back a page with me: {when}, against {foe}, {what}.",
+)
+# The word at the end of "why not this move?".
+THAT_IS_WHY = ("That is why not.", "That is the price of it.", "So the move costs you something.", "There you have your answer.", "And that is the trouble with it.", "Not worth it.")
+BEST = ("I know nothing better here.", "That is the best there is.", "If you had played that, I would have stayed in my chair.", "There is nothing better on the board.")
+PLAYABLE = ("You can play that.", "Nothing bad comes of it.", "That holds.", "It can be played.", "That is a sound move.", "I would not have stopped you for that one.")
+SLOWLY = ("Nothing falls off the board, but your position gets worse, slowly.", "It loses nothing you could count. You would still be worse off than now.", "No piece is lost. It just makes your life harder.")
+WALKS_PAST = ("It can be played, but you had something better.", "Nothing happens to you. You only leave something better lying there.", "It is not punished. It just is not the most you can get here.")
+
+# Said when they get one of their own old mistakes right.
+REDEEMED = (
+    "This one got you {when}, against {foe}. Not today.",
+    "{When}, against {foe}, you walked into it. This time you did not.",
+    "You owed yourself that one since {foe}.",
+    "That is the one from {foe}. Settled.",
+    "{Foe} would not get away with it a second time.",
+    "I can put a line through that one in the notebook.",
+    "{When} it cost you something, against {foe}. Now it did not.",
+)
 MOMENTS = ("{n} from this game {is_are} in the notebook.", "I wrote down {n} while you played.", "{n} in it {is_are} worth a second look.", "There {is_are} {n} I would like to go back to.", "{n} made me pick up the pencil.")
 
 
@@ -176,6 +337,21 @@ def moments(n: int, number: str, rng) -> str:
     what = f"{number} moment{'' if n == 1 else 's'}"
     text = rng.choice(MOMENTS).format(n=what, is_are="is" if n == 1 else "are")
     return text[:1].upper() + text[1:]
+
+
+def pick(options, recent: list[str], rng) -> str:
+    """One of these, preferably one she has not used lately."""
+    heard = " ".join(recent)
+    return rng.choice([o for o in options if o not in heard] or list(options))
+
+
+def connect(m, rng, last: list[str] = ()) -> str:
+    """The sentence that ties this moment to an old one. Everything in it comes from the stored row."""
+    from luft.store.memory import HAPPENED
+
+    options = [t.format(when=m.when, When=m.when[:1].upper() + m.when[1:], foe=m.foe, what=HAPPENED[m.data["idea"] or "quiet"]) for t in CONNECT]
+    heard = " ".join(last)
+    return rng.choice([o for o in options if o.split(",")[0].split(".")[0] not in heard] or options)
 
 
 def lines(kind: str, **words: str) -> tuple[str, ...]:

@@ -10,9 +10,10 @@ import chess
 from luft.board import words
 from luft.board.facts import line_facts
 from luft.board.judge import judge
-from luft.board.model import Fact, Line, Names, Verdict
+from luft.board.model import Fact, Names, Verdict
 from luft.scenes import talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, place, play
+from luft.tutor import compose
 from luft.tutor.speak import Brief
 
 
@@ -55,29 +56,37 @@ class Explore(Scene):
         foe_too = self.start.turn != self.who.you
         own = words.say(self.start, move, self.who if foe_too else None)
         first = Fact("idea", "line", f"{own[:1].upper()}{own[1:]}." if foe_too else f"You play {own}.", 0, after.fen(), data={"move": move.uci()})
-        fine = not v.is_mistake
-        if fine:
-            await self._harmless(v, first, after, heard)
+        steps = line_facts(after, v.reply, self.who) if v.reply.moves else []
+        count = steps[-1] if steps and steps[-1].kind == "count" else None
+        hurts = v.is_mistake and count is not None and (bool(count.data["lost"]) or "mate" in str(count.data["proof"]) or "ends the game" in count.text)
+        if hurts:
+            await self._costly([first, *steps], v)
         else:
-            await self._costly(v, first, after, heard)
+            await self._harmless(v, first, steps[:1], after, heard)
         self.room.face, self.room.busy = "calm", False
         await self.room.show()
 
-    async def _harmless(self, v: Verdict, first: Fact, after: chess.Board, heard: str) -> None:
-        """Nothing bad happens: one likely answer and a plain word are enough."""
-        best = v.move == v.best[0].moves[0]
-        verdict = Fact("verdict", "verdict", "There is nothing better here." if best else self.room.rng.choice(("You can play that.", "Nothing bad comes of it.", "That holds.", "It can be played.")), 0, data={"drop": v.drop})
-        reply = line_facts(after, Line(v.reply.moves[:1], v.reply.cp, v.reply.mate), self.who)[:1] if v.reply.moves else []
+    def _verdict(self, v: Verdict) -> str:
+        """An honest word about a move that loses nothing at once."""
+        pick, recent = self.room.rng, self.room.store.recent(n=60)
+        if v.move == v.best[0].moves[0]:
+            return compose.pick(compose.BEST, recent, pick)
+        if not v.is_mistake:
+            return compose.pick(compose.PLAYABLE, recent, pick)
+        return compose.pick(compose.WALKS_PAST if v.kind == "missed" else compose.SLOWLY, recent, pick)
+
+    async def _harmless(self, v: Verdict, first: Fact, reply: list[Fact], after: chess.Board, heard: str) -> None:
+        """Nothing falls: one likely answer and a plain word are enough."""
+        verdict = Fact("verdict", "verdict", self._verdict(v), 0, data={"drop": v.drop})
         cue = [CLEAR, play(self.start, v.move)]
         if reply:
             cue += [{"do": "wait", "ms": 500}, play(after, v.reply.moves[0]), *draw(reply)]
-        await self.room.tell(Brief(act="explore", angle="tell", facts=(*reply, verdict), known=(first,), ask=False, words=24, lines=2, names=self.who, now=self.start, before=self.start, after=(after,), heard=heard,
-                                   job="They asked about this move and you have just played it on the board. Say in one or two short lines what the best answer to it is and what you make of the move, from the facts. Predict nothing else.",
-                                   fallback=(" ".join(f.text for f in (*reply, verdict)),)), cues=[cue, [{"do": "wait", "ms": 900}, CLEAR, place(self.start, "whatif")]])
+        told = f"{first.text} {reply[0].text}" if reply else first.text
+        await self.room.tell(Brief(act="explore", job="", by_hand=True, facts=(first, *reply, verdict), names=self.who, now=self.start, before=self.start, after=(after,), fallback=(f"{told}\n{verdict.text}",)),
+                             cues=[cue, [{"do": "wait", "ms": 700}, CLEAR, place(self.start, "whatif")]])
 
-    async def _costly(self, v: Verdict, first: Fact, after: chess.Board, heard: str) -> None:
+    async def _costly(self, steps: list[Fact], v: Verdict) -> None:
         """Play it out until the damage is done. That answers "why not?" better than any verdict."""
-        steps = [first, *line_facts(after, v.reply, self.who)]
         cues, boards, board = [], [], self.start
         for f in steps:
             beat = [CLEAR]
@@ -87,9 +96,8 @@ class Explore(Scene):
                 board.push(m)
             cues.append([*beat, *draw([f])])
             boards.append(board)
-        verdict = Fact("verdict", "verdict", self.room.rng.choice(("That is why not.", "That is the price of it.", "So the move costs you something.")), 0, data={"drop": v.drop})
-        await self.room.tell(Brief(act="explore", angle="tell", steps=(*steps, verdict), facts=(*steps, verdict), ask=False, words=20, names=self.who, now=self.start, before=self.start, after=(*boards, board), heard=heard,
-                                   job="They asked about this move. Play it out on the board and tell them what happens, one move at a time. End with the honest verdict."),
+        verdict = Fact("verdict", "verdict", compose.pick(compose.THAT_IS_WHY, self.room.store.recent(n=60), self.room.rng), 0, data={"drop": v.drop})
+        await self.room.tell(Brief(act="explore", job="", by_hand=True, steps=(*steps, verdict), facts=(*steps, verdict), names=self.who, now=self.start, before=self.start, after=(*boards, board)),
                              cues=[*cues, [{"do": "wait", "ms": 700}, CLEAR, place(self.start, "whatif")]])
 
     async def on_move(self, move: chess.Move, ms: int) -> None:

@@ -107,6 +107,11 @@ def similar(store: Store, idea: str, not_game: int | None = None, limit: int = 1
     return [_mistake(store, r) for r in rows]
 
 
+def of(store: Store, mistake: int) -> Memory:
+    """One particular old mistake."""
+    return _mistake(store, store.row("select m.*, g.foe from mistakes m left join games g on g.id = m.game where m.id = ?", mistake))
+
+
 def count(store: Store, idea: str, days: int = 30) -> Memory | None:
     """How often this idea has cost the student something lately. Only worth saying from two games on."""
     rows = store.rows("select id, game from mistakes where idea=? and kind='allowed' and at >= ? and game is not null", idea, store.stamp(days=-days))
@@ -127,6 +132,18 @@ def record(store: Store, foe: str) -> Memory | None:
     name = foe_name(foe)
     text = f"Against {name} you have won {number(won)} and lost {number(lost)}" + (f", with {number(drawn)} drawn." if drawn else ".")
     return Memory(f"r-{foe}", "game", text, foe=name, refs=tuple(r["id"] for r in rows), data={"won": won, "lost": lost, "drawn": drawn, "last": rows[-1]["result"]})
+
+
+def last_lesson(store: Store) -> Memory | None:
+    """That there was one, when, and what it was about."""
+    from luft.lessons.plan import GOALS
+
+    r = store.row("select * from lessons where ended is not null order by id desc limit 1")
+    if not r:
+        return None
+    w = when(r["ended"], store.now())
+    about = f", and it was about {GOALS[r['goal']][0]}" if r["goal"] in GOALS and r["number"] > 1 else ""
+    return Memory(f"l{r['id']}", "lesson", f"Your last lesson was {w.removeprefix('on ') if w.startswith('on ') else w}{about}.", w, refs=(r["id"],), data={"goal": r["goal"]})
 
 
 def notes(store: Store, kind: str, limit: int = 3) -> list[Memory]:
@@ -175,11 +192,11 @@ def _told(text: str, words: str) -> list[str]:
     return []
 
 
-def check(text: str, cited: list[Memory], here: str = "", told: str = "") -> list[str]:
+def check(text: str, cited: list[Memory], here: str = "", told: str = "", facts: str = "") -> list[str]:
     """Every mention of the past must be covered by a cited memory. Returns reasons, empty when all is well.
 
     `here` is the opponent of the current game: their name alone is no reference to the past. `told` is what the student has
-    said lately, so that "you said ..." can be compared with it.
+    said lately, so that "you said ..." can be compared with it. `facts` are the facts this line may use.
     """
     problems = _told(text, " ".join([told, *(m.text for m in cited)]))
     words = " ".join(m.text + " " + m.when for m in cited).lower()
@@ -197,7 +214,7 @@ def check(text: str, cited: list[Memory], here: str = "", told: str = "") -> lis
     if m := re.search(r"\bsame (?:habit|reason|thinking|thought|way of thinking)\b", text, re.I):
         problems.append(f'"{m.group(0)}": the memory says what happened, not how they thought')
     for p in EVERYONE.values():
-        if re.search(rf"\b{re.escape(p.name)}\b", text) and p.name != here and not any(m.foe == p.name for m in cited):
+        if re.search(rf"\b{re.escape(p.name)}\b", text) and p.name != here and p.name not in facts and not any(m.foe == p.name for m in cited):
             problems.append(f"nothing you were given mentions {p.name}")
     for c in _COUNT.finditer(text):
         n = c.group(1).lower()

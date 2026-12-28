@@ -56,8 +56,15 @@
   /** What you said, when she is answering it. */
   const yours = $derived(now?.who === 'maren' ? door.lines[door.lines.indexOf(now) - said.length - 1] : undefined);
   const shown = $derived(now && now.id === desk.now?.id ? desk.shown : 1);
-  /** Nothing from her, and nothing on its way: then the offer itself is the large sentence. */
-  const headline = $derived(open?.title ?? (!now && !desk.thinking && main ? (main.kind === 'lesson' && !first ? main.line : `${main.title}.`) : ''));
+  /** A long line is set smaller. Its length is known before the first word appears, so nothing moves while she speaks. */
+  const long = $derived(!!now && now.text.length > (said.length || yours?.who === 'you' ? 92 : 132));
+  /** Nothing from her, and after a moment still nothing on its way: then the offer itself is the large sentence. */
+  let waited = $state(false);
+  $effect(() => {
+    const timer = setTimeout(() => (waited = true), 700);
+    return () => clearTimeout(timer);
+  });
+  const headline = $derived(open?.title ?? (!now && waited && !desk.thinking && main ? (main.kind === 'lesson' && !first ? main.line : `${main.title}.`) : ''));
 
   let portrait = $state<HTMLElement>();
   let words = $state<HTMLElement>();
@@ -100,9 +107,10 @@
       {#if headline}
         <h1 in:fade={{ duration: 400 }}>{headline}</h1>
       {:else if now}
+        <h1 class="sr-only">Home</h1>
         {#if yours?.who === 'you'}<p class="yours">{yours.text}</p>{/if}
-        {#each said as l (l.id)}<p aria-hidden="true">{l.text}</p>{/each}
-        {#key now.id}<div class={now.who}><Words line={now} {shown} onpoint={() => {}} /></div>{/key}
+        {#if said.length}<p class="before" aria-hidden="true">{said.map((l) => l.text).join(' ')}</p>{/if}
+        {#key now.id}<div class={[now.who, { long }]}><Words line={now} {shown} onpoint={() => {}} /></div>{/key}
         <p class="sr-only">{[...said, now].map((l) => l.text).join(' ')}</p>
       {/if}
     </div>
@@ -203,13 +211,14 @@
     justify-self: start;
   }
 
-  /* -- what she says: four lines have their place, a longer text grows upwards into the lines round her ----------------- */
+  /* -- what she says: the line she is saying is large, the ones before it are small, as at the desk ----------------------- */
 
   .hers {
     grid-area: 2 / 1 / auto / span 2;
     display: flex;
     align-items: flex-end;
-    height: calc(3.35 * var(--text));
+    min-height: calc(3.45 * var(--text));
+    padding-top: 14px; /* a longer text pushes the offer down, it never touches the portrait */
     max-width: calc(22 * var(--text));
     font: 400 var(--text) / 1.14 var(--serif);
     letter-spacing: -0.018em;
@@ -222,11 +231,28 @@
     font: inherit;
     text-wrap: balance;
   }
+  .long {
+    font-size: 0.8em;
+    line-height: 1.17;
+  }
+  .hers .before,
   .hers .yours {
-    padding-bottom: 0.5em;
-    font: 400 var(--t-5) / 1.35 var(--sans);
-    letter-spacing: 0;
+    padding-bottom: 0.45em;
+    font: 400 max(0.46em, var(--t-4)) / 1.32 var(--serif);
+    letter-spacing: -0.005em;
+    color: var(--ink-2);
+    animation: settle var(--scene) var(--ease);
+  }
+  .hers .yours {
+    font-family: var(--sans);
     color: var(--sky);
+  }
+  /* A line that has just been the large one moves up into its place. */
+  @keyframes settle {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+    }
   }
   .you {
     color: var(--sky);
@@ -238,7 +264,7 @@
 
   .now {
     grid-area: 3 / 1;
-    max-width: 38rem;
+    max-width: 42rem;
     padding-top: clamp(18px, 3.2vh, 40px);
   }
   .offer h2 {
@@ -278,9 +304,7 @@
   .other span {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    font-size: var(--t-2);
     color: var(--ink-2);
   }
   .other i {
@@ -290,9 +314,11 @@
     text-decoration: underline 1px var(--lamp);
     text-underline-offset: 0.3em;
   }
-  .other:hover b,
-  .other:hover i {
-    color: var(--lamp-text);
+  @media (hover: hover) {
+    .other:hover b,
+    .other:hover i {
+      color: var(--lamp-text);
+    }
   }
   .model {
     padding-top: 12px;
@@ -331,7 +357,8 @@
   .last {
     grid-area: 4 / 1 / auto / span 2;
     margin: clamp(18px, 2.6vh, 56px) calc(-1 * var(--edge)) 0;
-    padding: 0 clamp(16px, 2.4vw, 48px) 30px var(--edge);
+    padding: 0 var(--edge) 30px;
+    overflow-x: clip; /* the paper runs on to both sides, the line does not */
   }
   .title {
     display: flex;
@@ -365,13 +392,26 @@
     right: var(--edge);
   }
   .first .hers {
-    height: calc(3.6 * var(--text));
+    min-height: calc(3.4 * var(--text));
   }
   .first .rest {
     max-width: 26rem;
     margin-top: clamp(20px, 4vh, 44px);
   }
 
+  @media (min-width: 1900px) {
+    .now {
+      max-width: 46rem;
+      font-size: 1.0625rem;
+    }
+    .offer h2,
+    .offer p {
+      font-size: 1.25rem;
+    }
+    blockquote {
+      font-size: 1.75rem;
+    }
+  }
   @media (max-width: 1000px) {
     .home {
       grid-template-columns: minmax(0, 1fr);
@@ -397,16 +437,17 @@
   @media (max-width: 640px) {
     .home {
       --portrait: 112px;
+      --edge: 20px;
       padding: 22px 20px calc(70px + env(safe-area-inset-bottom));
     }
     .hers {
-      height: calc(6 * var(--text));
+      min-height: calc(6.95 * var(--text));
     }
     .first {
       --portrait: 148px;
     }
     .first .hers {
-      height: calc(5.2 * var(--text));
+      min-height: calc(6.15 * var(--text));
     }
     .first .date {
       top: 22px;
@@ -419,13 +460,9 @@
     .other span {
       order: 3;
       flex-basis: 100%;
-      white-space: normal;
     }
     .other b {
       flex: 1;
-    }
-    .last {
-      padding-right: 20px;
     }
     .chart {
       height: 150px;

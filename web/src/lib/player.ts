@@ -17,6 +17,8 @@ export interface Stage {
   heard(msg: TutorMessage, beat: number, cut: boolean): void;
   /** The last word is said, or she was interrupted: put the board back. */
   finish(cut: boolean): void;
+  /** Lines she did not get round to, because somebody answered before she was done. They can still be read. */
+  unsaid(lines: string[]): void;
 }
 
 /** Somebody else says something, for example the opponent. Maren waits until they are done, and they wait for her. */
@@ -31,7 +33,7 @@ interface Clip {
 }
 
 const FRAME = 0.02; // seconds
-const PATIENCE = 2500; // how long the words wait for the voice, in ms
+const PATIENCE = 1600; // how long the words wait for the voice, in ms
 const LEAD = 0.12; // words appear a touch before they are heard; the other way round looks like lag
 const CHARS_PER_SECOND = 26; // reveal without sound
 const READING = 17; // reading, in characters per second
@@ -86,7 +88,7 @@ export class Player {
 
   private quiet: (() => void) | null = null;
   private queue: (TutorMessage | Aside)[] = [];
-  private current: { msg: TutorMessage | null; beat: number; stop: AbortController } | null = null;
+  private current: { msg: TutorMessage | null; beat: number; stop: AbortController } | null = null; // beat -1: she is about to begin
 
   constructor(
     private stage: Stage,
@@ -107,17 +109,21 @@ export class Player {
     this.quiet?.();
   }
 
-  /** The student speaks, types or moves: stop in the middle of the word. */
-  cut() {
-    this.queue = [];
+  /** The student speaks, types or moves: stop in the middle of the word. `answered`: keep what was still to come. */
+  cut(answered = false) {
     const now = this.current;
+    const rest = [...(now?.msg?.beats.slice(now.beat + 1) ?? []), ...this.queue.flatMap((m) => ('beats' in m ? m.beats : []))].map((b) => b.text);
+    this.queue = [];
     if (!now) return;
     this.current = null;
     now.stop.abort();
     this.level = () => 0;
     if (!now.msg) return;
-    this.stage.reveal(1);
-    this.stage.heard(now.msg, now.beat, true);
+    if (now.beat >= 0) {
+      this.stage.reveal(1);
+      this.stage.heard(now.msg, now.beat, true);
+    }
+    if (answered) this.stage.unsaid(rest);
     this.stage.finish(true);
   }
 
@@ -132,7 +138,7 @@ export class Player {
         this.current = null;
         continue;
       }
-      const me = (this.current = { msg, beat: 0, stop });
+      const me = (this.current = { msg, beat: -1, stop });
       const sound = this.volume() > 0 && msg.beats.some((b) => b.audio) && (await awake());
       const clips = msg.beats.map((b) => (sound && b.audio ? load(b.audio) : Promise.resolve(null)));
       for (const [i, beat] of msg.beats.entries()) {

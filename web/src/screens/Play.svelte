@@ -112,7 +112,7 @@
   <div class="stage">
     {#if person}
       {#key person.id}
-        <div class="print" in:fade={{ duration: 300 }}><Face id={person.id} name={person.name} /></div>
+        <div class="print"><Face id={person.id} name={person.name} /></div>
         <div class="who" in:fade={{ duration: 300 }}>
           <p class="small">{standing}</p>
           <h1>{person.name}</h1>
@@ -252,19 +252,17 @@
     overflow: hidden;
   }
   /* By day the ink stands on the page itself; by lamplight it needs its paper. */
-  :global([data-light='morning']) .print {
-    /* They come out of the fog: no edge where the drawing ends. */
-    mask:
-      linear-gradient(#000 76%, transparent 98%),
-      linear-gradient(90deg, transparent, #000 9% 88%, transparent 99%);
-    mask-composite: intersect;
-  }
   :global([data-light='morning']) .print :global(.face) {
     background: none;
   }
   :global([data-light='morning']) .print :global(img) {
     mix-blend-mode: multiply;
     filter: brightness(1.14);
+    /* They come out of the fog: no edge where the drawing ends. (On the picture itself; on a parent it would undo the blending.) */
+    mask:
+      linear-gradient(#000 74%, transparent 98%),
+      linear-gradient(90deg, transparent, #000 9% 86%, transparent 99%);
+    mask-composite: intersect;
   }
   :global([data-light='evening']) .print {
     border-radius: 50%;
@@ -288,6 +286,7 @@
   }
   fieldset {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin: 22px 0 18px;
     padding: 0;
@@ -430,17 +429,17 @@
   }
   .town {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-    gap: 28px 34px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 28px 24px;
   }
   .town li {
     display: grid;
-    grid-template-columns: 92px 1fr;
-    gap: 16px;
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 14px;
   }
   .town .face {
-    width: 92px;
-    height: 92px;
+    width: 80px;
+    height: 80px;
   }
   h3 {
     font: 400 var(--t-5) / 1.2 var(--serif);
@@ -559,6 +558,13 @@
       justify-self: start;
       width: min(62vw, 34vh, 280px);
       margin-left: -14px;
+    }
+    fieldset {
+      gap: 6px;
+    }
+    label {
+      gap: 3px;
+      padding: 0 11px 0 7px;
     }
     .visitors {
       grid-template-columns: minmax(0, 1fr);

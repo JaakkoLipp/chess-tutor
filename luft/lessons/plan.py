@@ -69,7 +69,7 @@ def scores(store: Store) -> dict[str, float]:
 def next_goal(store: Store) -> Goal:
     ranked = sorted(scores(store).items(), key=lambda x: -x[1])
     skill = ranked[0][0] if ranked[0][1] > 0 else "loose"
-    last = store.value("select goal from lessons where goal is not null and ended is not null order by id desc limit 1")
+    last = store.value("select goal from lessons where goal is not null and ended is not null and number > 1 order by id desc limit 1")  # the first lesson only looks
     return Goal(skill, *GOALS[skill], reason(store, skill), last == skill)
 
 

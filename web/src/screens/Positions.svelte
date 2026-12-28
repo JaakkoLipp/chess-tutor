@@ -277,4 +277,19 @@
       gap: 18px;
     }
   }
+
+  @media (min-width: 760px) {
+    .coming ol {
+      flex-wrap: wrap; /* every day is in sight, the later ones go on in a second row */
+      gap: 26px 0;
+      overflow-x: visible;
+      border-top: 0;
+    }
+    .coming li {
+      flex: 1 0 auto;
+      max-width: none;
+      padding-right: 34px;
+      border-top: 1px solid var(--line);
+    }
+  }
 </style>

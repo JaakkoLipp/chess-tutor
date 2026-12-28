@@ -8,6 +8,7 @@ be read or proven is sent back with a reason. leaks.py looks for what must stay 
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
@@ -89,9 +90,9 @@ class _Stage:
         return [self, *(self.parent.line() if self.parent else [])]
 
 
-def _to_move(board: chess.Board, colour: chess.Color) -> chess.Board:
-    """The same position with `colour` to move."""
-    if board.turn == colour:
+def _to_move(board: chess.Board, colour: chess.Color | None) -> chess.Board:
+    """The same position with `colour` to move. An empty square has no colour and changes nothing."""
+    if colour is None or board.turn == colour:
         return board
     board = board.copy(stack=False)
     board.turn, board.ep_square = colour, None
@@ -135,6 +136,8 @@ _YES: Verdict = (True, "")
 class _Judge:
     """Decides the claims of one text, in order, and remembers what the text has been talking about."""
 
+    square: chess.Bitboard | None = None  # the empty square that was spoken of last
+
     def __init__(self, ctx: Context):
         self.names, self.you, self.ctx = ctx.names, ctx.names.you, ctx
         self.places: dict[tuple[str, bool], _Stage] = {}  # every position we know of
@@ -159,7 +162,7 @@ class _Judge:
         self.fresh = False  # a move was named in this very sentence
         self.last: tuple[Claim, _Stage | None] | None = None
         self.repeating = False
-        self.asked = False  # the sentence before was a question about the board
+        self.asked = ""  # the sentence before was a question about the board
         self.chess = False  # a chess word has been said
 
     def _stage(self, board: chess.Board | None) -> _Stage | None:
@@ -201,21 +204,42 @@ class _Judge:
         # "Now it is not." is only the fact's own sentence when the one before it was, too.
         repeated = self.repeating = said in self.sayings and (self.repeating or any(w in PIECE or SQUARE.fullmatch(w) for w in said) or not set(said) & word_set("it this that they them these those"))
         claims = read(sentence, self.names)
-        if self.asked and said and not set(said) - ANSWERS:
-            return [("unsupported", "answer your own question in a full sentence")]
+        if self.asked and said and (said[0] in ("yes", "no") or not set(said) - ANSWERS):
+            verdict, why = self._answer(said[0])
+            if verdict is not True:
+                return [("false" if verdict is False else "unsupported", why)]
+            if not set(said) - ANSWERS:
+                self.asked = ""
+                return []
         chess_words = bool(CHESS_WORDS.search(" ".join(said)))
-        self.asked = sentence.rstrip().endswith("?") and chess_words
+        self.asked = sentence.strip() if sentence.rstrip().endswith("?") and chess_words else ""
         idle = not chess_words and not self.mentions
         self.chess = self.chess or chess_words
         for claim in claims:
             verdict, why = self.decide(claim)
-            if verdict is True or repeated or (idle and is_idle(claim) and not (claim.what == "tally" and self.chess)) or (not self.places and is_general(claim)) or self.told(claim, verdict is False):
+            if verdict is True or repeated or (idle and is_idle(claim) and not (self.chess and (claim.what == "tally" or claim.a and claim.a[0].words == "my"))) or (not self.places and is_general(claim)) or self.told(claim, verdict is False):
                 continue
             out.append(("false" if verdict is False else "unsupported", why))
         return list(dict.fromkeys(out))[:2]
 
+    def _answer(self, word: str) -> Verdict:
+        """'Is the rook on b7 protected? No.': the question, read as a statement, has to be true or false."""
+        asks = re.match(r"(?:(?:and|so|now|but|well|then),? )*(?=(?:is|are|do|does|can|could|has|have|was|were|did|will)\b)", self.asked, re.I)
+        claims = [c for c in read(f"why {self.asked[asks.end():]}", self.names) if c.what != "exists"] if asks and word in ("yes", "no") else []
+        if not claims or word == "no" and len(claims) > 1:
+            return None, "answer your own question in a full sentence"
+        for claim in claims:
+            claim = claim if word == "yes" else replace(claim, no=not claim.no)
+            verdict, why = self._aside(claim)
+            if verdict is not True and not self.told(claim, verdict is False):
+                return verdict, why
+        return _YES
+
     def decide(self, c: Claim) -> Verdict:
         found = self.prove(c)
+        if found[0] is not True and self.square and any(t.sort == "it" for t in c.b):  # "Look at d5. Your bishop covers it."
+            if self.prove(replace(c, b=tuple(Thing("square", where=self.square, words="it") if t.sort == "it" else t for t in c.b)))[0] is True:
+                found = _YES
         if found[0] is not True and self.open and any(t.sort in ("it", "this") for t in (*c.a, *c.b)):
             # "One of your pieces is attacked, and nothing protects it.": one piece has to fit everything that is said
             stage, squares = self.open
@@ -224,7 +248,7 @@ class _Judge:
                 if self.prove(c)[0] is True:
                     self.open, found = (stage, [s for s in squares if s != square]), _YES
                     break
-        if c.what not in ("again", "unread", "pronoun", "exists", "turn"):
+        if c.what not in ("again", "unread", "remark", "pronoun", "exists", "noted", "turn"):
             self.last = (c, self.imagined if self.imagined and self.fresh else self._stages(c)[0] if self._stages(c) else None)
         return found
 
@@ -241,7 +265,7 @@ class _Judge:
         """
         if c.what == "again":
             return False
-        if c.what == "unread":
+        if c.what in ("unread", "remark"):
             return any(c.more["words"] in " ".join(spoken(f.text, self.names)) for f, _ in self.facts)
         for fact, stage in self.facts:
             for f in (x for s in sentences(fact.text) for x in read(s, self.names)):
@@ -445,6 +469,10 @@ class _Judge:
         said = c.more["words"].replace(" foe's ", f" {self.names.foe}'s ").replace(" foe ", f" {self.names.foe} ")
         return None, f'nothing you were told says "{said.strip()}"; use plainer words or leave it out'
 
+    def _remark(self, c: Claim) -> Verdict:
+        """'It is doing no work at all.' is talk, unless 'it' is a piece that was named."""
+        return self._unread(c) if self.mentions else _YES
+
     def _pronoun(self, c: Claim) -> Verdict:
         return False, f"{self.names.foe} is {self.names.he}, not {c.more['said']}"
 
@@ -471,6 +499,7 @@ class _Judge:
 
     def _noted(self, c: Claim) -> Verdict:
         """A square was named: 'it' may be what stands there."""
+        self.square = c.a[0].where
         if self.now:
             self.mention(self.now, [s for s in self.find(c.a[0], self.now) if self.now.board.piece_at(s)][:1], "b")
         return _YES
@@ -538,6 +567,8 @@ class _Judge:
         """One statement about every thing in `c.a`, with 'both', 'nothing' and 'not' taken into account."""
         for t in c.a:
             if t.sort == "line":
+                if c.what != "state":
+                    return None, "say which square you mean"
                 truth, why = test(t.where)
                 if truth is None or truth == c.no:
                     return (None if truth is None else False), why
@@ -795,7 +826,7 @@ class _Judge:
                 if len(hit) < need or (t.every or (t.number or 0) > 1) and {s for s, _ in pairs} != set(doers):
                     return False, f"{self.name(t, doers[0], stage)} does not {_SAYS[rel]} {self.name(x, targets[0], stage)}"
                 kept = [s for s in kept if any(p == s for p, _ in pairs)]
-                if c.more.get("line") and not any(chess.BB_SQUARES[s] & c.more["line"].where or c.more["line"].where == chess.BB_ALL and _on_line(c.more["line"].words, s, o) for s, o in pairs):
+                if c.more.get("line") and not any(chess.BB_SQUARES[s] & c.more["line"].where or c.more["line"].where == chess.BB_ALL and _on_line(c.more["line"].words.split()[-1], s, o) for s, o in pairs):
                     return False, f"that is not on the {c.more['line'].words}"
                 self.mention(stage, kept[:2], "a")
                 if x.sort != "square":

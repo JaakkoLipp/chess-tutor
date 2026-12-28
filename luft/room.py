@@ -43,6 +43,8 @@ class Room:
         self.tasks: set[asyncio.Task] = set()
         self.clips: dict[str, asyncio.Task] = {}
         self.mood, self.face, self.busy = "calm", "calm", False
+        self.recalled: set[int | None] = set()  # the games in which she has already brought up an old mistake
+        self.greeting = False
         self.board_id = 0
         self._shown = ""
         self.noted = 0
@@ -88,10 +90,20 @@ class Room:
         await self.top.resume({})
 
     async def hello(self) -> None:
-        """A browser has opened. In the lobby she says hello, once."""
-        async with self.lock:
-            if len(self.stack) == 1:
-                await self.top.hello()
+        """A browser has opened, and she may say hello. She finds the words without keeping anybody waiting: whoever clicks first has the floor."""
+        brief = self.top.greeting() if len(self.stack) == 1 and not self.greeting else None
+        if brief is None:
+            return
+        self.greeting = True
+        try:
+            count = self.store.value("select count(*) from said")
+            said = await self.writer.write(brief, self.store.recent())
+            async with self.lock:
+                if len(self.stack) == 1 and self.store.value("select count(*) from said") == count:
+                    await self._say(brief, said, None)
+                    await self.show()
+        finally:
+            self.greeting = False
 
     def log(self, n: int = 40) -> list[dict]:
         rows = self.store.rows("select who, text, at, scene, act from said order by id desc limit ?", n)
@@ -199,13 +211,16 @@ class Room:
         brief.mood = self.mood if brief.mood == "calm" else brief.mood
         await self.look(self.face if self.face != "listening" else "thinking", True)
         said = await self.writer.write(brief, self.store.recent(), " . ".join(self.store.recent("you", 6)))
+        await self._say(brief, said, cues)
+        return said
+
+    async def _say(self, brief: Brief, said: list[Said], cues: list[list[dict]] | None) -> None:
         beats = []
         for i, s in enumerate(said):
             self.store.said("maren", s.text, brief.act, self.top.name, self.top.game_id)
             beats.append({"text": s.text, "audio": self._clip(s.text), "cues": cues[i] if cues and i < len(cues) else draw(s.facts)})
         self.busy = False
         await self.send({"t": "tutor", "id": uuid.uuid4().hex[:8], "act": brief.act, "beats": beats})
-        return said
 
     async def hear(self, text: str, context: str, *boards: chess.Board) -> Heard:
         """Understand the student. Moves are found by code, the rest by the language model."""

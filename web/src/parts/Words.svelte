@@ -35,8 +35,9 @@
   p {
     text-wrap: pretty;
   }
-  /* Words come out of the fog. */
+  /* Words come out of the fog. A square and its comma stay together. */
   .word {
+    white-space: nowrap;
     opacity: 0;
     filter: blur(3px);
     transition:

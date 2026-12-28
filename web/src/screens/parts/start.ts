@@ -5,11 +5,19 @@ import { go } from '../../lib/router.svelte';
 
 export const busy = (desk: Desk) => !!desk.room && desk.room.scene !== 'lobby';
 
-export function start(desk: Desk, name: string, args?: Record<string, unknown>) {
+const last = { wish: '', at: -Infinity };
+
+/** True when the answer is still to come. The app leads to the desk as soon as the room has changed. */
+export function start(desk: Desk, name: string, args?: Record<string, unknown>): boolean {
   const running = busy(desk);
-  desk.act(name, args);
-  // From an idle room the app leads to the desk by itself. When something was running it does not notice the change.
+  const wish = name + JSON.stringify(args ?? {});
+  const now = performance.now();
+  // A double click is one wish, not two games.
+  if (wish !== last.wish || now - last.at > 900) desk.act(name, args);
+  Object.assign(last, { wish, at: now });
+  // What was asked for may be on the board already. Then the room does not change, so we go there ourselves.
   if (running) go('desk');
+  return !running;
 }
 
 /** What becomes of the thing that is running when another one is started. Empty when there is nothing to say. */

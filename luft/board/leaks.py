@@ -29,7 +29,7 @@ _IDEA = {name: re.compile(pattern) for name, pattern in {
     "promotion": r"\bpromot|\bnew queen\b|\bbecom\w+ a queen",
 }.items()}
 _NOUN = re.compile(r"\b(pawn|knight|bishop|rook|queen|king)\b")
-_CHESS = re.compile(r"\b(?:pawn|knight|bishop|rook|queen|king|[a-h][1-8]|castl\w+|tak(?:e|es|ing)|captur\w+|check|with-check)\b")
+_CHESS = re.compile(r"\b(?:pawn|knight|bishop|rook|queen|king|[a-h](?:x[a-h])?[1-8]|castl\w+|tak(?:e|es|ing)|captur\w+|check|with-check)\b")
 _ACTION = re.compile(r"\b(?:mov(?:e|es|ed|ing)|play(?:s|ed)?|go(?:es)?|us(?:e|es|ing)|bring|jump|take|takes|could|instead|better|put|develop|different|other)\b")
 _FEW = 3  # words that fit this many moves or fewer point at each of them
 
@@ -78,7 +78,7 @@ def _tells(sentence: str, board: chess.Board, move: chess.Move, names: Names) ->
     for m in words.read_moves(sentence, board, names):
         said = sentence[slice(*m.span)]
         by_name = kind in {k for _, k in _named(plain(said, names), names)} or re.search(r"\b[KQRBN][a-hx1-8]|[a-h]x[a-h]|[a-h][1-8][+#=]|[O0]-[O0]|[Cc]astl", sentence)
-        if by_name and move in m.own_moves and len(m.own_moves) <= _FEW:
+        if by_name and move in m.own_moves and len({(x.from_square, x.to_square) for x in m.own_moves}) <= _FEW:
             return True
     return False
 

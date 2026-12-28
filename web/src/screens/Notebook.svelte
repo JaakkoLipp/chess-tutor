@@ -1,5 +1,5 @@
 <!--
-  Notebook: two ruled pages with everything Maren keeps about you. Your words are in your ink, her counting is in hers.
+  Notebook: two ruled pages with everything Maren has written down about you. Your words are in your ink, her counting is in hers.
   A note can be crossed out; it stays legible for a few seconds, and then it is gone.
 -->
 <script lang="ts">
@@ -102,7 +102,7 @@
 <section class="notebook" aria-label="Notebook">
   <header>
     <h1>Notebook</h1>
-    <p>Everything Maren keeps about you is on these pages. Cross out a note and it is deleted for good.</p>
+    <p>Everything Maren has written down about you is on these pages. Cross out a note and it is deleted for good.</p>
   </header>
 
   {#if book.failed}

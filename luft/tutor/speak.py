@@ -69,7 +69,11 @@ class Brief:
     before: chess.Board | None = None  # the position before their move, if this is about a move
     after: tuple[chess.Board, ...] = ()  # positions along the line that is being shown
     then: chess.Board | None = None  # the position the last line is about, when that is another one
-    by_hand: bool = False  # nothing here needs a model: take one of the lines below, at once
+    by_hand: bool = False  # nothing here needs a model: take one of the fallback lines, at once
+    first: str = ""  # a line written by code that is said before the model's
+    last: str = ""  # and one that is said after it
+    recall: Memory | None = None  # the memory inside `first` or `last`
+    need: tuple[str, str] = ("", "")  # a pattern that has to appear, and what to tell the model when it does not
 
 
 @dataclass
@@ -90,9 +94,16 @@ class Writer:
 
     async def write(self, b: Brief, recent: list[str], told: str = "") -> list[Said]:
         """The lines for this brief, all checked. `recent` are Maren's latest lines, newest first; `told` is what the student said lately."""
+        said = [Said(b.first, (), (b.recall,) if b.recall and not b.last else (), None, "by hand")] if b.first else []
+        said += await self._words(b, [*(s.text for s in said), *recent], told)
+        if b.last:
+            said.append(Said(b.last, (), (b.recall,) if b.recall else (), None, "by hand"))
+        return said
+
+    async def _words(self, b: Brief, recent: list[str], told: str) -> list[Said]:
         if b.by_hand:
             self.tally["by hand"] += 1
-            return self._compose(b, recent)
+            return self._compose(b, recent, "by hand")
         angle = persona.angle(b.angle, self.used, self.rng)
         trouble: list[str] = []
         for attempt in ("model", "second try"):
@@ -106,7 +117,7 @@ class Writer:
                     s.source = attempt
                 return said
         self.tally["composed"] += 1
-        return self._compose(b, recent)
+        return self._compose(b, recent, "composed")
 
     # -- the question to the model --------------------------------------------------------------------------------------
 
@@ -120,13 +131,17 @@ class Writer:
             parts.append("ALREADY SAID (true, do not repeat it):\n" + "\n".join(f"- {f.text}" for f in older[:4]))
         if b.memories:
             parts.append("MEMORIES (all you know about their past; use the same day and names):\n" + "\n".join(f"[{m.id}] {m.text}" for m in b.memories))
+        if b.first:
+            parts.append(f'YOU HAVE JUST SAID: "{b.first}" Go on from there; do not say it again.')
         parts.append(f"YOUR JOB NOW: {b.job}")
+        if b.last:
+            parts.append(f'AFTER YOUR LINE YOU WILL SAY: "{b.last}" So do not say that yourself.')
         if b.steps:
             parts.append(f"You are moving the pieces while you talk. Write exactly {len(b.steps)} lines, one for each of these facts in this order: {', '.join(f.id for f in b.steps)}. Each line says only its own fact.")
         else:
             parts.append(f"Write {'one line' if b.lines == 1 else f'exactly {b.lines} lines' if b.exactly else f'one to {b.lines} lines'}.")
         if (seeds := [q for f in b.facts for q in f.data.get("ask", ())]) and b.ask:
-            parts.append("Questions that would be true and fitting here, only as a starting point; use your own words: " + " / ".join(self.rng.sample(seeds, min(2, len(seeds)))))
+            parts.append("Questions that are true and fitting here. Take the one that answers best what they just said, keep its meaning, and put it your way: " + " / ".join(self.rng.sample(seeds, min(3, len(seeds)))))
         if like := b.like or (self.rng.choice(b.fallback) if len(b.fallback) >= 4 else ""):
             parts.append(f"One way to put it, only for the tone; do not copy it: {like}")
         if len(b.must) == 1:
@@ -161,9 +176,10 @@ class Writer:
             facts = (b.steps[i],) if b.steps else tuple(f for f in b.facts if f.id in uses)
             memories = tuple(m for m in b.memories if m.id in uses)
             problems = self._claims(text, self._context(b, i, last=0 < i == len(lines) - 1))
-            problems += memory.check(text, list(b.memories), b.names.foe, f"{b.heard} {told}")
+            given = [f.text for f in (*b.facts, *b.steps, *b.known)]
+            problems += memory.check(text, list(b.memories), b.names.foe, f"{b.heard} {told}", " ".join(given))
             questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
-            problems += style.check(text, seen, bool(b.praise), questions, b.words)
+            problems += style.check(text, seen, bool(b.praise), questions, b.words, given)
             if b.forbid and (hit := re.search(b.forbid, text, re.I)):
                 problems.append(f'do not use "{hit.group(0)}": it tells them what you think of the move')
             if problems:
@@ -174,6 +190,9 @@ class Writer:
             seen.insert(0, text)
         if b.must and not any(f.id in b.must for s in said for f in s.facts):
             trouble.append(f"use one of these facts: {', '.join(b.must)}")
+        if b.need[0] and not any(re.search(b.need[0], s.text, re.I) for s in said):
+            trouble.append(b.need[1])
+            self._note(b.act, said[-1].text, b.need[1])
         if b.ask and "?" not in said[-1].text:
             trouble.append("the last line must be a question")
             self._note(b.act, said[-1].text, "no question")
@@ -199,11 +218,12 @@ class Writer:
 
     # -- without a model -------------------------------------------------------------------------------------------------
 
-    def _compose(self, b: Brief, recent: list[str]) -> list[Said]:
+    def _compose(self, b: Brief, recent: list[str], source: str) -> list[Said]:
         """True lines written by code. Prefers one that does not repeat what was said lately. A line break starts a new line."""
         if b.steps:
-            return [Said(f.text, (f,), (), i, "composed") for i, f in enumerate(b.steps)]
+            return [Said(f.text, (f,), (), i, source) for i, f in enumerate(b.steps)]
         options = list(b.fallback) or [q for f in b.facts for q in f.data.get("ask", ())] or [f.text for f in b.facts]
         self.rng.shuffle(options)
-        best = next((o for o in options if not style.repeats(o, recent)), options[0] if options else "Go on.")
-        return [Said(line, tuple(b.facts[:1]) if i == 0 else (), (), None, "composed") for i, line in enumerate(best.split("\n"))]
+        heard = " ".join(recent)
+        fresh = [o for o in options if not style.repeats(o, recent)] or [o for o in options if o not in heard] or options or ["Go on."]
+        return [Said(line, tuple(b.facts[:1]) if i == 0 else (), (), None, source) for i, line in enumerate(fresh[0].split("\n"))]

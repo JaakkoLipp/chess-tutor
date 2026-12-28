@@ -180,6 +180,7 @@
     --py: 0;
     --halo: #e2eaeb;
     --contour: #58777f;
+    --figure: #3b5860;
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -187,6 +188,7 @@
   :global([data-light='evening']) .land {
     --halo: #14242b;
     --contour: #86a5ae;
+    --figure: #9db8c0;
   }
   .over {
     cursor: pointer;
@@ -243,9 +245,10 @@
   text {
     font: 500 11px var(--sans);
     text-anchor: middle;
-    fill: var(--contour);
+    fill: var(--figure);
     stroke: var(--halo);
-    stroke-width: 6px;
+    stroke-width: 5px;
+    stroke-opacity: 0.62;
     stroke-linejoin: round;
     paint-order: stroke;
     letter-spacing: 0.02em;
@@ -314,7 +317,7 @@
     stroke: var(--lamp-fill);
   }
   .name {
-    font: italic 450 1.125rem / 1.1 var(--serif);
+    font: italic 450 clamp(1.125rem, 0.6rem + 0.5vw, 1.5rem) / 1.1 var(--serif);
     white-space: nowrap;
   }
   .hill:not(.clear) {

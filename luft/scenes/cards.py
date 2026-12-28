@@ -19,9 +19,11 @@ from luft.lessons import cards, homework, plan, positions, skills
 from luft.scenes import talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, ladder, place, play
 from luft.store import memory
+from luft.tutor import compose
 from luft.tutor.speak import Brief
 
 RIGHT = 4.0  # win chance a move may lose and still count as right; the line Lichess draws as well
+CALM = 9.0  # where there is nothing to find, every sound move is right
 
 
 @dataclass
@@ -80,6 +82,7 @@ class Cards(Scene):
         self.log: list[dict] = []
         self.facts: list[Fact] = []
         self.board = chess.Board(tasks[0].fen) if tasks else chess.Board()
+        self.tried: chess.Board | None = None  # their move on the board, while she looks at it
 
     @classmethod
     def due(cls, room) -> Cards:
@@ -109,7 +112,7 @@ class Cards(Scene):
     def view(self) -> View:
         you = self.names.you
         free = self.tasks and not self.done and self.at < len(self.tasks)
-        return View(self.board, you, chess.COLOR_NAMES[you] if free else None, "puzzle", self.task.caption if self.tasks else "")
+        return View(self.tried or self.board, you, chess.COLOR_NAMES[you] if free and not self.tried else None, "puzzle", self.task.caption if self.tasks else "")
 
     def buttons(self) -> list[Button]:
         if not self.tasks or self.at >= len(self.tasks):
@@ -147,35 +150,41 @@ class Cards(Scene):
     async def on_move(self, move: chess.Move, ms: int) -> None:
         if self.done:
             return await self.room.show()
+        self.tried = self.board.copy()
+        self.tried.push(move)
         await self.room.look("thinking", True)
         v = await judge(self.room.analyst, self.board, move)
-        self.room.busy = False
-        if v.drop < RIGHT or v.label == "best":
+        self.room.face, self.room.busy, self.tried = "calm", False, None
+        if v.drop < (CALM if "quiet" in (self.task.source, self.task.skill) else RIGHT) or v.label == "best":
             return await self._solved(v, ms)
         await self._not_yet(v)
+
+    def _pick(self, options) -> str:
+        return compose.pick(options, self.room.store.recent(n=80), self.room.rng)
 
     async def _solved(self, v: Verdict, ms: int) -> None:
         before, task = self.board.copy(), self.task
         self.board.push(v.move)
         self.done, self.right = True, self.right + (self.wrong == 0 and self.hints == 0)
-        clean = self.wrong == 0
-        self._record(clean, ms)
+        clean = self.wrong == 0 and self.hints == 0
+        self._record(self.wrong == 0, ms)
+        self.room.face = "amused" if clean and task.source == "own" else "calm"
         await self.room.show()
         mine = v.best[0] if v.best[0].moves[0] == v.move else Line((v.move, *v.reply.moves), v.best[0].cp, v.best[0].mate)
         idea, there = find_idea(before, mine), find_idea(before, v.best[0])
-        past = tuple(memory.similar(self.room.store, task.skill, None, 1)) if task.source == "own" else ()
+        past = None
         if idea.id != "quiet" and idea.gain >= 1:
             steps = line_facts(before, mine, self.names)
-            facts = tuple(f for f in steps if f.id == steps[0].id or f.kind == "count")
-            job = "They have found the move. Say in one or two short lines what it does, from the facts. Do not call it anything."
-        elif there.id == "quiet" or there.gain < 1:
-            facts = (Fact("quiet", "verdict", "Nothing was going on in this position. A calm move was all it needed.", 4, before.fen()),)
-            job = "They have played a sound move in a position where there was nothing to win. Tell them there was nothing to find, and that this is worth knowing too."
+            facts = tuple(f for f in steps if f.id == steps[0].id or (f.kind == "count" and "nobody" not in f.text and ", mate" not in steps[0].text))
+            text = " ".join(f.text for f in facts)
         else:
-            facts = (Fact("also", "verdict", "This move is just as good as the one the position is known for.", 4, before.fen()),)
-            job = "They have found another way that is just as good. Say so in a few words."
-        await self.room.tell(Brief(act="solved", angle="found", facts=facts, memories=past, ask=False, words=26, lines=2, names=self.names, now=self.board, before=before, job=job,
-                                   praise="this is a position they got wrong in their own game" if task.source == "own" and clean else "", fallback=(" ".join(f.text for f in facts),)))
+            calm = there.id == "quiet" or there.gain < 1
+            facts = (Fact("quiet" if calm else "also", "verdict", self._pick(compose.LINES["quiet_solved" if calm else "as_good"]), 4, before.fen()),)
+            text = facts[0].text
+        if task.source == "own" and clean and task.card and task.card.get("foe"):
+            past = memory.of(self.room.store, task.card["mistake"])
+            text += "\n" + self._pick([x.format(when=past.when, When=past.when[:1].upper() + past.when[1:], foe=past.foe, Foe=past.foe) for x in compose.REDEEMED])
+        await self.room.tell(Brief(act="solved", job="", by_hand=True, facts=facts, recall=past, names=self.names, now=self.board, before=before, fallback=(text,)))
         await self.room.show()
 
     async def _not_yet(self, v: Verdict) -> None:
@@ -184,36 +193,40 @@ class Cards(Scene):
         after = self.board.copy()
         after.push(v.move)
         self.facts = mistake_facts(v, self.names, None)
-        cues = [[CLEAR, play(self.board, v.move)], [{"do": "wait", "ms": 700}, CLEAR, place(self.board, "puzzle")]]
         if self.quick:
-            return await self._noted(v, cues[0])
-        if v.kind == "allowed" and v.reply.moves:
-            answer = [f for f in self.facts if f.reveals == 4 and f.data.get("move")][:1]
-            cues[0] += [{"do": "wait", "ms": 350}, play(after, v.reply.moves[0]), *draw(answer)]
-            facts, secret = tuple(answer), tuple(f for f in self.facts if f.kind == "better")
-            job = "They tried a move that does not work. First line: say what the other side does then, from the fact. Second line: the pieces are back, let them look again. No hint about the right move."
+            return await self._noted(v, after)
+        shown, back = [CLEAR, play(self.board, v.move)], [{"do": "wait", "ms": 900}, CLEAR, place(self.board, "puzzle")]
+        if v.idea.id == "quiet":
+            facts = (Fact("slow", "verdict", self._pick(compose.SLOWLY), 1, after.fen()),)
+            text = facts[0].text
+        elif v.kind == "allowed" and v.reply.moves and (answer := [f for f in self.facts if f.reveals == 4 and f.data.get("move")][:1]):
+            shown += [{"do": "wait", "ms": 450}, play(after, v.reply.moves[0]), *draw(answer)]
+            facts, text = tuple(answer), answer[0].text
         else:
-            known, secret = ladder(self.facts, 1)
-            facts = tuple(f for f in known if f.reveals == 1)
-            job = "Their move is playable but walks past something they had. First line: point at it in general words with the fact. Second line: the pieces are back, let them look again."
-        await self.room.tell(Brief(act="not_yet", angle="tell", facts=facts, secret=secret, ask=None, words=26, lines=2, exactly=True, names=self.names, now=after, before=self.board, job=job,
-                                   fallback=((facts[0].text if facts else "There is more in it.") + "\nLook again.",)), cues=cues)
+            facts = (Fact("more", "verdict", self._pick(compose.WALKS_PAST), 1, self.board.fen()),)
+            text = facts[0].text
+        await self.room.tell(Brief(act="not_yet", job="", by_hand=True, facts=facts, names=self.names, now=after, before=self.board, fallback=(f"{text}\n{self._pick(compose.LINES['look_again'])}",)), cues=[shown, back])
         await self.room.show()
 
-    async def _noted(self, v: Verdict, cue: list[dict]) -> None:
-        """In the first lesson a miss is just information. Say what happens then, and go on."""
-        after = self.board.copy()
-        after.push(v.move)
-        answer = [f for f in self.facts if f.reveals == 4 and f.data.get("move")][:1]
-        if v.kind == "allowed" and v.reply.moves:
-            cue = [*cue, {"do": "wait", "ms": 350}, play(after, v.reply.moves[0]), *draw(answer)]
-            job = "They played a move that does not work. Say what the other side does then, from the fact, without any judgement, and leave it there."
-        else:
-            cue = [*cue, {"do": "wait", "ms": 500}, place(self.board, "puzzle"), play(self.board, v.best[0].moves[0]), *draw(answer)]
-            job = "They played a quiet move and walked past something they had. Say what it was, from the fact, without any judgement, and leave it there."
+    async def _noted(self, v: Verdict, after: chess.Board) -> None:
+        """In the first lesson a miss is just information. Say what happens then, or what was there, and go on."""
         self._record(False, None)
         self.done = True
-        await self.room.tell(Brief(act="noted", angle="tell", facts=tuple(answer), ask=False, words=24, names=self.names, now=after, before=self.board, after=(after,), job=job, fallback=tuple(f.text for f in answer) or ("There was more in it.",)), cues=[cue])
+        if v.kind == "allowed" and v.reply.moves:
+            start, line, steps, shown = after, v.reply, [], [CLEAR, play(self.board, v.move), {"do": "wait", "ms": 450}]
+        else:
+            start, line, steps, shown = self.board, v.best[0], [Fact("more", "verdict", self._pick(compose.MISSED), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
+        told = [f for f in line_facts(start, line, self.names) if not (f.kind == "count" and ("nobody" in f.text or "ends the game" in f.text))]
+        steps += told if len(told) <= 3 else [told[0], *(f for f in told[1:] if f.kind == "count")]
+        cues, board = [], start
+        for i, f in enumerate(steps):
+            beat = list(shown) if i == 0 else [CLEAR]
+            if (uci := f.data.get("move")) and (m := chess.Move.from_uci(uci)) in board.legal_moves:
+                beat.append(play(board, m))
+                board = board.copy()
+                board.push(m)
+            cues.append([*beat, *draw([f])])
+        await self.room.tell(Brief(act="noted", job="", by_hand=True, steps=tuple(steps), facts=tuple(steps), names=self.names, now=after, before=self.board), cues=cues)
         await self.room.show()
 
     async def _hint(self, heard: str = "") -> None:
@@ -253,7 +266,7 @@ class Cards(Scene):
             cues.append([*beat, *draw([f])])
             boards.append(board)
         start, self.board = self.board, board
-        await self.room.tell(Brief(act="show", angle="tell", steps=tuple(steps), facts=tuple(steps), ask=False, words=22, names=self.names, now=start, before=start, after=tuple(boards), job="They want to see it. Play it out and say what happens, move by move."), cues=cues)
+        await self.room.tell(Brief(act="show", angle="tell", steps=tuple(steps), facts=tuple(steps), by_hand=True, names=self.names, now=start, before=start, after=tuple(boards), job=""), cues=cues)
         await self.room.show()
 
     def _record(self, clean: bool, ms: int | None) -> None:

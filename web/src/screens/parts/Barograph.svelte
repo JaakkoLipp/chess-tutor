@@ -26,7 +26,7 @@
 
 <div class="barograph">
   <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-    {#each [25, 50, 75] as win (win)}<path class={['rule', { even: win === 50 }]} d="M0 {y(win)}H100" />{/each}
+    {#each [25, 50, 75] as win (win)}<path class={['rule', { even: win === 50 }]} d="M-60 {y(win)}H160" />{/each}
     {#each tens as ply (ply)}<path class="rule" d="M{x(ply)} 0Q{x(ply) + 1.1} 50 {x(ply)} 100" />{/each}
   </svg>
   {#key line}<svg class="pen" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={line} /></svg>{/key}

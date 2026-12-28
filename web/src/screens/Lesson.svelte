@@ -97,6 +97,7 @@
     min-height: 100dvh;
     margin-inline: auto;
     padding: 0 clamp(20px, 6vw, 130px) 100px;
+    overflow-x: clip; /* the outer lines of the number may leave the page */
   }
   .small {
     font-size: var(--t-2);

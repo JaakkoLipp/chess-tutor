@@ -50,7 +50,7 @@
 
   const stacked = new MediaQuery('(max-width: 640px), (max-aspect-ratio: 1/1)');
   let side = $state(0);
-  const inset = $derived(stacked.current ? { left: 4, right: 4, top: 26, bottom: 44 } : { left: 104, right: Math.max(300, side - 34), top: 34, bottom: 34 });
+  const inset = $derived(stacked.current ? { left: 4, right: 4, top: 26, bottom: 44 } : { left: 104, right: Math.max(300, side + 22), top: 34, bottom: 34 });
 
   let panel: HTMLElement;
   let head = $state<HTMLElement>();
@@ -121,7 +121,8 @@
           </div>
         {/if}
       </header>
-      {#if cleared.length}<p class="cleared">Clearer since you were last here: {cleared.length > 3 ? `${cleared.slice(0, 3).join(', ')} and more` : cleared.join(', ')}.</p>{/if}
+      {#if skills.every((s) => !s.n)}<p class="cleared">Everything is still in fog. It lifts with the first lesson and the first games.</p>
+      {:else if cleared.length}<p class="cleared">Clearer since you were last here: {cleared.length > 3 ? `${cleared.slice(0, 3).join(', ')} and more` : cleared.join(', ')}.</p>{/if}
       <ul aria-label="All skills">
         {#each ranked as s (s.id)}
           <li>

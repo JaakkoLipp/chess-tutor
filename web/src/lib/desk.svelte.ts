@@ -86,6 +86,10 @@ export class Desk {
         cue: (cue) => this.cue(cue),
         heard: (msg, beat, cut) => this.wire?.send({ t: 'heard', id: msg.id, beat, cut }),
         finish: (cut) => this.finish(cut),
+        unsaid: (lines) => {
+          for (const text of lines) this.speakLine({ who: 'maren', text });
+          this.shown = 1;
+        },
       },
       () => (prefs.voice ? prefs.volume : 0),
     );
@@ -156,7 +160,7 @@ export class Desk {
   say(text: string, via: 'text' | 'voice') {
     const words = text.trim();
     if (!words) return;
-    this.interrupt();
+    this.interrupt(true);
     this.said(words);
     this.wire?.send({ t: 'say', text: words, via });
   }
@@ -184,8 +188,8 @@ export class Desk {
   }
 
   /** Stop talking and put the real position back. */
-  interrupt() {
-    this.player.cut();
+  interrupt(answered = false) {
+    this.player.cut(answered);
     this.finish(true);
     this.looking = null;
     this.error = '';
