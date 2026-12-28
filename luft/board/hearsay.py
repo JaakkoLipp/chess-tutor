@@ -149,6 +149,8 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
             if len(real := [s for c in chess.COLORS if colour in (None, c) for s in boards[0].pieces(kind, c)]) == 1:  # it can only be that one
                 fact = f"{'Your' if boards[0].color_at(real[0]) == names.you else names.foe + chr(39) + 's'} {piece} is on {chess.square_name(real[0])}, not on {on}."
                 meant = said.replace(m.group(0), m.group(0)[:-2] + chess.square_name(real[0]))
+            elif len(real) == 2 and len({boards[0].color_at(s) for s in real}) == 1:
+                fact = f"{'Your' if boards[0].color_at(real[0]) == names.you else names.foe + chr(39) + 's'} {piece}s are on {chess.square_name(real[0])} and {chess.square_name(real[1])}, not on {on}."
         elif p.piece_type == kind:
             fact, other = f"The {piece} on {on} is {'yours' if p.color == names.you else names.foe + chr(39) + 's'}.", (kind, square)
         else:

@@ -1,0 +1,162 @@
+"""A lesson: where we left off, one goal, practice, a sentence of their own, a small task. All of it works without a language model."""
+
+import json
+import random
+
+import pytest
+from test_room import Desk, analyst  # noqa: F401
+
+from luft.lessons import homework, plan, skills
+from luft.scenes.lesson import Lesson, _agrees, _picks_own
+from luft.scenes.lobby import Lobby
+from luft.store.db import Store
+
+pytestmark = pytest.mark.asyncio(loop_scope="module")
+SENTENCE = "when he moves a piece i ask what it attacks now"
+
+
+async def _lesson(analyst, number: int = 3, *, takeaway: str = SENTENCE, own: int = 1, goal: str = "fork", games: int = 1, cost: str = "") -> Desk:  # noqa: F811
+    """A student who has had `number` - 1 lessons, and `games` games since the last one. `cost`: what those games were lost by."""
+    d = Desk(analyst)
+    s = d.room.store
+    await d.room.push(Lobby(d.room))
+    for n in range(1, number):
+        s.add("lessons", number=n, started=s.stamp(days=-2 * (number - n)), ended=s.stamp(days=-2 * (number - n)), goal=goal, why="", takeaway=takeaway, own_words=own)
+    for _ in range(games):
+        g = s.add("games", started=s.stamp(hours=-5), ended=s.stamp(hours=-4), foe="tomasz", foe_rating=830, you="white", moves=["e2e4", "e7e5"], result="lost", reason="checkmate")
+        if cost:
+            s.add("mistakes", game=g, at=s.stamp(hours=-4), source="game", fen="", played="e2e4", idea=cost, kind="allowed", win_before=60, win_after=30)
+    await d.room.go(Lesson(d.room))
+    await d.quiet()
+    return d
+
+
+def _said(d: Desk) -> str:
+    return " ".join(b["text"] for b in [m for m in d.got if m["t"] == "tutor"][-1]["beats"])
+
+
+async def test_the_sentence_they_took_home_comes_back(analyst):  # noqa: F811
+    d = await _lesson(analyst, 3)
+    assert "hen he moves a piece I ask what it attacks now" in _said(d) and _said(d).endswith("?")
+    await d.say("yes, twice")
+    assert d.room.top.stage in ("ready", "choose") and "oday" in _said(d)
+
+
+async def test_every_second_time_they_say_it_themselves(analyst):  # noqa: F811
+    for text, kind in (("i look at what his piece attacks when he moves it", "recall_yes"), ("something with pieces", "recall_near"), ("no idea", "recall_no")):
+        d = await _lesson(analyst, 4)
+        assert d.room.top.stage == "recall" and "attacks" not in _said(d)  # she asks before she tells, here too
+        await d.say(text)
+        first = d.got[-1]["beats"][0]["text"] if d.got[-1]["t"] == "tutor" else [m for m in d.got if m["t"] == "tutor"][-1]["beats"][0]["text"]
+        assert ("attacks now" in first) == (kind != "recall_yes"), first
+
+
+async def test_a_sentence_she_had_lent_them_is_not_called_theirs(analyst):  # noqa: F811
+    d = await _lesson(analyst, 3, takeaway=plan.GOALS["pin"][1], own=0)
+    assert "lent" in _said(d) or "sentence of mine" in _said(d)
+
+
+async def test_what_they_bring_up_is_today_s_subject(analyst):  # noqa: F811
+    d = await _lesson(analyst, 3, cost="rushed_move")
+    assert d.room.top.goal.skill == "patience"
+    await d.say("i keep playing the first move i see")
+    assert "few seconds before the hand moves" in _said(d) and not _said(d).startswith("Today is about")
+
+
+async def test_a_complaint_changes_the_plan_and_a_success_does_not(analyst):  # noqa: F811
+    d = await _lesson(analyst, 3, goal="pin")
+    before = d.room.top.goal.skill
+    await d.say("i dont see the back rank coming, three times now")
+    goal = d.room.top.goal.skill
+    assert goal == "backrank" != before and "back rank" in _said(d)
+    assert d.room.store.value("select goal from lessons order by id desc limit 1") == "backrank"
+    d = await _lesson(analyst, 3, goal="pin")
+    before = d.room.top.goal.skill
+    await d.say("i looked at what he attacks before my move and it helped")
+    assert d.room.top.goal.skill == before
+
+
+async def test_a_lesson_from_hello_to_homework(analyst):  # noqa: F811
+    d = await _lesson(analyst, 3)
+    await d.say("nothing much")
+    lesson = d.room.top
+    lesson.at, lesson.stage = 2, "practice"
+    await lesson.resume({"done": [{"right": 1, "source": "theme"}, {"right": 0, "source": "own"}, {"right": 1, "source": "quiet"}]})
+    assert "wo of" in _said(d) and "When" in _said(d)
+    await d.say("When I like a move I look for his answer first.")
+    row = d.room.store.row("select * from lessons order by id desc limit 1")
+    assert row["takeaway"].startswith("When I like a move") and row["own_words"] == 1 and row["ended"] and lesson.stage == "over"
+    assert json.loads(row["steps"]) and homework.open_task(d.room.store)
+    kept = [m["act"] for m in d.got if m["t"] == "tutor"]
+    assert kept[-2:] == ["kept", "homework"]
+
+
+async def test_the_first_lesson_puts_what_she_saw_next_to_what_they_said(analyst):  # noqa: F811
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    lesson = Lesson(d.room)
+    await d.room.go(lesson)
+    await d.say("beat my brother")
+    assert _said(d).endswith("what does it usually look like?")
+    lesson.told = "backrank"
+    s = d.room.store
+    s.put("skills", {"backrank": {"rating": 500, "n": 6, "history": [500]}, "fork": {"rating": 620, "n": 6, "history": [620]}})
+    lesson.results, lesson.at = [{"right": r, "source": "theme"} for r in (1, 0, 1, 0, 1, 0)], 4
+    await lesson._what_i_saw()
+    assert "What you told me yourself is where we begin: the back rank" in _said(d) and "In three of the six positions" in _said(d)
+    lesson.told = "opening"
+    await lesson._what_i_saw()
+    assert "You told me about the first ten moves" in _said(d) and "I'd begin with the back rank" in _said(d)
+    assert s.value("select text from notes where kind = 'goal'") == "beat my brother"
+
+
+async def test_the_plan_says_why_it_moves_on():
+    s = Store(":memory:")
+    s.add("lessons", number=2, started=s.stamp(days=-2), ended=s.stamp(days=-2), goal="fork", why="", takeaway="")
+    for right in (0, 1, 1, 1):
+        s.add("attempts", at=s.stamp(), source="theme", skill="fork", right=right)
+    assert plan.rests(s, "pin") == ""  # four are too few to say so
+    s.add("attempts", at=s.stamp(), source="theme", skill="fork", right=1)
+    assert "Of the last five positions of that kind you got four at the first try" in plan.rests(s, "pin") and plan.rests(s, "fork") == ""
+
+
+async def test_what_they_say_about_themselves_counts_for_the_plan():
+    s = Store(":memory:")
+    calm = plan.scores(s)["endgame"]
+    s.add("notes", at=s.stamp(), kind="about", text="I am terrible at endgames", source="said")
+    assert plan.scores(s)["endgame"] > calm
+
+
+async def test_homework_says_what_to_do_for_every_subject():
+    for skill in plan.GOALS:
+        s = Store(":memory:")
+        one, two = homework.give(s, 1, skill, random.Random(1)), homework.give(s, 2, skill, random.Random(1))
+        assert one["text"].startswith("Solve three positions") and one["text"].endswith(".") and two["text"].startswith("Play one game with ")
+        assert skill in homework.IN_EACH or "positions about" in one["text"]
+
+
+@pytest.mark.parametrize(("text", "skill"), [
+    ("i keep playing the first move i see", "patience"), ("I play way too fast", "patience"), ("my knights keep getting taken for free", "loose"), ("usually i drop my queen and then its over", "loose"),
+    ("I run out of ideas and then I just push pawns", "planning"), ("i never look at what he attacks", "threats"), ("i miscalculate when it gets long", "calculation"), ("i don't know any openings", "opening"),
+    ("he always mates me on the back rank", "backrank"), ("dunno, it just falls apart somewhere", None), ("have fun I guess", None),
+])
+async def test_they_name_it_in_their_own_words(text, skill):
+    assert skills.named(text) == skill
+
+
+@pytest.mark.parametrize(("text", "agrees"), [("yes, once", True), ("yeah that sounds about right", True), ("not really", False), ("no, i forgot", False), ("no idea", None), ("against Rosa I lost a rook", None)])
+async def test_yes_no_or_neither(text, agrees):
+    assert _agrees(text) is agrees
+
+
+@pytest.mark.parametrize(("text", "own"), [("my own", True), ("the first one", True), ("something new please", False), ("a new one", False), ("you choose", None), ("what is a pin?", None)])
+async def test_what_first(text, own):
+    assert _picks_own(text) is own
+
+
+async def test_homework_that_was_not_done_is_said_plainly():
+    s = Store(":memory:")
+    task = homework.give(s, 1, "fork", random.Random(1))
+    assert homework.check(s, task).text == "The homework was three positions. None of them is solved yet."
+    s.add("attempts", at=s.stamp(), source="theme", skill="fork", right=1)
+    assert homework.check(s, task).text == "The homework was three positions, and you solved one."

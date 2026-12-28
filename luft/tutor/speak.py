@@ -98,6 +98,7 @@ class Brief:
     first: str = ""  # a line written by code that is said before the model's
     last: str = ""  # and one that is said after it
     recall: Memory | None = None  # the memory inside `first` or `last`
+    echo: bool = False  # it answers what they say about themselves, so their own words may come back in it
     need: tuple[str, str] = ("", "")  # a pattern that has to appear, and what to tell the model when it does not
 
 
@@ -205,7 +206,7 @@ class Writer:
             facts = (b.steps[i],) if b.steps else tuple(f for f in b.facts if f.id in uses)
             memories = tuple(m for m in b.memories if m.id in uses)
             problems = self._claims(text, self._context(b, i, last=0 < i == len(lines) - 1))
-            given = [f.text for f in (*b.facts, *b.steps, *b.known)]
+            given = [*(f.text for f in (*b.facts, *b.steps, *b.known)), *((b.heard,) if b.echo else ())]
             problems += memory.check(text, list(b.memories), b.names.foe, f"{b.heard} {told}", " ".join(given))
             if b.act != "close" and (ahead := beyond_the_board(text, given)):  # a closing habit is advice, not a claim
                 problems.append(f'"{ahead}" is about a position that is not on the board yet; say only what the facts say about it, or ask')

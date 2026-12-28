@@ -52,12 +52,16 @@ def _cost(store: Store, games: int = 8) -> dict[str, set[int]]:
     return out
 
 
-def scores(store: Store) -> dict[str, float]:
+def scores(store: Store, wish: list[str] = ()) -> dict[str, float]:
     level, cost = store.get("rating", 800), _cost(store)
     out = {}
     for s in skills.everything(store):
         behind = max(-2.0, min(4.0, (level - s.rating) / 100)) * s.sure
         out[s.id] = behind + 1.3 * len(cost.get(s.id, ()))
+    for skill in {k for r in store.rows("select text from notes where kind in ('goal', 'about') and at > ?", store.stamp(days=-14)) for k in skills.all_named(r["text"])}:
+        out[skill] += 0.7  # what they bring up themselves counts, too
+    for skill in wish:  # and most of all what they have said a moment ago
+        out[skill] += 1.5
     past = [r["goal"] for r in store.rows("select goal from lessons where goal is not null and ended is not null order by id desc limit 2")]
     if past:
         out[past[0]] = out.get(past[0], 0) + 0.4  # a second look is worth more than a new subject ...
@@ -66,8 +70,8 @@ def scores(store: Store) -> dict[str, float]:
     return out
 
 
-def next_goal(store: Store) -> Goal:
-    ranked = sorted(scores(store).items(), key=lambda x: -x[1])
+def next_goal(store: Store, wish: list[str] = ()) -> Goal:
+    ranked = sorted(scores(store, wish).items(), key=lambda x: -x[1])
     skill = ranked[0][0] if ranked[0][1] > 0 else "loose"
     last = store.value("select goal from lessons where goal is not null and ended is not null and number > 1 order by id desc limit 1")  # the first lesson only looks
     return Goal(skill, *GOALS[skill], reason(store, skill), last == skill)
@@ -85,6 +89,16 @@ def reason(store: Store, skill: str) -> Fact:
     if not tried and not played:
         return Fact("why", "general", "We have not looked at that together yet.", 0)
     return Fact("why", "general", "It is the next thing on your map that needs work.", 0)
+
+
+def rests(store: Store, now: str) -> str:
+    """The plan moves on. Which subject can rest, and what makes her think so? Empty when nothing shows it."""
+    last = store.value("select goal from lessons where goal is not null and ended is not null and number > 1 order by id desc limit 1")
+    tried = store.rows("select right from attempts where skill = ? order by id desc limit 10", last) if last and last != now else []
+    right = sum(r["right"] for r in tried)
+    if len(tried) < 5 or right < 0.7 * len(tried):
+        return ""
+    return f"Last time it was {GOALS[last][0]}. Of the last {number(len(tried))} positions of that kind you got {'every one' if right == len(tried) else number(right)} at the first try, so that can rest."
 
 
 def materials(skill: str) -> tuple[str, ...]:

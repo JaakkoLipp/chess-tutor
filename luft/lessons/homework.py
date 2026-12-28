@@ -11,6 +11,15 @@ from luft.opponents.roster import EVERYONE, REGULARS, Person
 from luft.store.db import Store
 from luft.store.memory import number
 
+# There are no positions about a habit. There the task says what to do in each of them.
+IN_EACH = {
+    "threats": "Say in each what the other side wants before you play.",
+    "calculation": "Go one move further in each than feels necessary.",
+    "patience": "Find two moves in each before you play one.",
+    "planning": "Ask in each which of your pieces does the least.",
+    "opening": "Look in each for the piece that is not in the game yet.",
+}
+
 
 def give(store: Store, lesson: int, skill: str, rng: random.Random) -> dict:
     """One task, about five minutes. It gets smaller when the last one was not done. The old task is closed only now, so a
@@ -23,11 +32,10 @@ def give(store: Store, lesson: int, skill: str, rng: random.Random) -> dict:
     if kind == "game":
         level = store.get("rating", 800)
         foe = min(REGULARS, key=lambda p: abs(p.rating - level) + rng.randrange(80))
-        what, _ = plan.GOALS[skill]
-        text, target, data = f"Play one game with {foe.name}, and keep an eye on {what}.", 1, {"foe": foe.id, "skill": skill}
+        text, target, data = f"Play one game with {foe.name}. {plan.GOALS[skill][1]}", 1, {"foe": foe.id, "skill": skill}
     else:
         target = 2 if small else 3
-        text, data = f"Solve {number(target)} positions about {plan.GOALS[skill][0]}.", {"skill": skill}
+        text, data = f"Solve {number(target)} positions{'. ' + IN_EACH[skill] if skill in IN_EACH else f' about {plan.GOALS[skill][0]}.'}", {"skill": skill}
     id = store.add("homework", lesson=lesson, at=store.stamp(), kind=kind, text=text, target=target, data=data)
     return store.row("select * from homework where id=?", id)
 
@@ -62,5 +70,5 @@ def check(store: Store, task: dict) -> Fact:
         g = store.row("select result from games where result is not null and lesson is null and started >= ? and foe = ? order by id limit 1", task["at"], json.loads(task["data"])["foe"])
         text = f"The homework was a game with {foe}, and you {'won it' if g['result'] == 'won' else 'lost it' if g['result'] == 'lost' else 'drew it'}." if g else f"The homework was a game with {foe}. It has not been played yet."
     else:
-        text = f"The homework was {number(target)} positions, and you solved {'all of them' if done == target else number(done) if done else 'none yet'}."
+        text = f"The homework was {number(target)} positions" + (f", and you solved {'all of them' if done == target else number(done)}." if done else ". None of them is solved yet.")
     return Fact("homework", "memory", text, 0, data={"done": done, "target": target})

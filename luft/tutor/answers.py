@@ -144,6 +144,7 @@ def _not_the_old_check(v: Verdict, text: str) -> str:
 
 _BY = re.compile(rf"\b(?:in front of|next to|beside|behind|near|around|by|close to) (?:my|his|her|their|the|\w+'s) ({_KIND})\b", re.I)
 _PAST = re.compile(r"\b(?:was|were|gave|had)\b", re.I)
+_HE_MOVES = re.compile(rf"\b(?:he|she|they|{_NAME})(?:'ll|'d)?\b(?:(?!\b(?:i|my|me|we|our)\b)[^.?!;])*\b(?:push|bring|play|move|develop|put|send|activate)(?:es|s|ing)? (?:(?:an?|another|the|some|one of the)\b\W*(?:\w+ )?)?$", re.I)
 
 
 def parts(v: Verdict, text: str) -> Parts:
@@ -157,7 +158,10 @@ def parts(v: Verdict, text: str) -> Parts:
     involved = {board.piece_type_at(s) for s in (*hit, blow.from_square)}
     mine, vague = {p.kind for p in spoken if p.whose == "me"}, False
     only_where = {chess.PIECE_NAMES.index(m.group(1).lower()) for m in _BY.finditer(text) if m.group(1).lower() not in _BY.sub("", text).lower()}  # "the pawn in front of my king"
+    theirs = {p.span for p in spoken if not p.whose and not re.match(r"(?:my|our)\b", text[slice(*p.span)], re.I) and _HE_MOVES.search(text[: p.span[0]])}
     for p in spoken:
+        if p.span in theirs:  # "maybe he brings a knight in": then it is one of theirs
+            p = replace(p, whose="foe", squares=tuple(s for s in p.squares if board.color_at(s) != v.board.turn))
         if not p.whose and p.kind in mine:  # "The rook. It's my own rook.": the second word settles the first
             p = replace(p, squares=tuple(s for s in p.squares if board.color_at(s) == v.board.turn))
         aim = hit & set(p.squares)
@@ -238,6 +242,11 @@ def guesses(text: str) -> list[str]:
 
 
 OWN = re.compile(r"\bmy\b|\b(?:hanging|loose|in trouble|in danger|undefended|unprotected)\b", re.I)  # a guess at what is hit, and not at who does it
+
+
+def strikes(text: str) -> bool:
+    """Do they say that something gets taken?"""
+    return bool(re.search(rf"\b{_STRIKES}\b", text, re.I))
 
 
 def pushes(text: str) -> bool:

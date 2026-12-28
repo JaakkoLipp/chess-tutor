@@ -2,6 +2,7 @@
 
 import re
 
+import chess
 import pytest
 from test_room import Desk, _talk_about, analyst  # noqa: F401
 
@@ -108,3 +109,86 @@ async def test_her_own_question_said_back_is_no_question(analyst):  # noqa: F811
     asked = re.split(r"(?<=[.!])\s+", _heard(d))[-1]
     await d.say(f"{asked.rstrip('?')}... honestly I'd probably just grab the pawn and hope for the best, that's my level of strategy haha.")
     assert "tactics" not in _heard(d).lower()
+
+
+# -- from the class after that ----------------------------------------------------------------------------------------------
+
+PAWN_TO_B6 = ("1kr2b1r/pp1q4/3p4/P2PpN1p/1P3p2/3Q1P2/6PP/R4RK1 b - - 2 23", "b7b6")
+PAWN_ON_F4 = ("r2qk1r1/ppp2p2/2npbn2/4p1B1/4PP2/3P4/PPP5/R2QKBR1 b Qq - 0 14", "e5f4")
+ROOK_ON_E5 = ("r6k/p2R2pp/8/1p1P2b1/1p6/3n4/PP4PP/4R1K1 w - - 1 33", "e1e5")
+BISHOP_ON_B4 = ("r1br2k1/pp3ppp/8/3qp1N1/1n6/8/PP1B1PPP/RN1Q1RK1 w - - 3 15", "d2b4")
+QUEEN_ON_G6 = ("2k1qr2/ppp1nNp1/3p2r1/2nPp2Q/2P1P3/1PN5/P4PPP/R4RK1 w - - 1 17", "h5g6")
+
+
+async def test_what_she_has_said_herself_is_no_part_they_have_found(analyst):  # noqa: F811
+    d = await _hinted(analyst, PAWN_TO_B6, 2)
+    await d.say("Wait, b6 is my pawn. You're saying he's got something that just takes it? I don't see which piece that is.")
+    said = _heard(d)
+    assert re.match(r"(?:Yes|Just that|That's what I)", said) and "belongs to it" not in said and "part of it" not in said
+
+
+async def test_who_is_ahead_when_the_taking_stops(analyst):  # noqa: F811
+    """She asks for the end of it, and what stands on the board now is no answer to that."""
+    for text, right in (("Am I ahead after the trades or not?", False), ("I'm just hoping I'm ahead somehow. Probably not, right?", True), ("me, I think", False), ("him", True)):
+        d = await _hinted(analyst, PAWN_ON_F4, 1)
+        d.room.top.asking = "If he starts taking, who is ahead when the taking stops?"
+        await d.say(text)
+        said = _heard(d)
+        assert "better" not in said and "level" not in said, said
+        assert bool(re.match(r"(?:Yes|Right|It's Tomasz|Not you)", said)) == right, (text, said)
+
+
+async def test_whether_he_can_is_an_answer_and_no_question(analyst):  # noqa: F811
+    d = Desk(analyst)
+    await _talk_about(d, *ROOK_ON_H7, "it was free so i took it")
+    m = d.room.top
+    while m.stage != "retry":
+        await d.move("c7h7")
+    await d.move("h3h1")
+    if m.stage == "why":
+        await d.say("whether his rook can just come over")
+        assert "Show me on the board" not in _heard(d)
+
+
+async def test_the_pawn_she_has_just_told_them_about(analyst):  # noqa: F811
+    """"There is no pawn on f6." No, it stood there in the game that she had just mentioned."""
+    d = Desk(analyst)
+    await _talk_about(d, *QUEEN_ON_G6, "i counted, and i had enough there")
+    m = d.room.top
+    while m.stage != "retry":
+        await d.move("e7g6")
+    await d.move("f7g5")
+    if m.stage == "why":
+        from luft.store.memory import Memory
+        m.past = Memory("m1", "mistake", "Yesterday, against Ines, your queen took a pawn on f6, and Ines's queen was protecting it.", "yesterday", "Ines")
+        await d.say("I looked at who was protecting the pawn on f6 from their side, not just how many of mine were attacking it.")
+        assert "Ines" in _heard(d) and "no pawn" not in _heard(d) and m.stage == "why"
+
+
+async def test_a_knight_he_brings_in_is_not_mine(analyst):  # noqa: F811
+    d = await _hinted(analyst, PAWN_ON_F4, 1)
+    await d.say("I dunno, maybe he just pushes a pawn somewhere or brings a knight in? Honestly I'm not seeing it.")
+    assert "Which" not in _heard(d) or "knights" not in _heard(d)
+
+
+async def test_which_one_is_asked_only_once(analyst):  # noqa: F811
+    d = await _hinted(analyst, PAWN_ON_F4, 1)
+    await d.say("maybe one of my knights?")
+    assert re.search(r"[Ww]hich", _heard(d))
+    await d.say("one of my knights, the one on the edge?")
+    assert d.room.top.level == 2 and "knight on f6" in _heard(d)
+
+
+async def test_which_piece_are_we_looking_at(analyst):  # noqa: F811
+    d = await _hinted(analyst, ROOK_ON_E5, 2)
+    await d.say("i dont follow which piece are we looking at")
+    assert "rook on e5" in _heard(d) and d.room.top.stage == "hint" and d.room.top.level == 2
+
+
+async def test_his_rook_on_d1_when_he_has_two(analyst):  # noqa: F811
+    from luft.board import hearsay
+    from luft.board.model import Names
+    board = chess.Board(BISHOP_ON_B4[0])
+    board.push_uci("d1h5")
+    h = hearsay.weigh("i looked at his rook on d1 first", [board], Names(True, "Pekka", "he", "him", "his"))
+    assert h.fact == "Pekka's rooks are on a8 and d8, not on d1."

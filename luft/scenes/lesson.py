@@ -2,9 +2,14 @@
 
 The first one is different: it finds out who is sitting there. A word about what they want, a few positions, a short game,
 and then what Maren saw: a level, two weak points and a plan.
+
+What she knows about the student comes from the store, and code says it. The language model has one job here: to answer
+what they say about themselves.
 """
 
 from __future__ import annotations
+
+import re
 
 import chess
 
@@ -21,7 +26,39 @@ from luft.tutor.speak import Brief
 
 FIRST = ("Hello", "A few positions", "A short game", "What I saw", "Something to take home")
 LATER = ("Last time", "Today", "Practice", "In your words", "Something to take home")
+_NOTHING = re.compile(r"^\W*(?:(?:um+|uh+|hm+|well|honestly|sorry)\W+)*(?:nothing|not (?:much|really|a lot|a thing)|no(?:pe)?\b|nah|dunno|idk|i (?:don'?t|do not) (?:know|remember)|can'?t (?:think|remember))", re.I)
+_YES = re.compile(r"^\W*(?:(?:um+|uh+|hm+|well|oh)\W+)*(?:yes|yeah|yep|yup|sure|it did|i did|once|twice|a few times|sometimes|often|totally|exactly|definitely|pretty much|i (?:guess|think) so|(?:that )?sounds? (?:right|like me|about right))\b", re.I)
+_NO = re.compile(r"^\W*(?:(?:um+|uh+|hm+|well|oh|honestly)\W+)*(?:no(?:pe)?\b(?! (?:idea|clue))|nah|not (?:really|at all|once|yet|quite)|never|i forgot|forgot|it didn'?t|i didn'?t|i don'?t think so|(?:that )?doesn'?t sound)", re.I)
+_OWN = re.compile(r"\b(?:own|my|mine|first)\b", re.I)
+_NEW = re.compile(r"\b(?:new|second|other|fresh)\b", re.I)
+_WENT_WELL = re.compile(r"\b(?:help(?:ed|s)|work(?:ed|s)|better|managed|improv\w*|saved me)\b", re.I)
+_NOT_HERS = (r"\b(?:we|you)(?:'ll|'re going| will| can| could| should| are going)\b|\blet(?:'s| us)\b|\bI(?:'ll|'ve| will| have| had| once| used| remember| know| was)\b|\bme,? too\b|\bwith me\b|\bmy\b|\bmine\b|\b(?:start|begin|try|remember) (?:with|by|to|at)\b|\busually\b|\ba sign\b",
+             "only what you make of their words: no plan, no advice, no theory about them, and nothing about your own past")
 LOOK_AT = ("loose", "fork", "mate", "backrank", "pin", "skewer")  # what the first lesson tests
+
+
+def _agrees(text: str) -> bool | None:
+    """Yes, no, or neither."""
+    said = text.replace("\u2019", "'")
+    return False if _NO.search(said) else True if _YES.search(said) else None
+
+
+def _picks_own(text: str) -> bool | None:
+    """A position of their own first, something new first, or neither: then it was not an answer to that."""
+    return False if _NEW.search(text) else True if _OWN.search(text) else None
+
+
+def _found(right: int, n: int) -> str:
+    """How the first positions went, without a mark."""
+    if not n:
+        return ""
+    if right in (0, n):
+        return f"The {number(n)} positions with something in them were {'still hard for you' if not right else 'no trouble for you: you found every one at the first try'}."
+    return f"In {number(right)} of the {number(n)} positions with something in them you found it at the first try."
+
+
+def _cap(s: str) -> str:
+    return s[:1].upper() + s[1:]
 
 
 class Lesson(Scene):
@@ -37,6 +74,8 @@ class Lesson(Scene):
         self.at, self.stage, self.own_first = 0, "talk", True
         self.results: list[dict] = []
         self.asked = 0
+        self.sentence, self.question = "", ""  # what they took home last time, and what she asked about it
+        self.told: str | None = None  # the skill they named when she asked how they usually lose
         self.id = s.add("lessons", started=s.stamp(), number=self.number, goal=self.goal.skill if self.goal else None, why=self.goal.why.text if self.goal else None)
 
     # -- what the student sees ------------------------------------------------------------------------------------------
@@ -62,6 +101,8 @@ class Lesson(Scene):
         match self.stage:
             case "talk":
                 return [Button("next", "Go on", "primary")]
+            case "recall":
+                return [Button("next", "Tell me")]
             case "choose":
                 return [Button("choose", "From my own games", "primary", {"own": True}), Button("choose", "Something new", "primary", {"own": False})]
             case "ready":
@@ -72,61 +113,87 @@ class Lesson(Scene):
                 return [Button("leave", "Until next time", "primary")]
         return []
 
-    async def _say(self, act: str, job: str, *, facts=(), memories=(), ask=None, heard="", fallback=(), words=30, lines=2, angle="chat", praise="", **more) -> None:
-        await self.room.tell(Brief(act=act, angle=angle, job=job, facts=tuple(facts), memories=tuple(memories), ask=ask, heard=heard, fallback=tuple(fallback) or (" ".join(f.text for f in facts) or "Go on.",), words=words, lines=lines, praise=praise, **more))
+    def _line(self, kind: str, **fill: str) -> str:
+        return self.room.pick(compose.lines(kind, **fill))
+
+    async def _tell(self, act: str, *beats: str, ask: bool | None = None, facts: tuple[Fact, ...] = ()) -> None:
+        """What she says from the store is written by hand; there is nothing in it that a language model could add."""
+        await self.room.tell(Brief(act=act, job="", by_hand=True, ask=ask, facts=facts, fallback=("\n".join(b for b in beats if b),)))
         await self.room.show()
+
+    async def _take_up(self, heard: Heard, job: str) -> None:
+        """An answer to what they have said about themselves. This is the one thing here that needs somebody who understands them."""
+        await self.room.tell(Brief(act="taken_up", job=f"{job} Take it up in one short line, like somebody who has listened: say what you make of it, not what they said once more. No advice, no question, nothing about a position.",
+                                   heard=heard.text, echo=True, ask=False, words=16, lines=1, forbid=_NOT_HERS, fallback=compose.lines("noted")))
 
     # -- the course of it -------------------------------------------------------------------------------------------------
 
     async def enter(self) -> None:
         self.room.working_on = set(plan.materials(self.goal.skill)) if self.goal else set()
         if self.first:
-            return await self._say("lesson_hello", "This is the first lesson. Say in one short line that you would like to know them before you teach them anything. Then ask what they want from their chess.", ask=True,
-                                   fallback=("Before I teach you anything I would like to know who is sitting here.\nWhat do you want from your chess?",))
+            return await self._tell("lesson_hello", "Before I teach you anything I would like to know who is sitting here.", "What do you want from your chess?", ask=True)
+        await self._recap()
+
+    async def _recap(self) -> None:
+        """Where we left off: the homework, and the sentence they took home. Every second time they are to remember it themselves."""
         s = self.room.store
-        facts, sentence, last = [], memory.notes(s, "takeaway", 1), memory.last_lesson(s)
-        if task := homework.open_task(s):
-            facts.append(homework.check(s, task))
-        job = "Pick up where you left off, without a greeting formula. "
-        if facts:
-            job += "Say how the homework went, from the fact, without blame or applause. "
-        job += "Then remind them of the sentence they took home and ask whether it came up since." if sentence else "Then ask what they noticed in their games since last time."
-        await self._say("recap", job, facts=facts, memories=[*sentence, *([last] if last else [])], ask=True, fallback=("\n".join([*(f.text for f in facts), "What did you notice in your games since last time?"]),))
+        last, task = s.row("select * from lessons where ended is not null order by id desc limit 1"), homework.open_task(s)
+        played = s.value("select count(*) from games where result is not null and lesson is null and started > ?", last["ended"])
+        theirs = bool(last["own_words"])
+        self.sentence = memory.quotable(last["takeaway"] or "") if theirs else last["takeaway"] or ""
+        if not self.sentence:
+            self.question = "recap_open" if played else "recap_idle"
+        elif not theirs:
+            self.question = "recap_lent" if played else "recap_idle"
+        elif played and self.number % 2:
+            self.question = "recap_sentence"
+        else:
+            self.question, self.stage = "recap_recall", "recall"
+        await self._tell("recap", homework.check(s, task).text if task else "", self._line(self.question, quote=self.sentence.rstrip(".")), ask=True)
 
-    async def _next(self, heard: str = "") -> None:
+    async def _next(self, first: str = "", named: bool = False) -> None:
         self.at += 1
-        await (self._first_step(heard) if self.first else self._later_step(heard))
+        await (self._first_step() if self.first else self._later_step(first, named))
 
-    async def _later_step(self, heard: str = "") -> None:
-        g = self.goal
+    async def _later_step(self, first: str = "", named: bool = False) -> None:
         if self.at == 1:
-            self.stage = "choose" if self._own() else "ready"
-            today = Fact("goal", "goal", f"Today is about {g.what}.", 0)
-            job = "Say what today is about and why, from the facts." + (" It is the same subject as last time, on purpose: one more round." if g.again else "")
-            job += " Then let them choose: start with a position from their own games, or with something new." if self.stage == "choose" else " Then ask whether they are ready."
-            await self._say("goal", job, facts=(today, g.why), memories=[last] if g.again and (last := memory.last_lesson(self.room.store)) else (), heard=heard, ask=None, fallback=(f"{today.text} {g.why.text}",))
+            await self._today(first, named)
         elif self.at == 2:
             await self._practice()
         elif self.at == 3:
             self.stage = "words"
-            right, n = sum(r["right"] for r in self.results), len(self.results)
-            facts = (Fact("score", "result", f"You solved {number(right)} of {number(n)} at the first try.", 0, data={"right": right, "total": n}),) if n else ()
-            await self._say("own_words", "The practice is over. Say in passing how it went, from the fact. Then ask them to put today into one sentence of their own that starts with 'When' and says what they will do then. They are to say it, not you.", facts=facts, ask=None,
-                            fallback=((facts[0].text if facts else "That was it for today.") + "\nNow you: one sentence, starting with 'When', about what you will do differently.",))
+            await self._tell("own_words", self._score(), self._line("own_words"))
         elif self.at == 4:
             await self._home()
 
-    async def _first_step(self, heard: str = "") -> None:
+    async def _today(self, first: str, named: bool) -> None:
+        """One goal, why it is this one, and what they would like to begin with. `named`: they have just spoken of it themselves."""
+        s, g = self.room.store, self.goal
+        self.stage = "choose" if self._own() else "ready"
+        rests = "" if first or named or g.again else plan.rests(s, g.skill)
+        why = "" if g.why.kind == "general" and (first or named) else g.why.text  # when they have brought it up themselves, that is the reason
+        subject = self._line("today_same" if named else "today_again" if g.again else "today", what=g.what)
+        await self._tell("goal", first, rests, f"{subject} {why}".strip(), self._line("lesson_choose" if self.stage == "choose" else "lesson_ready"), ask=True, facts=(g.why,))
+
+    def _score(self) -> str:
+        right, n = sum(r["right"] for r in self.results), len(self.results)
+        if n < 2:
+            return ""
+        return self._line("lesson_all" if right == n else "lesson_some" if right else "lesson_none", right=number(right), n=number(n))
+
+    async def _first_step(self) -> None:
         from luft.scenes.cards import Cards
         from luft.scenes.game import Game
 
         room = self.room
         if self.at == 1:
             self.stage = "practice"
-            await room.push(Cards(room, self._first_positions(), "A few positions", inside=self.id, quick=True))
+            tasks = self._first_positions()
+            await self._tell("to_the_board", f"{_cap(number(len(tasks)))} positions first. In some there is something to find, in some there is nothing. Play what you would play in a game.")
+            await room.push(Cards(room, tasks, "A few positions", inside=self.id, quick=True))
         elif self.at == 2:
             self.stage = "ready"
-            await self._say("short_game", "", by_hand=True, ask=True, fallback=("Now I would like to see you play. Ten moves each, against somebody from the club. I will mostly watch. Ready?",))
+            await self._tell("short_game", "Now I would like to see you play. Ten moves each, against somebody from the club. I will mostly watch.", "Ready?", ask=True)
         elif self.at == 3:
             self.stage = "practice"
             foe = min(REGULARS, key=lambda p: abs(p.rating - room.rating))
@@ -134,7 +201,7 @@ class Lesson(Scene):
         elif self.at == 4:
             await self._what_i_saw()
         elif self.at == 5:
-            await self._home(heard)
+            await self._home()
 
     def _first_positions(self) -> list:
         """Eight positions: six with something in them, two calm ones, from easy to harder."""
@@ -174,34 +241,29 @@ class Lesson(Scene):
         await self._next()
 
     async def _what_i_saw(self) -> None:
+        """A level, what they found, and where to begin, next to what they had said about themselves."""
         s = self.room.store
-        lv = level.read(s)
-        weak = plan.weak_points(s)
+        lv, weak = level.read(s), plan.weak_points(s)
         self.goal = plan.next_goal(s)
         s.set("lessons", self.id, goal=self.goal.skill, why=self.goal.why.text)
-        won = [r for r in self.results if r["source"] == "theme"]
-        facts = [Fact("level", "verdict", f"From these moves you look like a player of about {round(lv.rating, -1)}, give or take {max(50, round(lv.give, -1))}.", 0, data={"rating": lv.rating, "give": lv.give, "moves": lv.moves}),
-                 Fact("found", "result", f"In {number(sum(r['right'] for r in won))} of {number(len(won))} positions you found what was there at the first try.", 0),
-                 Fact("weak", "verdict", f"Two things to work on first: {plan.GOALS[weak[0]][0]}" + (f", and {plan.GOALS[weak[1]][0]}." if len(weak) > 1 else "."), 0, data={"skills": weak})]
+        found = [r["right"] for r in self.results if r["source"] == "theme"]
+        seen = Fact("level", "verdict", f"From these moves you look like a player of about {round(lv.rating, -1):.0f}, give or take {max(50, round(lv.give, -1)):.0f}.", 0, data={"rating": lv.rating, "give": lv.give, "moves": lv.moves})
+        first, second = plan.GOALS[weak[0]][0], plan.GOALS[weak[1]][0] if len(weak) > 1 else ""
+        after = f" After that: {second}." if second else ""
+        begin = (f"What you told me yourself is where we begin: {first}.{after}" if self.told == weak[0]
+                 else f"You told me about {plan.GOALS[self.told][0]}, and we will come to that. I would begin with {first}." if self.told
+                 else f"We begin with {first}.{after}")
         self.stage = "ready"
-        await self._say("what_i_saw", "Tell them what you saw, plainly, like a doctor who likes the patient: the level, what they found, and the two things you will work on first. Say it as a plan. Then ask whether that sounds like them.", facts=facts, ask=True, lines=3, words=34,
-                        fallback=("\n".join(f.text for f in facts[:2]) + f"\n{facts[2].text} Does that sound like you?",))
+        await self._tell("what_i_saw", seen.text, _found(sum(found), len(found)), begin, "Does that sound like you?", ask=True, facts=(seen,))
 
-    async def _home(self, heard: str = "") -> None:
+    async def _home(self) -> None:
         """One small task, and goodbye."""
         s = self.room.store
         task = homework.give(s, self.id, self.goal.skill, self.room.rng)
         self.stage = "over"
         s.set("lessons", self.id, ended=s.stamp(), steps=self.results)
         level.settle(s)
-        if len(heard.split()) >= 5:
-            s.add("notes", at=s.stamp(), kind="about", text=heard, source=f"lesson {self.number}")
-        job = ("First line: answer what they just said, like a person who will remember it. " if heard else "") + "Then give them the small task from the fact, in your own words, and say that you will look at it next time."
-        fact = Fact("task", "homework", task["text"], 0)
-        await self._say("homework", job, facts=(fact,), heard=heard, ask=False, lines=3 if heard else 2, must=(fact.id,), last=self._pick("goodbye"), fallback=(f"{task['text']} I will look at it next time.",))
-
-    def _pick(self, kind: str) -> str:
-        return self.room.pick(compose.LINES[kind])
+        await self._tell("homework", f"{self._line('homework_is', task=task['text'][:1].lower() + task['text'][1:])} {self._line('look_at_it')}", self._line("goodbye"), ask=False)
 
     # -- talk and buttons -----------------------------------------------------------------------------------------------------
 
@@ -210,17 +272,22 @@ class Lesson(Scene):
         match self.stage:
             case "talk":
                 await self._listen(heard)
+            case "recall":
+                await self._recalled(heard)
             case "words":
                 await self._own_words(heard)
-            case "choose":
-                low = text.lower()
-                self.own_first = any(w in low for w in ("own", "my ", "mine", "first one")) and "new" not in low
+            case "choose" if (own := _picks_own(text)) is not None:
+                self.own_first = own
                 await self._next()
-            case "ready":
-                if heard.intent in ("question", "why_not", "goal", "feeling") and self.asked < 3:
+            case "choose" | "ready":
+                if heard.intent in ("question", "why_not", "goal", "feeling") and self.asked < 4:
                     self.asked += 1
                     return await talk.reply(self, heard)
-                await self._next(text)
+                if self.first and self.at == 4 and (agree := _agrees(text)) is not None:
+                    await self._tell("agreed", self._line("sounds_right" if agree else "sounds_wrong"))
+                    if len(text.split()) >= 5:
+                        memory.keep(self.room.store, "about", text, "first lesson")
+                await self._next()
             case _:
                 await talk.reply(self, heard)
 
@@ -229,19 +296,45 @@ class Lesson(Scene):
         return f"A lesson. The tutor just said: \"{last[0] if last else ''}\""
 
     async def _listen(self, heard: Heard) -> None:
-        s = self.room.store
+        """What they say about themselves: at the very start, or about the days since the last lesson."""
+        s, text = self.room.store, heard.text
         if heard.intent == "question":
             return await talk.reply(self, heard)
         self.asked += 1
         if self.first and self.asked == 1:
-            memory.keep(s, "goal", heard.goal or heard.text, "first lesson")
-            return await self._say("first_talk", "They have told you what they want. Take it up in half a sentence, in your own way. Then ask what it usually looks like when they lose a game.", heard=heard.text, ask=True,
-                                   fallback=("I have written that down.\nAnd when you lose a game, what does it usually look like?",))
+            memory.keep(s, "goal", heard.goal or text, "first lesson")
+            await self._take_up(heard, "They have told you what they want from their chess.")
+            return await self._tell("first_talk", "And when you lose a game, what does it usually look like?", ask=True)
+        named = skills.all_named(text)
         if self.first:
-            memory.keep(s, "about", heard.text, "first lesson")
-            await self._say("to_the_board", "They have told you how they usually lose. Take it seriously in a few words, without judging whether it is true, and say that you would like to see it on the board.", heard=heard.text, ask=False, lines=1,
-                            fallback=("I have that. Now I would like to see it on the board.",), last="Eight positions. In some there is something to find, in some there is nothing. Play what you would play.")
-        await self._next(heard.text)
+            memory.keep(s, "about", text, "first lesson")
+            self.told = named[0] if named else None
+            await self._take_up(heard, "They have told you how they usually lose.")
+            return await self._next()
+        well = _WENT_WELL.search(text) and not _NO.search(text.replace("\u2019", "'"))
+        if named and not well and self.goal.skill not in named and (wish := plan.next_goal(s, wish=named)).skill in named:
+            self.goal = wish
+            s.set("lessons", self.id, goal=wish.skill, why=wish.why.text)
+            self.room.working_on = set(plan.materials(wish.skill))
+            memory.keep(s, "about", text, f"lesson {self.number}")
+            return await self._next(self._line("change_plan"))
+        first, says = "", len(text.split()) >= 5 and heard.intent not in ("no_idea", "play_on", "tell_me") and not _NOTHING.search(text)
+        if says or named:
+            memory.keep(s, "about", text, f"lesson {self.number}")
+        if well:
+            first = self._line("it_did")
+        elif named:
+            first = "" if self.goal.skill in named else self._line("noted_it")
+        elif self.question in ("recap_sentence", "recap_lent") and (came := False if _NOTHING.search(text) else _agrees(text)) is not None:
+            first = self._line("it_did" if came else "it_did_not")
+        elif says:
+            await self._take_up(heard, "It is the start of a lesson. You asked what they noticed since last time, and they have told you.")
+        await self._next(first, not first and self.goal.skill in named)
+
+    async def _recalled(self, heard: Heard | None) -> None:
+        """Do they still have their sentence? Nobody gets a mark for it."""
+        share = memory.overlap(self.sentence, heard.text) if heard else 0.0
+        await self._next(self._line("recall_yes" if share >= 0.5 else "recall_near" if share else "recall_no", quote=self.sentence.rstrip(".")))
 
     async def _own_words(self, heard: Heard) -> None:
         s, text = self.room.store, heard.text
@@ -249,7 +342,7 @@ class Lesson(Scene):
         line = text if own else self.goal.habit
         s.add("notes", at=s.stamp(), kind="takeaway", text=line, source=f"lesson {self.number}")
         s.set("lessons", self.id, takeaway=line, own_words=int(own))
-        await self.room.tell(Brief(act="kept", job="", by_hand=True, fallback=compose.lines("kept") if own else compose.lines("lend", habit=self.goal.habit)))
+        await self._tell("kept", self._line("own_sentence") if own else self._line("lend", habit=self.goal.habit))
         await self._next()
 
     async def on_act(self, name: str, args: dict) -> bool:
@@ -259,8 +352,8 @@ class Lesson(Scene):
                 await self._next()
             case "next" if self.stage == "words":
                 await self._own_words(Heard("", intent="no_idea"))
-            case "next" if self.stage == "talk" and self.first:
-                await self._next()
+            case "next" if self.stage == "recall":
+                await self._recalled(None)
             case "next" if self.stage in ("talk", "ready"):
                 await self._next()
             case "leave":

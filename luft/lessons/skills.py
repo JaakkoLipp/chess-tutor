@@ -27,13 +27,23 @@ BELONGS = {"trapped": "loose", "defender": "calculation", "promotion": "endgame"
 _SAID = tuple((re.compile(p, re.I), skill) for p, skill in (
     (r"\bfork\w*\b", "fork"), (r"\bpin(?:s|ned|ning)?\b", "pin"), (r"\bskewer\w*\b", "skewer"), (r"\bback[- ]?ranks?\b", "backrank"), (r"\bdiscover\w*\b", "discovered"), (r"\bend ?games?\b", "endgame"),
     (r"\b(?:loose|hanging|undefended|unprotected|free) (?:pieces?|stuff)\b|\bhang(?:ing)?\b"
+     r"|\b(?:queen|rooks?|bishops?|knights?|pieces?) (?:\w+ ){0,3}?(?:taken|captured|lost|disappear\w*)\b"
      r"|\b(?:los(?:e|ing)|drop(?:ping)?|blunder(?:ing)?|giv(?:e|ing) away) (?:(?:my|a|all|the|some) )*(?:pieces?|queen|rooks?|bishops?|knights?|stuff|material)\b", "loose"), (r"\b(?:check)?mat(?:es?|ed|ing)\b", "mate"), (r"\bcalculat\w*\b|\bcounting\b", "calculation"),
-    (r"\bthreats?\b", "threats"), (r"\bplans?\b|\bplanning\b|\bstrategy\b", "planning")))
+    (r"\bthreats?\b|\bwhat (?:he|she|they|the other side|my opponent)(?:'?s)? (?:is |are )?(?:attack\w*|want\w*|threaten\w*|can take|up to)\b|\b(?:don'?t|didn'?t|never|not|forget to|forgot to) (?:\w+ ){0,2}(?:see|look at|notice|watch|check|think about) (?:what )?(?:he|his|she|her|they|their|my opponent\w*|the opponent\w*|the other side)\b", "threats"),
+    (r"\btoo (?:fast|quick\w*|hast\w+|soon)\b|\brush\w*\b|\bimpuls\w*\b|\bimpatien\w*\b|\bin a hurry\b|\bwithout (?:thinking|looking)\b|\bfirst (?:move|thing|idea|one) (?:that )?i (?:see|saw|find|like|think)\b|\bslow(?:er)? down\b|\b(?:don'?t|didn'?t|never) (?:take|stop|give) (?:my|the|any|enough|myself|to think)\b", "patience"),
+    (r"\bcalculat\w*\b|\bmis(?:count|calculat)\w*\b|\bmoves? (?:ahead|deep)\b|\blong lines?\b", "calculation"),
+    (r"\bplans?\b|\bplanning\b|\bstrategy\b|\b(?:run|ran|running) out of ideas\b|\b(?:don'?t|didn'?t|never) know what to (?:do|play)\b|\bno (?:idea|clue) what to (?:do|play)\b|\bjust (?:push|move|pushing|moving) (?:pawns?|something|things|stuff|around)\b", "planning"),
+    (r"\bopenings?\b|\bfirst (?:few|five|ten) moves\b", "opening")))
 
 
 def named(text: str) -> str | None:
     """The skill they speak of: "I want to practise forks"."""
-    return next((skill for pattern, skill in _SAID if pattern.search(text)), None)
+    return next(iter(all_named(text)), None)
+
+
+def all_named(text: str) -> list[str]:
+    """Every skill they speak of, the surest first."""
+    return list(dict.fromkeys(skill for pattern, skill in _SAID if pattern.search(text.replace("\u2019", "'"))))
 
 
 def of(id: str) -> str:

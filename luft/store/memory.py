@@ -190,7 +190,7 @@ def quotable(said: str) -> str:
     """Their first sentence, if it can stand alone weeks later. What they called themselves in anger stays out of it."""
     first = re.split(r"(?<=[.!?…])\s+", " ".join(said.split()))[0].strip(" .,;!…")
     fits = 3 <= len(first.split()) <= 16 and not re.search(r"[?\"“”]|\b(?:stupid|idiot\w*|dumb|hate|sorry|sucks?|shit|damn|fuck\w*)\b", first, re.I)
-    return first if fits else ""
+    return re.sub(r"\bi\b(?=$|[ '\u2019])", "I", first) if fits else ""
 
 
 def of(store: Store, mistake: int) -> Memory:
@@ -287,6 +287,12 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in re.findall(r"[a-z]+", text.lower().replace("'", "")) if w not in _COMMON}
 
 
+def overlap(sentence: str, text: str) -> float:
+    """How much of the sentence comes back in the text, by its words that mean something."""
+    want = _stems(sentence)
+    return len(want & _stems(text)) / len(want) if want else 0.0
+
+
 def _told(text: str, words: str) -> list[str]:
     """"You said ..." is a claim about the student. What follows must be what they said, here or in a memory."""
     for m in _TOLD.finditer(text):
@@ -330,6 +336,6 @@ def check(text: str, cited: list[Memory], here: str = "", told: str = "", facts:
             problems.append(f"nothing you were given mentions {p.name}")
     for c in _COUNT.finditer(text):
         n = c.group(1).lower()
-        if c.group(0).lower() not in words and n not in words:
+        if c.group(0).lower() not in words + facts.lower() and n not in words:
             problems.append(f'the number in "{c.group(0)}" is not in any memory you were given')
     return problems

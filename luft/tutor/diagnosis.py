@@ -262,7 +262,7 @@ _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |he
 
 _FAR = re.compile(r"\bfar\b|\ball the way\b|\bway (?:over|back|out|down|up)\b|\bother (?:side|end)\b|\bacross the board\b|\bfrom over there\b|\bcorner\b", re.I)
 _NOT_THEN = re.compile(r"\b(?:didn'?t|did not|hadn'?t|had not|never|wasn'?t|was not) (?:\w+ ){0,2}(?:see|saw|seen|notic\w+|look\w*|clock\w*|spot\w*|regist\w+|check\w*|think|thought|consider\w*)\b|\bmissed\b|\boverlooked\b|\bforg[eo]t\w*\b", re.I)
-_LOOKING_BACK = re.compile(r"\b(?:before|earlier|at first|the first (?:time|move|one)|last time|(?:did|had|was|were|could|would)(?:n'?t| not)|never|forg[eo]t\w*|missed|only (?:really )?(?:looked|saw|thought)|just (?:stopped|looked|took|saw|grabbed|pushed|played|wanted)|stopped (?:there|looking)|"
+_LOOKING_BACK = re.compile(r"\b(?:before(?! (?:i|we|you|he|she|they|it|my|the|that|\w+ing)\b)|earlier|at first|the first (?:time|move|one)|last time|(?:did|had|was|were|could|would)(?:n'?t| not)|never|forg[eo]t\w*|missed|only (?:really )?(?:looked|saw|thought)|just (?:stopped|looked|took|saw|grabbed|pushed|played|wanted)|stopped (?:there|looking)|"
                            r"i was (?:\w+ )?(?:\w+ing|busy)|(?:was|were) still)\b", re.I)
 
 
