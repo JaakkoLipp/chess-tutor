@@ -52,10 +52,10 @@ Tablet: the same, narrower. Phone: board full width, Maren's current sentence di
 
 ## Board and pieces
 
-* Squares: light `#E6E2D3` (pale sand), dark `#7F9DA4` (sea fog); evening a little dimmer. The dark squares carry a very faint isobar engraving, seen only up close. Coordinates small, inside the edge squares, as on the reference boards.
-* Last move: a soft amber tint on both squares. Check: a soft red glow behind the king. Legal moves: small dots, rings for captures. Selected: a slightly raised piece.
+* Squares: light `#E6E2D3` (pale sand), dark `#7F9DA4` (sea fog); evening a little dimmer. The dark squares carry a very faint isobar engraving, seen only up close. Coordinates small, inside the edge squares, numbers top right and letters bottom left; `#4B666F` on light squares and `#1C2F38` on dark ones, because Maren names squares aloud and the student has to find them.
+* Last move: a lichen tint, `#9FAE4F` at about 45 %, on both squares from the first frame of the slide. Not amber: amber always means Maren. Check: a soft red glow behind the king. Legal moves: dots about 29 % of the square, corner wedges for captures. Selected: a slightly raised piece.
 * Our own piece set: modern Staunton outlines drawn as SVG, one stroke weight, flat fill with one quiet inner line. White `#FBFAF5` with ink outline, black `#1C2F38` with a fine light inner line. Optically centred, filling about 80-88 % of the square height for the king. They must read instantly at 36 px and look drawn, not default, at 120 px.
-* Pieces **slide**: 200 ms, ease-out. Captured pieces fade in 120 ms. Changing to another position glides over 450 ms. A piece never jumps.
+* Pieces **slide**: 250 ms with chessground's own curve (soft start, soft end), the same time for any distance. A captured piece fades over the whole slide. Promotions slide first and change when they arrive. Changing to another position glides over 450 ms. A piece never jumps.
 * Maren's marks: arrows as slightly tapered marker strokes with a natural small curve for knight moves (an L that bends), drawn in 300 ms; rings as one hand-drawn loop around the piece. The student can draw too (right-drag), in blue.
 
 ## People

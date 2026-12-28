@@ -30,14 +30,28 @@ INTENTS = {
 }
 MOODS = ("calm", "curious", "unsure", "frustrated", "tired", "amused", "pleased")
 
-# What a student's explanation can consist of. The names describe the words, not the mistake.
+# What a student's explanation can consist of. The names describe the words, not the mistake: whether an attack was a good
+# idea or a line was counted right is for the board to say, in diagnosis.py.
 REASONS = {
-    "own_idea": "a concrete thing THEY were going for: a capture, a threat, an attack on a certain piece or square, a check, a mate, a fork, winning something",
-    "reply": "what the OPPONENT would do, could not do or had to do next, or a sequence of moves (I go, he goes, then I)",
-    "count": "counting: attackers against defenders, points, what is even or who ends up ahead after trades",
-    "plan": "a general aim without a concrete target: space, activity, development, king safety, trading to make it simpler, attacking on one side of the board, improving a piece, opening or closing lines, a slow regrouping",
-    "not_looked": "they did not see, forgot, or never looked at a piece, move or threat of the opponent; or they were only busy with their own side",
-    "hurry": "they hardly thought: a reflex, a habit, a glance, a feeling, 'obvious', in a rush, not paying attention, no reason at all",
+    "attack": "a concrete thing they were going for: attacking, threatening, chasing or trapping a piece, a check, a mate, a fork, getting at the king",
+    "free": "they took something, or wanted to, because it was free, loose, hanging, offered or just standing there",
+    "took_back": "they took back because something of theirs had been taken; one takes back, that is what one does",
+    "trade": "they wanted to swap pieces, or thought a swap was fine, even, fair or made things simpler",
+    "line": "a sequence of moves they worked out (I take, he takes, then I...), or the point where their looking ahead ended",
+    "expected": "what they expected, hoped or assumed the opponent would do next, or that the opponent would not notice",
+    "count": "counting attackers, defenders or points on a square; having enough pieces there; being protected enough",
+    "lost_track": "in their head a piece stood somewhere else, was still there or was already gone; they got lost or mixed up in the line",
+    "in_between": "surprise that the opponent did not take back, did not have to answer, or could ignore their move",
+    "unseen": "a certain piece or move of the opponent they did not see, or that came from nowhere",
+    "carried_on": "the opponent's last move seemed unimportant to them, or they went on with something they had already decided on",
+    "guard": "their own piece had a job, was protecting or holding something, and they forgot; or they only looked at where it was going",
+    "fear": "something of the opponent they were afraid of and wanted to stop, protect against or run from",
+    "own_side": "they were only busy with their own ideas and did not look at the other side",
+    "aimless": "they did not know what to do, ran out of ideas, nothing was going on, any move would do",
+    "plan": "a general aim without a concrete target: space, activity, development, king safety, opening or closing lines, improving a piece, attacking on one side",
+    "first_look": "it looked good, natural or obvious, or it was the first thing they saw; they did not compare it with anything or hardly thought",
+    "winning": "they felt they were already winning, or that it was over, and eased off or wanted to finish",
+    "upset": "annoyed, upset, giving up, wanting something back, or still thinking about what had happened before",
 }
 
 SCHEMA = {
@@ -64,17 +78,23 @@ Intents:
 """ + "\n".join(f"- {k}: {v}" for k, v in INTENTS.items()) + """
 
 Examples (student -> reasons; intent):
-"i saw his rook and wanted it" -> own_idea "saw his rook and wanted it"; explains
-"there was a pawn hanging on b7 so i grabbed it" -> own_idea "a pawn hanging on b7 so i grabbed it"; explains
-"he goes there, i go here, and the knight drops" -> reply "he goes there, i go here, and the knight drops"; explains
-"i figured he would just castle" -> reply "he would just castle"; explains
+"i saw his rook and wanted it" -> attack "saw his rook and wanted it"; explains
+"there was a pawn hanging on b7 so i grabbed it" -> free "a pawn hanging on b7 so i grabbed it"; explains
+"she captured so i captured, normal" -> took_back "she captured so i captured"; explains
+"he goes there, i go here, and the knight drops" -> line "he goes there, i go here, and the knight drops"; explains
+"i figured he would just castle" -> expected "he would just castle"; explains
 "its protected twice so it can't be lost" -> count "its protected twice"; explains
+"hm the rook had left by then" -> lost_track "the rook had left by then"; explains
+"i was worried about his rook coming in so i covered it" -> fear "worried about his rook coming in"; explains
+"oh, my queen was needed at home" -> guard "my queen was needed at home"; explains
+"wanted his queen, never noticed the bishop behind it" -> unseen "never noticed the bishop behind it", attack "wanted his queen"; explains
+"i was completely in my own world there" -> own_side "completely in my own world"; explains
+"her move didnt look important, i kept to my plan" -> carried_on "her move didnt look important, i kept to my plan"; explains
 "wanted to get my pieces out" -> plan "wanted to get my pieces out"; explains
-"i was thinking about the long diagonal, making the bishop happy" -> plan "making the bishop happy"; explains
-"wanted his queen, never noticed the bishop behind it" -> not_looked "never noticed the bishop behind it", own_idea "wanted his queen"; explains
-"i was completely in my own world there" -> not_looked "completely in my own world"; explains
-"idk just played it" -> hurry "just played it"; no_idea
-"it seemed natural" -> hurry "it seemed natural"; explains
+"no clue, there was nothing to do" -> aimless "there was nothing to do"; explains
+"idk just played it" -> first_look "just played it"; no_idea
+"a rook up, what can go wrong" -> winning "a rook up, what can go wrong"; explains
+"still cross about that pawn" -> upset "still cross about that pawn"; explains
 "no clue what i should be looking for" -> (no reasons); no_idea
 "oh no the queen" after a hint -> (no reasons), problem "the queen"; answers
 "can i not just check him first" -> (no reasons); why_not"""
@@ -136,11 +156,11 @@ def _by_keywords(text: str) -> Heard:
     intent = next((name for name, keys in _KEYS if any(k in low for k in keys)), "explains")
     h = Heard(text, intent=intent)
     if any(k in low for k in ("just moved", "just played", "quick", "didn't think", "didnt think", "no reason", "autopilot", "reflex")):
-        h.reasons["hurry"] = text
+        h.reasons["first_look"] = text
     if any(k in low for k in ("didn't see", "didnt see", "missed", "forgot", "didn't look", "didnt look")):
-        h.reasons["not_looked"] = text
+        h.reasons["unseen"] = text
     if any(k in low for k in ("then he", "then she", "then i", "i take", "takes back", "if he", "if she")):
-        h.reasons["reply"] = text
+        h.reasons["line"] = text
     if any(k in low for k in ("ugh", "stupid", "hate", "frustrat", "annoy")):
         h.mood = "frustrated"
     return h

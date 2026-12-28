@@ -1,0 +1,72 @@
+"""The skill map: how well does the student handle each thing, and how sure are we?
+
+Each skill has a rating like a chess rating. A solved position pulls it up, a mistake in a game pulls it down, and it moves
+a lot at first and less later. The map in the app is drawn from these numbers.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from luft.store.db import Store
+
+NAMES = {
+    "loose": "Loose pieces", "fork": "Forks", "pin": "Pins", "skewer": "Skewers", "backrank": "The back rank", "mate": "Mating nets",
+    "discovered": "Discovered attacks", "threats": "Seeing threats", "calculation": "Calculating", "planning": "Finding a plan",
+    "patience": "Taking time", "opening": "Openings", "endgame": "Endings",
+}
+# Where evidence about an idea or a thinking error belongs.
+BELONGS = {"trapped": "loose", "defender": "calculation", "promotion": "endgame", "quiet": "planning",
+           "missed_threat": "threats", "wrong_calculation": "calculation", "bad_plan": "planning", "rushed_move": "patience"}
+
+
+@dataclass(frozen=True)
+class Skill:
+    id: str
+    name: str
+    rating: float
+    n: int  # pieces of evidence
+    trend: float  # change over the last ten
+
+    @property
+    def sure(self) -> float:
+        """0 = no idea yet, 1 = well known."""
+        return 1 - math.exp(-self.n / 8)
+
+
+def _all(store: Store) -> dict:
+    return store.get("skills", {})
+
+
+def get(store: Store, id: str) -> Skill:
+    s = _all(store).get(id, {})
+    history = s.get("history", [])
+    start = store.get("rating", 800)
+    rating = s.get("rating", start)
+    return Skill(id, NAMES[id], rating, s.get("n", 0), rating - history[-10] if len(history) >= 10 else rating - start if history else 0.0)
+
+
+def everything(store: Store) -> list[Skill]:
+    return [get(store, id) for id in NAMES]
+
+
+def learn(store: Store, id: str, right: bool, against: float, weight: float = 1.0) -> None:
+    """One piece of evidence: did they handle it, and how hard was it?"""
+    id = BELONGS.get(id, id)
+    if id not in NAMES:
+        return
+    skills = _all(store)
+    s = skills.setdefault(id, {"rating": store.get("rating", 800), "n": 0, "history": []})
+    expected = 1 / (1 + 10 ** ((against - s["rating"]) / 400))
+    k = max(24, 90 / (1 + s["n"] / 4)) * weight
+    s["rating"] = max(300, min(2600, s["rating"] + k * (right - expected)))
+    s["n"] += 1
+    s["history"] = [*s["history"], round(s["rating"])][-60:]
+    store.put("skills", skills)
+
+
+def weakest(store: Store, n: int = 2, known: int = 2) -> list[Skill]:
+    """The skills furthest below the student's own level, among those we have seen at least `known` times."""
+    seen = [s for s in everything(store) if s.n >= known]
+    return sorted(seen, key=lambda s: s.rating - 25 * s.sure)[:n]

@@ -78,7 +78,7 @@ Rules for the code: small modules, plain functions, dataclasses, type hints, com
 
 ### Thinking errors
 
-Four families, fixed: `missed_threat`, `wrong_calculation`, `bad_plan`, `rushed_move`. Sub-errors live in `references/thinking-errors.json`. The LLM reports observations ("they never mentioned the reply", "they expected a recapture"); `diagnosis.py` combines them with the board and the clock and decides.
+Four families, fixed: `missed_threat`, `wrong_calculation`, `bad_plan`, `rushed_move`. Each has five finer errors, in `luft/tutor/thinking_errors.json`. The LLM reports observations ("they never mentioned the reply", "they expected a recapture"); `diagnosis.py` combines them with the board and the clock and decides.
 
 ## Scenes
 

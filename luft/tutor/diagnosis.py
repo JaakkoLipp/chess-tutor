@@ -1,83 +1,194 @@
 """What went wrong in the student's head? Code decides, from three witnesses: the words, the board and the clock.
 
-Four families, as the student asked for: a missed threat, a wrong calculation, a bad plan, a rushed move. Each witness adds
-weight to one or more of them. When two are close, there is a question that tells them apart.
+Four families, as the student asked for: a missed threat, a wrong calculation, a bad plan, a rushed move. The words weigh
+most, the board narrows it down, the clock comes last: thinking long does not mean thinking well. When two families are
+close, there is a question that tells them apart. The finer error inside the family gives the habit that would have
+caught it; the list comes from references/human-coaching.md.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from luft.board.model import Verdict
+import chess
+
+from luft.board.model import VALUE, Fact, Verdict
 from luft.tutor.listen import Heard
 
-FAMILIES = {
-    "missed_threat": "you did not look at what the other side could do",
-    "wrong_calculation": "you looked at the reply, but the line did not go the way you counted it",
-    "bad_plan": "the idea behind the move did not fit the position",
-    "rushed_move": "the move came before the thinking",
-}
+_ALL = json.loads(Path(__file__).with_name("thinking_errors.json").read_text())["families"]
+FAMILIES = tuple(f["id"] for f in _ALL)
+ERRORS: dict[str, dict] = {e["id"]: e | {"family": f["id"]} for f in _ALL for e in f["errors"]}
 
 
 @dataclass
 class Diagnosis:
-    scores: dict[str, float] = field(default_factory=lambda: dict.fromkeys(FAMILIES, 0.0))
-    why: list[tuple[str, float, str]] = field(default_factory=list)
+    """Every witness adds weight to one or more of the twenty errors. A family is as strong as its strongest error."""
 
-    def add(self, family: str, weight: float, why: str) -> None:
-        self.scores[family] += weight
-        self.why.append((family, weight, why))
+    scores: dict[str, float] = field(default_factory=lambda: dict.fromkeys(ERRORS, 0.0))
+    why: list[tuple[str, float, str]] = field(default_factory=list)
+    signs: set[str] = field(default_factory=set)  # the errors that the board points to
+
+    def add(self, error: str, weight: float, why: str) -> None:
+        self.scores[error] += weight
+        self.why.append((error, weight, why))
+
+    @property
+    def error(self) -> str:
+        return max(self.scores, key=self.scores.get)
 
     @property
     def ranked(self) -> list[tuple[str, float]]:
-        return sorted(self.scores.items(), key=lambda x: -x[1])
+        """The four families, the most likely first."""
+        best = {f: max(s for e, s in self.scores.items() if ERRORS[e]["family"] == f) for f in FAMILIES}
+        return sorted(best.items(), key=lambda x: -x[1])
 
     @property
     def family(self) -> str:
-        return self.ranked[0][0]
+        return ERRORS[self.error]["family"]
 
     @property
     def lead(self) -> float:
-        """How far ahead the first family is. Below 1.5 it is worth asking one more question."""
+        """How far ahead the first family is. Below 1.2 it is worth asking one more question."""
         first, second = self.ranked[:2]
         return first[1] - second[1]
 
 
-def from_board(d: Diagnosis, v: Verdict, ms: int | None, usual_ms: int | None = None) -> None:
+# -- the board and the clock ----------------------------------------------------------------------------------------------
+
+
+def signs(v: Verdict, setback: bool = False) -> set[str]:
+    """Which of the finer errors fit what stood on the board."""
+    b, m = v.board, v.move
+    after = b.copy()
+    after.push(m)
+    reply = v.reply.moves[0] if v.reply.moves and v.kind == "allowed" else None
+    piece, takes = b.piece_type_at(m.from_square), b.is_capture(m)
+    last = b.peek() if b.move_stack else None
+    quiet = v.idea.id == "quiet"
+    out: set[str] = set()
+    hit = set(v.idea.targets) or ({reply.to_square} if reply else set())
+
+    if reply and not quiet:
+        if any(s != m.to_square and s in b.attacks(m.from_square) and s not in after.attacks(m.to_square) for s in hit | {reply.to_square}):
+            out.add("moved_the_guard")
+        if last and (reply.from_square == last.to_square or not _could(b, reply)):
+            out.add("ignored_last_move")
+        if after.piece_type_at(reply.from_square) in (chess.BISHOP, chess.ROOK, chess.QUEEN) and chess.square_distance(reply.from_square, reply.to_square) >= 4:
+            out.add("missed_far_piece")
+        if takes and reply.to_square != m.to_square and any(x.to_square == m.to_square for x in after.legal_moves):
+            out.add("missed_in_between")
+        if takes and reply.to_square == m.to_square:
+            out |= {"miscounted_exchange", "stopped_early"}
+    if takes:
+        worth = VALUE[b.piece_type_at(m.to_square) or chess.PAWN]
+        if last and last.to_square == m.to_square:
+            out.add("automatic_recapture")
+        elif not after.is_attacked_by(b.turn, m.to_square) or worth <= VALUE[piece]:
+            out.add("grabbed_material")
+        if worth == VALUE[piece] and quiet:
+            out.add("traded_without_reason")
+    king = b.king(b.turn)
+    if piece == chess.PAWN and king is not None and chess.square_distance(m.from_square, king) <= 2 and chess.square_rank(king) in (0, 7):
+        out.add("weakened_own_king")
+    if piece == chess.QUEEN and _at_home(b) >= 3 and _camp(m.to_square, b.turn) >= 4:
+        out.add("attacked_alone")
+    if quiet and not takes and any(VALUE[after.piece_type_at(s)] > VALUE[piece] or not after.is_attacked_by(not b.turn, s) for s in after.attacks(m.to_square) & after.occupied_co[not b.turn] if s != after.king(not b.turn)):
+        out.add("one_move_threat")
+    if v.win_before >= 85:
+        out.add("relaxed_when_winning")
+    if setback:
+        out.add("rushed_after_setback")
+    return out
+
+
+def _could(b: chess.Board, reply: chess.Move) -> bool:
+    """Could the other side have made this move already before their last one?"""
+    earlier = b.copy()
+    earlier.pop()
+    return reply in earlier.pseudo_legal_moves
+
+
+def _at_home(b: chess.Board) -> int:
+    rank = chess.BB_RANK_1 if b.turn else chess.BB_RANK_8
+    return chess.popcount((b.knights | b.bishops) & b.occupied_co[b.turn] & rank)
+
+
+def _camp(square: chess.Square, side: chess.Color) -> int:
+    rank = chess.square_rank(square)
+    return rank if side else 7 - rank
+
+
+CHECKABLE = {"automatic_recapture", "grabbed_material", "relaxed_when_winning", "rushed_after_setback", "weakened_own_king", "traded_without_reason", "moved_the_guard"}
+
+
+def from_board(d: Diagnosis, v: Verdict, ms: int | None, usual_ms: int | None = None, setback: bool = False) -> None:
     """What the position and the clock suggest before the student has said anything. Weak on purpose: words weigh more."""
-    if v.standing:
-        d.add("missed_threat", 1.0, "the threat was already on the board")
+    d.signs = signs(v, setback)
+    for e in d.signs:
+        d.add(e, 0.9, "the board fits")
+    for e in CHECKABLE - d.signs:
+        d.add(e, -1.5, "the board does not fit")
     if v.idea.id == "quiet":
-        d.add("bad_plan", 1.0, "no tactic, the move just makes the position worse")
+        d.add("no_aim", 0.8, "no tactic, the move just makes the position worse")
     elif v.kind == "allowed":
-        d.add("missed_threat", 0.5, "the reply is a direct blow")
-    if v.board.is_capture(v.move) and v.kind == "allowed" and v.reply.moves and v.reply.moves[0].to_square == v.move.to_square:
-        d.add("wrong_calculation", 0.8, "a capture that gets taken back")
-    if ms is not None:
-        quick = min(4000, 0.4 * usual_ms) if usual_ms else 3000
-        if ms < quick:
-            d.add("rushed_move", 1.2, f"{ms / 1000:.0f} seconds")
-        elif ms > 20_000:
-            d.add("rushed_move", -2.0, "a long think")
+        d.add("saw_only_own_attack", 0.7 if v.standing else 0.5, "the threat was already there" if v.standing else "the reply is a direct blow")
+    if ms:
+        quick = min(4000, 0.35 * usual_ms) if usual_ms else 2500
+        if ms < quick and v.board.ply() > 6:
+            for e in ("first_idea_only", "automatic_recapture", "grabbed_material"):
+                d.add(e, 0.8, f"{ms / 1000:.0f} seconds")
+        elif ms > 25_000:
+            for e in ("first_idea_only", "automatic_recapture", "grabbed_material"):
+                d.add(e, -1.5, "not a quick move")
 
 
-WITNESS = {  # kind of reason -> what it speaks for, and how loudly
-    "hurry": ("rushed_move", 3.0),
-    "not_looked": ("missed_threat", 3.0),
-    "reply": ("wrong_calculation", 3.0),
-    "count": ("wrong_calculation", 2.6),
-    "plan": ("bad_plan", 2.6),
-    "own_idea": ("missed_threat", 2.0),
+# -- the words --------------------------------------------------------------------------------------------------------------
+
+WITNESS: dict[str, dict[str, float]] = {  # what they say -> what it speaks for, and how loudly
+    "attack": {"saw_only_own_attack": 2.4, "one_move_threat": 1.6, "attacked_alone": 1.4, "weakened_own_king": 1.0},
+    "free": {"grabbed_material": 3.0},
+    "took_back": {"automatic_recapture": 3.0},
+    "trade": {"traded_without_reason": 3.0, "miscounted_exchange": 0.8},
+    "line": {"stopped_early": 3.0, "assumed_reply": 1.0, "missed_in_between": 0.8},
+    "expected": {"assumed_reply": 3.0, "stopped_early": 0.8},
+    "count": {"miscounted_exchange": 3.0},
+    "lost_track": {"lost_track_of_board": 3.0},
+    "in_between": {"missed_in_between": 3.0, "assumed_reply": 1.0},
+    "unseen": {"missed_far_piece": 2.8, "saw_only_own_attack": 2.0, "ignored_last_move": 1.0},
+    "carried_on": {"ignored_last_move": 3.0},
+    "guard": {"moved_the_guard": 3.0},
+    "fear": {"answered_wrong_threat": 3.0},
+    "own_side": {"saw_only_own_attack": 3.0},
+    "aimless": {"no_aim": 3.0, "first_idea_only": 1.2},
+    "plan": {"no_aim": 2.0, "weakened_own_king": 2.0, "attacked_alone": 1.6, "one_move_threat": 1.2},
+    "first_look": {"first_idea_only": 3.0},
+    "winning": {"relaxed_when_winning": 3.2},
+    "upset": {"rushed_after_setback": 3.2},
 }
 
 
-def from_words(d: Diagnosis, h: Heard) -> None:
+def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
     """What the student says, quote by quote. The first reason counts in full, later ones less."""
+    quiet = v is not None and v.idea.id == "quiet"
     for place, (kind, quote) in enumerate(h.reasons.items()):
-        family, weight = WITNESS[kind]
-        d.add(family, weight * (1.0, 0.6, 0.3)[min(place, 2)], f'"{quote}"')
+        share = (1.0, 0.6, 0.3)[min(place, 2)]
+        for error, weight in WITNESS[kind].items():
+            if kind == "attack" and quiet:
+                # Nothing was threatened, so there was no threat to miss: the idea itself was the trouble.
+                weight = 0.8 if error == "saw_only_own_attack" else weight + 0.9
+            d.add(error, weight * share, f'"{quote}"')
     if h.intent == "no_idea" and not h.reasons:
-        d.add("rushed_move", 1.0, "cannot say why")
+        d.add("first_idea_only", 1.0, "cannot say why")
+
+
+def split(d: Diagnosis, seen: bool) -> None:
+    """The best question of all: did you see that reply and wave it off, or not see it?"""
+    if seen:
+        d.add("stopped_early", 3.0, "saw the reply and dismissed it")
+    else:
+        d.add(next((e for e in ("moved_the_guard", "ignored_last_move", "missed_far_piece") if e in d.signs), "saw_only_own_attack"), 2.5, "did not see the reply")
 
 
 # Questions that separate two families. Plain, and none of them says that something is wrong.
@@ -112,3 +223,12 @@ BETWEEN: dict[frozenset, tuple[str, ...]] = {
 def question(d: Diagnosis) -> tuple[str, ...]:
     """What to ask when it is not clear yet which of the two leading families it is."""
     return BETWEEN[frozenset(name for name, _ in d.ranked[:2])]
+
+
+# -- the result --------------------------------------------------------------------------------------------------------------
+
+
+def fact(d: Diagnosis) -> Fact:
+    """What Maren may say about how the move came about. It rests on the student's own words, the board and the clock."""
+    e = ERRORS[d.error]
+    return Fact("how", "habit", f"{e['about_you']} {e['habit']}", 1, data={"family": d.family, "error": e["id"], "habit": e["habit"], "why": [w for x, _, w in d.why if x == e["id"]]})

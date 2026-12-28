@@ -1,0 +1,87 @@
+"""What Maren may say about chess in general. Written by hand, so that it is true.
+
+The language model knows a lot about chess and gets some of it wrong. So it only words what is here. A question that is not
+covered gets an honest answer: she would rather look it up.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Entry:
+    id: str
+    words: str  # a pattern that finds it in what the student says
+    text: str  # what is true about it
+
+
+ENTRIES = (
+    # tactics
+    Entry("fork", r"\bforks?\b|forking", "A fork is one piece attacking two things at the same time. The other side can only save one of them. Knights are famous for it because nothing can block a knight."),
+    Entry("pin", r"\bpin(?:s|ned|ning)?\b", "A pin is when a piece cannot move, or should not, because something more valuable stands behind it on the same line. A piece pinned to its king is not allowed to move off that line."),
+    Entry("skewer", r"skewer", "A skewer is a pin turned around: the valuable piece stands in front. It has to step aside, and the piece behind it is taken."),
+    Entry("backrank", r"back[- ]?rank", "The back rank is the row where your king starts. If your own pawns shut the king in and no rook or queen guards the row, one check along it is mate. An open square for the king, or a rook that stays home, stops it."),
+    Entry("discovered", r"discover", "A discovered attack happens when one piece steps aside and the piece behind it suddenly attacks something. If that something is the king, it is a discovered check, and the piece that moved can do what it likes."),
+    Entry("double_check", r"double check", "In a double check two pieces give check at once. Blocking or taking one of them does not help; the king has to move."),
+    Entry("loose", r"\bloose\b|\bhanging\b|undefended|unprotected|en prise", "A loose piece is one that nobody protects. Loose pieces are what most tactics live on, because an attack on them comes with a gain."),
+    Entry("exchange", r"\bthe exchange\b|exchange up|exchange down", "Winning the exchange means getting a rook for a knight or a bishop."),
+    Entry("sacrifice", r"sacrific", "A sacrifice gives up material on purpose for something else: an attack, a mate, time, or a better position. If you cannot say what you get, it is not a sacrifice, it is a gift."),
+    Entry("zwischenzug", r"zwischenzug|in[- ]between move|intermezzo", "An in-between move is a move, often a check, that you play before the capture everybody expects."),
+    # values and counting
+    Entry("values", r"worth|value|points?\b.*(?:piece|queen|rook)|how (?:much|many)", "Roughly: a pawn is one, a knight or a bishop three, a rook five, a queen nine. They are only a guide; what a piece can do on this board matters more."),
+    Entry("counting", r"how (?:do|to|should) (?:i|you) count|attackers|defenders", "On a square where pieces will be traded, count the attackers and the defenders, and look at the values: who takes first, who takes back, who is left. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one."),
+    Entry("trade", r"\btrad(?:e|es|ing)\b|swap", "Trade pieces when you are ahead in material, when your opponent's pieces are better than yours, or when it takes the sting out of an attack. Avoid it when you are attacking or behind."),
+    # rules
+    Entry("castling", r"castl", "You castle by moving the king two squares towards a rook, and the rook lands on the other side of it. Neither may have moved before, nothing may stand between them, and the king may not be in check, pass through an attacked square, or land on one."),
+    Entry("en_passant", r"en passant|passant", "If a pawn moves two squares and lands right next to your pawn, you may take it as if it had moved only one. You may do that only on the very next move."),
+    Entry("promotion", r"promot", "A pawn that reaches the last rank becomes a queen, a rook, a bishop or a knight, whatever you choose. You can have several queens."),
+    Entry("stalemate", r"stalemate", "Stalemate means the side to move has no legal move and is not in check. The game is a draw, however much material the other side has."),
+    Entry("draws", r"\bdraws?\b|repetition|fifty", "A game is drawn by stalemate, by agreement, when the same position comes up three times, after fifty moves by each side without a capture or a pawn move, or when neither side has enough pieces left to mate."),
+    Entry("notation", r"notation|\be4\b.*mean|what does .* mean", "Files are the letters a to h from White's left to right, ranks are the numbers one to eight from White's side. K, Q, R, B and N stand for king, queen, rook, bishop and knight; a pawn move is just the square."),
+    # thinking
+    Entry("think", r"how (?:do|should|to) (?:i|you)? ?think|what should i (?:look|think)|thought process|calculate|calculat", "Start with the other side: what does their last move want? Then look at checks, captures and threats, yours and theirs. Pick two or three moves worth thinking about, follow each until nothing can be taken any more, and look once more at the whole board before you let go."),
+    Entry("cct", r"checks,? captures", "Checks, captures, threats: look at these first, in that order, for both sides. They are the moves that force something, so they are the ones that hurt."),
+    Entry("plan", r"\bplans?\b|don'?t know what to do|no idea what to do", "When nothing is being attacked, look for your worst piece and find it a better square. That is a plan, and a good one most of the time."),
+    Entry("time", r"time (?:trouble|control)|how long should i|clock|blitz|bullet|rapid", "At your level slower games teach more. Fifteen minutes with a few seconds per move is a good length: enough time to look at the reply before every move."),
+    Entry("improve", r"get better|improve|practi[cs]e|study|train", "Three things help most at this level: play slower games, look at your own mistakes afterwards, and solve easy puzzles often rather than hard ones rarely."),
+    Entry("tilt", r"tilt|losing streak|keep losing", "After two losses in a row, stop. The third game is played by your anger, and it plays badly."),
+    # openings
+    Entry("opening", r"\bopenings?\b|first moves|start the game", "In the opening put a pawn in the centre, bring out knights and bishops, castle, and connect the rooks. Move each piece once if you can, and leave the queen at home for a while."),
+    Entry("center", r"cent(?:er|re)", "The centre is the four squares in the middle: d4, e4, d5 and e5. Pieces that stand there, or look at it, reach both sides of the board quickly."),
+    Entry("development", r"develop", "Development means bringing your pieces from their first squares to places where they do something. A piece at home does not take part in the game."),
+    Entry("queen_early", r"queen (?:out )?early|early queen", "A queen that comes out early gets chased by smaller pieces, and each chase gives the other side a free developing move."),
+    Entry("italian", r"italian", "The Italian game starts with king's pawn two squares on both sides, knights out to f3 and c6, and White's bishop to c4, where it looks at f7."),
+    Entry("scholars", r"scholar|four[- ]move mate|4 move mate", "Scholar's mate is an early attack on f7 with the queen and the bishop on c4. A knight on f6 in time, or the queen to e7, takes the sting out of it, and White's queen is then out too early."),
+    Entry("london", r"\blondon\b", "The London system is White's pawn to d4 with the bishop to f4, a pawn on e3 and a knight on f3. It is easy to learn because White plays nearly the same moves against everything."),
+    Entry("sicilian", r"sicilian", "The Sicilian is Black answering king's pawn to e4 with the pawn to c5. It fights for d4 from the side and leads to uneven positions."),
+    Entry("french", r"french defen", "The French is Black answering pawn to e4 with the pawn to e6, and then pawn to d5. It is solid; the bishop on c8 is the piece to worry about."),
+    Entry("caro", r"caro", "The Caro-Kann is Black answering pawn to e4 with the pawn to c6, and then pawn to d5. It is solid, and the bishop on c8 usually gets out."),
+    Entry("gambit", r"gambit", "A gambit offers a pawn in the opening for quick development. The simple answer is often to take it, develop, and give the pawn back at a good moment."),
+    # middlegame
+    Entry("open_file", r"open file|\bfiles?\b", "An open file is a column without pawns. Rooks belong there, because it is their way into the other camp."),
+    Entry("weak_square", r"weak square|\bholes?\b|outpost", "A weak square is one that your pawns can no longer protect. If an enemy piece settles there, only pieces can chase it away."),
+    Entry("bishop_pair", r"bishop pair|two bishops", "Two bishops together cover both colours. They get stronger when the board opens up."),
+    Entry("bad_bishop", r"bad bishop|good bishop", "A bishop is called bad when its own pawns stand on its colour and shut it in."),
+    Entry("bishop_knight", r"bishop or (?:a )?knight|knight or (?:a )?bishop|better.*(?:bishop|knight)", "Neither is better by itself. Bishops like open boards and play on both sides, knights like closed positions and good squares in the centre."),
+    Entry("king_safety", r"king safe|safety", "Keep the pawns in front of a castled king where they are unless you must move them. Every pawn step there leaves a square behind that it no longer protects."),
+    Entry("luft", r"\bluft\b", "Luft is German for air. In chess it means a pawn move in front of your castled king that gives it a square to escape to, so the back rank cannot kill it."),
+    Entry("tempo", r"tempo", "A tempo is one move's worth of time. You win one when you develop a piece and attack something at once, because the other side has to answer."),
+    Entry("initiative", r"initiative", "You have the initiative when you make the threats and the other side answers them."),
+    Entry("passed_pawn", r"passed pawn|passer", "A passed pawn has no enemy pawn in front of it, on its own file or the ones next to it. It wants to run; the best piece to stop it is a knight or a king."),
+    # endgame
+    Entry("endgame", r"endgame|end game", "In the endgame the king becomes a strong piece. Bring it to the centre, push your passed pawns, and put rooks behind them."),
+    Entry("opposition", r"opposition", "Two kings are in opposition when they face each other with one square between them. The side that does not have to move is the one who holds it, because the other king must give way."),
+    Entry("kq_mate", r"mate with (?:a |the )?(?:king and )?queen|queen mate", "To mate with king and queen: put the queen a knight's move away from the lonely king and follow it to the edge, then bring your own king close and give mate. Look out for stalemate."),
+    Entry("kr_mate", r"mate with (?:a |the )?(?:king and )?rook|rook mate|ladder", "To mate with king and rook: cut the king off with the rook, bring your king opposite to it, and check from the side when the kings face each other. That drives it back one row at a time."),
+    # this app and me
+    Entry("rating", r"\belo\b|rating|my level", "A rating only compares you with the people you play. It goes up and down by a hundred points without meaning anything."),
+    Entry("maren", r"who are you|are you (?:an ai|real|human|a bot)|your name", "I am Maren, a tutor made of software. An engine checks what is true on the board, and I am not allowed to tell you anything it cannot confirm."),
+    Entry("memory", r"do you remember|what do you know about me|forget", "I remember your games, the mistakes we talked about and what you told me. You can read all of it in the notebook, and cross out what you do not like."),
+)
+
+
+def find(text: str, limit: int = 2) -> list[Entry]:
+    low = text.lower().replace("’", "'")
+    return [e for e in ENTRIES if re.search(e.words, low)][:limit]

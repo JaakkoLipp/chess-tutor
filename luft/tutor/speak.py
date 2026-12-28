@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -47,16 +48,19 @@ class Brief:
     act: str  # what kind of line this is; stored with it, and used by the tests
     job: str  # what the line has to achieve
     angle: str = "chat"  # which set of angles in persona.py
-    facts: tuple[Fact, ...] = ()
+    facts: tuple[Fact, ...] = ()  # what this line is about
+    known: tuple[Fact, ...] = ()  # what else has been said already and may be repeated
     memories: tuple[Memory, ...] = ()
     secret: tuple[Fact, ...] = ()  # must not be given away
+    forbid: str = ""  # a pattern that must not appear, for example words that would tell them it was a mistake
     heard: str = ""  # what the student just said
     steps: tuple[Fact, ...] = ()  # when showing something: exactly one line per step, in this order
     fallback: tuple[str, ...] = ()  # true lines composed by code
     ask: bool | None = None  # True: must end in a question. False: must not ask. None: free
     praise: str = ""  # why praise is earned here; empty means none
     words: int = 32  # per line
-    lines: int = 1
+    lines: int = 1  # at most
+    exactly: bool = False  # exactly that many lines
     mood: str = "calm"
     names: Names = field(default_factory=lambda: Names(chess.WHITE))
     now: chess.Board | None = None  # the position the student is looking at
@@ -105,13 +109,15 @@ class Writer:
             parts.append(f'THE STUDENT JUST SAID: "{b.heard}"')
         facts = list(b.steps) + [f for f in b.facts if f not in b.steps]
         parts.append("FACTS (all you know about the board):\n" + ("\n".join(f"[{f.id}] {f.text}" for f in facts) or "none; so say nothing about the position"))
+        if older := [f for f in b.known if f not in facts and f.reveals]:
+            parts.append("ALREADY SAID (true, do not repeat it):\n" + "\n".join(f"- {f.text}" for f in older[:4]))
         if b.memories:
             parts.append("MEMORIES (all you know about their past; use the same day and names):\n" + "\n".join(f"[{m.id}] {m.text}" for m in b.memories))
         parts.append(f"YOUR JOB NOW: {b.job}")
         if b.steps:
             parts.append(f"You are moving the pieces while you talk. Write exactly {len(b.steps)} lines, one for each of these facts in this order: {', '.join(f.id for f in b.steps)}. Each line says only its own fact.")
         else:
-            parts.append(f"Write {'one line' if b.lines == 1 else f'one to {b.lines} lines'}.")
+            parts.append(f"Write {'one line' if b.lines == 1 else f'exactly {b.lines} lines' if b.exactly else f'one to {b.lines} lines'}.")
         if (seeds := [q for f in b.facts for q in f.data.get("ask", ())]) and b.ask:
             parts.append("Questions that would be true and fitting here, only as a starting point; use your own words: " + " / ".join(self.rng.sample(seeds, min(2, len(seeds)))))
         limits = [f"at most {b.words} words per line, often far fewer"]
@@ -134,8 +140,8 @@ class Writer:
         trouble: list[str] = []
         if b.steps and len(lines) != len(b.steps):
             return None, [f"write exactly {len(b.steps)} lines"]
-        if not lines or len(lines) > max(b.lines, len(b.steps)):
-            return None, [f"write at most {b.lines} lines"]
+        if not lines or len(lines) > max(b.lines, len(b.steps)) or (b.exactly and len(lines) != b.lines):
+            return None, [f"write {'exactly' if b.exactly else 'at most'} {b.lines} lines"]
         said, seen = [], list(recent)
         for i, x in enumerate(lines):
             text = " ".join(x["say"].split()).strip('"').replace(" — ", ", ").replace("—", ", ")
@@ -147,6 +153,8 @@ class Writer:
             problems += memory.check(text, list(b.memories), b.names.foe)
             questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
             problems += style.check(text, seen, bool(b.praise), questions, b.words)
+            if b.forbid and (hit := re.search(b.forbid, text, re.I)):
+                problems.append(f'do not use "{hit.group(0)}": it tells them what you think of the move')
             if problems:
                 trouble += problems
                 for p in problems:
@@ -160,7 +168,7 @@ class Writer:
 
     def _context(self, b: Brief, step: int = 0) -> claims.Context:
         return claims.Context(names=b.names, now=b.after[min(step, len(b.after) - 1)] if b.steps and b.after else b.now, before=b.before,
-                              line=b.after, cited=(*b.facts, *b.steps), secret=b.secret)
+                              line=b.after, cited=(*b.facts, *b.steps, *b.known), secret=b.secret)
 
     def _note(self, act: str, text: str, why: str) -> None:
         self.rejected.append((act, text, why))
@@ -170,10 +178,10 @@ class Writer:
     # -- without a model -------------------------------------------------------------------------------------------------
 
     def _compose(self, b: Brief, recent: list[str]) -> list[Said]:
-        """True lines written by code. Prefers one that does not repeat what was said lately."""
+        """True lines written by code. Prefers one that does not repeat what was said lately. A line break starts a new line."""
         if b.steps:
             return [Said(f.text, (f,), (), i, "composed") for i, f in enumerate(b.steps)]
         options = list(b.fallback) or [q for f in b.facts for q in f.data.get("ask", ())] or [f.text for f in b.facts]
         self.rng.shuffle(options)
         best = next((o for o in options if not style.repeats(o, recent)), options[0] if options else "Go on.")
-        return [Said(best, tuple(b.facts[:1]), (), None, "composed")]
+        return [Said(line, tuple(b.facts[:1]) if i == 0 else (), (), None, "composed") for i, line in enumerate(best.split("\n"))]

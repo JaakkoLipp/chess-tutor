@@ -46,6 +46,8 @@ class Room:
         self.board_id = 0
         self._shown = ""
         self.noted = 0
+        self.tempo = 1.0  # opponents' thinking time; the tests set it to 0
+        self.working_on: set[str] = set()  # the ideas today's lesson is about
 
     # -- settings and level ---------------------------------------------------------------------------------------------
 
@@ -77,6 +79,28 @@ class Room:
         while len(self.stack) > 1:
             await self.stack.pop().leave()
         await self.push(scene)
+
+    async def home(self) -> None:
+        """Back to the lobby, whatever was going on."""
+        while len(self.stack) > 1:
+            await self.stack.pop().leave()
+        self.working_on = set()
+        await self.top.resume({})
+
+    async def hello(self) -> None:
+        """A browser has opened. In the lobby she says hello, once."""
+        async with self.lock:
+            if len(self.stack) == 1:
+                await self.top.hello()
+
+    def log(self, n: int = 40) -> list[dict]:
+        rows = self.store.rows("select who, text, at, scene, act from said order by id desc limit ?", n)
+        return rows[::-1]
+
+    async def new_model(self) -> None:
+        from luft.app import model_settings
+
+        self.llm.api, self.llm.key, self.llm.model = model_settings(self.store)
 
     # -- input ----------------------------------------------------------------------------------------------------------
 

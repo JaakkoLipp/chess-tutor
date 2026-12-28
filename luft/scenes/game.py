@@ -1,0 +1,268 @@
+"""One full game. The student moves, Maren watches, the opponent answers like a person."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import statistics
+import time
+
+import chess
+
+from luft.board import words
+from luft.board.judge import judge
+from luft.board.model import Fact, Names, Verdict
+from luft.lessons import cards
+from luft.opponents import play as opponents
+from luft.opponents.roster import EVERYONE
+from luft.scenes import talk
+from luft.scenes.base import Button, Scene, View
+from luft.scenes.moment import Moment
+from luft.store import memory
+from luft.tutor import compose, moments
+from luft.tutor.speak import Brief
+
+ENDS = {
+    chess.Termination.CHECKMATE: "checkmate", chess.Termination.STALEMATE: "stalemate",
+    chess.Termination.INSUFFICIENT_MATERIAL: "not enough pieces left", chess.Termination.FIFTY_MOVES: "fifty quiet moves",
+    chess.Termination.THREEFOLD_REPETITION: "threefold repetition", chess.Termination.SEVENTYFIVE_MOVES: "seventy-five quiet moves",
+    chess.Termination.FIVEFOLD_REPETITION: "fivefold repetition",
+}
+
+
+class Game(Scene):
+    name = "game"
+
+    def __init__(self, room, foe: str, you: chess.Color, *, fen: str | None = None, lesson: int | None = None, half: bool = False):
+        super().__init__(room)
+        self.foe, self.you, self.fen, self.lesson, self.half = EVERYONE[foe], you, fen, lesson, half
+        self.rating = self.foe.rating or max(600, room.rating + 60)
+        self.board = chess.Board(fen) if fen else chess.Board()
+        self.who = Names(you, self.foe.name, self.foe.he, self.foe.him, self.foe.his)
+        self.times: list[int] = []
+        self.easy: list[bool] = []
+        self.stops: list[int] = []
+        self.notes: list[int] = []  # rows of mistakes she has written down
+        self.result = self.reason = None
+        self.task: asyncio.Task | None = None
+        self.slower, self.paced = 1.0, False
+        self.id = room.store.add("games", started=room.store.stamp(), foe=foe, foe_rating=self.rating, you=chess.COLOR_NAMES[you], start_fen=fen, lesson=lesson)
+
+    # -- what the student sees ------------------------------------------------------------------------------------------
+
+    @property
+    def names(self) -> Names:
+        return self.who
+
+    @property
+    def game_id(self) -> int | None:
+        return self.id
+
+    def view(self) -> View:
+        return View(self.board, self.you, chess.COLOR_NAMES[self.you] if not self.result and self.board.turn == self.you else None)
+
+    def buttons(self) -> list[Button]:
+        if self.result:
+            again = [Button("start_review", "Talk it through", "primary", {"game": self.id})] if self.notes else []
+            return [*again, Button("rematch", "Play again", "quiet" if again else "primary"), Button("leave", "Leave")]
+        back = [Button("takeback", "Take back")] if len(self.board.move_stack) >= 2 else []
+        return [Button("hint", "Help me think"), *back, Button("resign", "Resign")]
+
+    def extra(self) -> dict:
+        b, moves = chess.Board(self.fen) if self.fen else chess.Board(), []
+        for m in self.board.move_stack:
+            san = b.san(m)
+            b.push(m)
+            moves.append({"san": san, "uci": m.uci(), "fen": b.fen()})
+        score = memory.record(self.room.store, self.foe.id)
+        return {"game": {
+            "id": self.id, "you": chess.COLOR_NAMES[self.you], "moves": moves, "result": self.result, "reason": self.reason, "start": self.fen,
+            "foe": {"id": self.foe.id, "name": self.foe.name, "rating": self.rating, "job": self.foe.job, "line": self.foe.line, "visitor": self.foe.visitor},
+            "record": {k: score.data[k] for k in ("won", "lost", "drawn")} if score else {"won": 0, "lost": 0, "drawn": 0}}}
+
+    # -- the game -------------------------------------------------------------------------------------------------------
+
+    async def enter(self) -> None:
+        self.room.noted = 0
+        await self.room.show()
+        await self._next()
+
+    async def resume(self, result: dict) -> None:
+        """Back from a conversation. A better move takes the place of the old one."""
+        if (move := result.get("move")) and self.board.move_stack and self.board.turn != self.you:
+            self.board.pop()
+            self.board.push(move)
+            self._store()
+        await self.room.show()
+        await self._next()
+
+    async def _next(self) -> None:
+        """Somebody has moved. Who is next, or is it over?"""
+        if self.result:
+            return
+        if end := self.board.outcome(claim_draw=True):
+            won = None if end.winner is None else end.winner == self.you
+            return await self._finish("drawn" if won is None else "won" if won else "lost", ENDS[end.termination])
+        if self.board.turn == self.you:
+            self.room.spawn(self._ahead(self.board.copy()))
+        else:
+            self._stop()
+            self.task = self.room.spawn(self._answer())
+
+    async def _ahead(self, board: chess.Board) -> None:
+        """Think while the student thinks, so that the answer to their move comes quickly."""
+        await self.room.analyst.lines(board, 3)
+
+    def _stop(self) -> None:
+        if self.task and not self.task.done():
+            self.task.cancel()
+        self.task = None
+
+    async def on_move(self, move: chess.Move, ms: int) -> None:
+        if self.result or self.board.turn != self.you:
+            return await self.room.show()
+        before = self.board.copy()
+        self.easy.append(moments.forced(before, move))
+        self.times.append(ms)
+        self.board.push(move)
+        self._store()
+        self.room.face = "calm"
+        await self.room.show()
+        self._stop()
+        self.task = self.room.spawn(self._watch(before, move, ms))
+
+    async def _watch(self, before: chess.Board, move: chess.Move, ms: int) -> None:
+        """What was that move worth, and is it worth a word?"""
+        v = await judge(self.room.analyst, before, move)
+        common = await moments.common(self.room.people, v, self.room.rating) if v.is_mistake else None
+        settings = self.room.settings
+        choice = moments.choose(v, common, setting=settings["interrupts"], stops=self.stops, mood=self.room.mood, working_on=self.room.working_on)
+        async with self.room.lock:
+            if self.room.top is not self or not self.board.move_stack or self.board.peek() != move:
+                return
+            if choice.stop:
+                self.stops.append(before.ply())
+                return await self.room.push(Moment(self.room, v, self.who, ms=ms, usual_ms=self._usual(), game=self.id))
+            if choice.note:
+                self.notes.append(self._write_down(v, ms))
+                await self.room.note()
+            elif await self._good(v):
+                await self.room.note()
+            if moments.hurried(self.times, self.easy) and not self.paced:
+                await self._pace()
+            if self.board.outcome(claim_draw=True):
+                return await self._next()
+        await self._answer()
+
+    def _usual(self) -> int | None:
+        long = [t for t, e in zip(self.times[:-1], self.easy[:-1], strict=True) if t and not e]
+        return int(statistics.median(long)) if len(long) >= 4 else None
+
+    def _write_down(self, v: Verdict, ms: int) -> int:
+        s = self.room.store
+        return s.add("mistakes", game=self.id, ply=v.board.ply(), at=s.stamp(), source="game", fen=v.board.fen(), played=v.move.uci(), reply=v.reply.moves[0].uci() if v.reply.moves else None,
+                     better=v.best[0].moves[0].uci(), idea=v.idea.id, kind=v.kind, win_before=v.win_before, win_after=v.win_after, ms=ms)
+
+    async def _good(self, v: Verdict) -> bool:
+        """A move worth remembering: needed, and not one that everybody at this level finds."""
+        if v.label != "best" or len(v.best) < 2 or v.best[0].win - v.best[1].win < 15 or v.win_before > 92:
+            return False
+        c = await moments.common(self.room.people, v, self.room.rating)
+        if c.here > 35:
+            return False
+        good = self.room.store.get("good", [])
+        self.room.store.put("good", [*good[-200:], {"game": self.id, "ply": v.board.ply(), "fen": v.board.fen(), "move": v.move.uci(), "share": round(c.here)}])
+        return True
+
+    async def _pace(self) -> None:
+        """They are playing faster than they can think. Say it once, and slow the game down."""
+        self.paced, self.slower = True, 1.7
+        last = [t for t in self.times[-4:]]
+        fact = Fact("pace", "time", f"Your last {words.number(len(last))} moves took {words.number(max(1, round(sum(last) / 1000)))} seconds together.", 0, data={"seconds": round(sum(last) / 1000)})
+        await self.room.tell(Brief(act="pace", facts=(fact,), ask=None, words=26, names=self.who, now=self.board, fallback=(fact.text + " I have time. Do you?",),
+                                   job="They are playing very fast. Mention it with the fact, drily and kindly, and slow them down. Say nothing about the position."))
+
+    async def _answer(self) -> None:
+        """The opponent thinks and moves. The student may talk or take back in the meantime."""
+        started, board = time.monotonic(), self.board.copy()
+        choice = await opponents.choose(self.foe, self.rating, board, self.room.people, self.room.analyst, self.room.rng, self.room.rating, self.slower)
+        await asyncio.sleep(max(0.0, choice.ms / 1000 * self.room.tempo - (time.monotonic() - started)))
+        async with self.room.lock:
+            if self.room.top is not self or self.result or self.board.fen() != board.fen():
+                return
+            self.board.push(choice.move)
+            self._store()
+            await self.room.show()
+            await self._next()
+
+    def _store(self) -> None:
+        self.room.store.set("games", self.id, moves=[m.uci() for m in self.board.move_stack])
+
+    async def _finish(self, result: str, reason: str) -> None:
+        self._stop()
+        self.result, self.reason = result, reason
+        s = self.room.store
+        s.set("games", self.id, result=result, reason=reason, ended=s.stamp())
+        self.notes = [r["id"] for r in s.rows("select id from mistakes where game=? and solved=0 order by win_before - win_after desc", self.id)]
+        cards.from_game(s, self.id)
+        won = {"won": "You won", "lost": f"{self.foe.name} won", "drawn": "The game was drawn"}[result]
+        facts = [Fact("result", "result", f"{won} by {reason}." if result != "drawn" else f"{won}: {reason}.", 0, self.board.fen())]
+        if self.notes:
+            facts.append(Fact("notes", "notes", f"There {'is one moment' if len(self.notes) == 1 else f'are {words.number(len(self.notes))} moments'} from this game in your notebook to talk about.", 0))
+        await self.room.show()
+        await self.room.tell(Brief(act="game_over", facts=tuple(facts), memories=tuple(filter(None, [memory.record(s, self.foe.id)])), ask=None, words=30, lines=2, names=self.who, now=self.board, before=self.board,
+                                   job="The game is over. One or two plain lines: the result as it is, no consolation and no applause. If there are moments to talk about, offer to look at them together.", fallback=(" ".join(f.text for f in facts),)))
+        await self.room.show()
+
+    # -- talk and buttons -----------------------------------------------------------------------------------------------
+
+    async def on_say(self, text: str) -> None:
+        last = f"The last move was {self.board.san(self.board.peek())}." if False else "They are in the middle of a game."
+        heard = await self.room.hear(text, last, self.board)
+        match heard.intent:
+            case "takeback":
+                await self.on_act("takeback", {})
+            case "hint" | "tell_me" | "no_idea" if not self.result:
+                await self._help(heard.text)
+            case "resign":
+                await self.on_act("resign", {})
+            case _:
+                await talk.reply(self, heard)
+
+    async def _help(self, heard: str = "") -> None:
+        """Help to think, not a move: what matters in this position, as a question."""
+        from luft.board.facts import position_facts
+
+        facts = tuple(position_facts(self.board, self.who)[:4])
+        await self.room.tell(Brief(act="think", angle="hint", facts=facts, ask=True, words=36, heard=heard, names=self.who, now=self.board, job="They want help with their next move. Do not suggest one. Pick the one fact that matters most and turn it into a question that gets them thinking.",
+                                   fallback=(f"What does {self.foe.name} want with that last move?", "Which of your pieces does the least at the moment?")))
+        await self.room.show()
+
+    async def on_act(self, name: str, args: dict) -> bool:
+        match name:
+            case "takeback" if not self.result and len(self.board.move_stack) >= (2 if self.board.turn == self.you else 1):
+                self._stop()
+                self.board.pop()
+                if self.board.turn != self.you:
+                    self.board.pop()
+                self._store()
+                await self.room.show()
+                await self.room.tell(Brief(act="takeback", ask=None, words=20, names=self.who, now=self.board, fallback=compose.lines("takeback", move="", piece="", foe=self.foe.name, he=self.who.he, him=self.who.him, his=self.who.his),
+                                           job="They have taken their last move back. That is fine. Give them one short thing to do before they move again: look at the board from the other side."))
+            case "hint" if not self.result:
+                await self._help()
+            case "resign" if not self.result:
+                await self._finish("lost", "resignation")
+            case "rematch":
+                await self.room.go(Game(self.room, self.foe.id, not self.you))
+            case "leave":
+                self._stop()
+                await self.room.home()
+            case _:
+                return False
+        return True
+
+    async def leave(self) -> None:
+        self._stop()
+        if not self.result and self.board.move_stack:
+            self.room.store.put("unfinished", json.loads(json.dumps({"game": self.id})))
