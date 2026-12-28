@@ -16,7 +16,8 @@ SCHEMA = """
 create table if not exists kv(key text primary key, value text not null);
 create table if not exists games(
   id integer primary key, started text not null, ended text, foe text not null, foe_rating integer, you text not null,
-  start_fen text, result text, reason text, moves text not null default '[]', lesson integer);
+  start_fen text, result text, reason text, moves text not null default '[]', lesson integer,
+  curve text not null default '[]');
 create table if not exists mistakes(
   id integer primary key, game integer references games(id), ply integer, at text not null, source text not null,
   fen text not null, played text not null, reply text, better text, idea text, kind text,
@@ -27,7 +28,7 @@ create table if not exists cards(
   answer text not null, stage integer not null default 0, due text not null, created text not null);
 create table if not exists attempts(
   id integer primary key, at text not null, source text not null, ref text, skill text not null, rating integer,
-  right integer not null, ms integer, hints integer default 0);
+  right integer not null, ms integer, hints integer default 0, lesson integer);
 create table if not exists said(
   id integer primary key, at text not null, who text not null, act text, text text not null, scene text, game integer);
 create table if not exists lessons(

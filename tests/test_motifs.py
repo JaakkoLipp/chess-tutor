@@ -4,7 +4,7 @@ import pytest
 from luft.board.model import MATE_GAIN, Line
 from luft.board.motifs import exchange, find_idea, pins, ranked_ideas
 
-A5, B7, C3, C7, D5, D7, E5, E8, F2, F6, G8 = (chess.parse_square(s) for s in "a5 b7 c3 c7 d5 d7 e5 e8 f2 f6 g8".split())
+A5, B7, C3, C7, D5, D7, E5, E8, F2, F6, G8 = (chess.parse_square(s) for s in ["a5", "b7", "c3", "c7", "d5", "d7", "e5", "e8", "f2", "f6", "g8"])
 
 
 def line(moves: str, cp: int | None = 500, mate: int | None = None) -> Line:

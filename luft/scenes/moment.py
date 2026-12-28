@@ -162,9 +162,8 @@ class Moment(Scene):
                 return await self._in_their_words(heard)
         if await self._wish(heard):
             return
-        if named := self._own_move(heard):
-            if self.stage == "retry" or self.missed:
-                return await self._again(named)
+        if (named := self._own_move(heard)) and (self.stage == "retry" or self.missed):
+            return await self._again(named)
         if self.stage == "retry":
             return await talk.reply(self, heard)
         await self._answer(heard)

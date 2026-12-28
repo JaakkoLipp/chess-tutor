@@ -46,7 +46,7 @@ class Room:
         self.board_id = 0
         self._shown = ""
         self.noted = 0
-        self.tempo = 1.0  # opponents' thinking time; the tests set it to 0
+        self.tempo, self.answers = 1.0, True  # for the tests: opponents' thinking time, and whether they answer at all
         self.working_on: set[str] = set()  # the ideas today's lesson is about
 
     # -- settings and level ---------------------------------------------------------------------------------------------

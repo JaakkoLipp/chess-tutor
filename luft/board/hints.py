@@ -66,8 +66,8 @@ IDEA: dict[str, tuple[str, ...]] = {
         "!lost|There can soon be a new queen on the board, and it would be yours.",
     ),
     "quiet": (
-        "No piece gets lost here. The move just makes your position worse.",
-        "There is no trick in this one. Your position simply gets harder to play.",
+        "Nothing falls at once. The move makes your position worse, and it takes a while until you feel it.",
+        "There is no quick trick in this one. Your position simply gets harder to play.",
     ),
 }
 
@@ -183,7 +183,7 @@ DANGER: dict[str, tuple[str, ...]] = {
     "discovered": ("What gets hit is {them}.",),
     "trapped": ("It is about {it}.",),
     "defender": ("What falls in the end is {it}.",),
-    "promotion": ("It happens on the {file}-file.",),
+    "promotion": ("It happens {area}.",),
     "quiet": ("The better move was played {area}.",),
 }
 
@@ -209,7 +209,8 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
         "guard|What does {it} seem to protect, and can it really do that?",
         "!guard !standing|What could come onto that line?",
         "!guard|If {it} were attacked there, what could it still do?",
-        "What would you need to put in between, and what would that change?",
+        "If the king stood one square to the side, what would be different?",
+        "How many moves does it take to get rid of that line?",
     ),
     "skewer": (
         "Which of {Hs} pieces could come onto that line?",
@@ -278,6 +279,7 @@ WHO_ASK: tuple[str, ...] = (
     "Which squares can {doer} reach in one move?",
     "check|Where could {doer} give check?",
     "What does {doer} attack from each square it can go to?",
+    "Where would {doer} be most annoying?",
     "!lost|If you moved {doer} first, what would {foe} have to do?",
     "lost|Which move with {doer} would you like least?",
     "!lost|Which move with {doer} would {foe} like least?",

@@ -1,0 +1,58 @@
+"""Small tasks that code can check. No honour system: the database knows what has been done since."""
+
+from __future__ import annotations
+
+import json
+import random
+
+from luft.board.model import Fact
+from luft.lessons import plan
+from luft.opponents.roster import EVERYONE, REGULARS
+from luft.store.db import Store
+from luft.store.memory import number
+
+
+def give(store: Store, lesson: int, skill: str, rng: random.Random) -> dict:
+    """One task, about five minutes. It gets smaller when the last one was not done."""
+    last = store.row("select * from homework where checked is not null order by id desc limit 1")
+    small = bool(last) and last["done"] < last["target"]
+    kind = "game" if last and last["kind"] == "positions" else "positions"
+    if kind == "game":
+        level = store.get("rating", 800)
+        foe = min(REGULARS, key=lambda p: abs(p.rating - level) + rng.randrange(80))
+        what, _ = plan.GOALS[skill]
+        text, target, data = f"Play one game with {foe.name}, and keep an eye on {what}.", 1, {"foe": foe.id, "skill": skill}
+    else:
+        target = 2 if small else 3
+        text, data = f"Solve {number(target)} positions in Your positions.", {"skill": skill}
+    id = store.add("homework", lesson=lesson, at=store.stamp(), kind=kind, text=text, target=target, data=data)
+    return store.row("select * from homework where id=?", id)
+
+
+def open_task(store: Store) -> dict | None:
+    return store.row("select * from homework where checked is null order by id desc limit 1")
+
+
+def progress(store: Store, task: dict) -> int:
+    """How much of it has been done, counted from what is stored."""
+    if task["kind"] == "game":
+        done = store.value("select count(*) from games where result is not null and lesson is null and started >= ? and foe = json_extract(?, '$.foe')", task["at"], task["data"])
+    else:
+        done = store.value("select count(*) from attempts where at >= ? and right = 1 and source in ('own', 'theme', 'quiet') and lesson is null", task["at"])
+    done = min(done, task["target"])
+    if done != task["done"]:
+        store.set("homework", task["id"], done=done)
+    return done
+
+
+def check(store: Store, task: dict) -> Fact:
+    """Look at it once, at the start of the next lesson, and say what is true about it."""
+    done, target = progress(store, task), task["target"]
+    store.set("homework", task["id"], checked=store.stamp())
+    if task["kind"] == "game":
+        foe = EVERYONE[json.loads(task["data"])["foe"]].name
+        g = store.row("select result from games where result is not null and lesson is null and started >= ? and foe = ? order by id limit 1", task["at"], json.loads(task["data"])["foe"])
+        text = f"The homework was a game with {foe}, and you {'won it' if g['result'] == 'won' else 'lost it' if g['result'] == 'lost' else 'drew it'}." if g else f"The homework was a game with {foe}. It has not been played yet."
+    else:
+        text = f"The homework was {number(target)} positions, and you solved {'all of them' if done == target else number(done) if done else 'none yet'}."
+    return Fact("homework", "memory", text, 0, data={"done": done, "target": target})

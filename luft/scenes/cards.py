@@ -53,9 +53,10 @@ def _names(you: chess.Color, foe: str | None) -> Names:
 class Cards(Scene):
     name = "cards"
 
-    def __init__(self, room, tasks: list[Task], title: str = "Your positions"):
+    def __init__(self, room, tasks: list[Task], title: str = "Your positions", *, inside: int | None = None, quick: bool = False):
+        """`inside` is the lesson this belongs to. `quick`: one try each, to see where the student stands."""
         super().__init__(room)
-        self.tasks, self.title = tasks, title
+        self.tasks, self.title, self.inside, self.quick = tasks, title, inside, quick
         self.at, self.wrong, self.hints, self.level = 0, 0, 0, 0
         self.done, self.right = False, 0
         self.log: list[dict] = []
@@ -91,7 +92,9 @@ class Cards(Scene):
             return [Button("leave", "Done", "primary")]
         if self.done:
             return [Button("next", "Next" if self.at + 1 < len(self.tasks) else "Finish", "primary")]
-        return [Button("hint", "A hint"), Button("show", "Show me"), Button("leave", "Stop here")]
+        if self.quick:
+            return [Button("show", "I don't see it")]
+        return [Button("hint", "A hint"), Button("show", "Show me"), *([] if self.inside else [Button("leave", "Stop here")])]
 
     def extra(self) -> dict:
         return {"cards": {"title": self.title, "done": self.at, "total": len(self.tasks), "right": self.right, "log": self.log}}
@@ -111,7 +114,7 @@ class Cards(Scene):
         self.done, self.facts = False, []
         await self.room.show()
         self.room.spawn(self.room.analyst.lines(self.board.copy(), 3))
-        if first:
+        if first and not self.quick:
             await self.room.tell(Brief(act="deal", ask=None, words=30, names=self.names, now=self.board, facts=(Fact("rule", "general", "Some of these positions have something in them and some have nothing. You are not told which.", 0),),
                                        job=f"You put the first of {words.number(len(self.tasks))} positions on the board. They are to move, as in a game. Tell them the rule in your own words, briefly.",
                                        fallback=("Your move, as in a game. Some of these have something in them, some have nothing. I am not saying which.",)))
@@ -134,20 +137,21 @@ class Cards(Scene):
         clean = self.wrong == 0
         self._record(clean, ms)
         await self.room.show()
-        line = v.best[0] if v.best[0].moves[0] == v.move else Line((v.move, *v.reply.moves), None, None)
-        idea = find_idea(before, line) if v.best[0].moves[0] == v.move else None
-        past = ()
-        if task.source == "own" and task.card:
-            past = tuple(memory.similar(self.room.store, task.skill, None, 1))
-        if idea and idea.id != "quiet" and idea.gain >= 1:
-            steps = tuple(line_facts(before, Line(line.moves[: idea.ply + 2], line.cp, line.mate), self.names))
-            facts = steps[1:] or steps
+        mine = v.best[0] if v.best[0].moves[0] == v.move else Line((v.move, *v.reply.moves), v.best[0].cp, v.best[0].mate)
+        idea, there = find_idea(before, mine), find_idea(before, v.best[0])
+        past = tuple(memory.similar(self.room.store, task.skill, None, 1)) if task.source == "own" else ()
+        if idea.id != "quiet" and idea.gain >= 1:
+            steps = line_facts(before, Line(mine.moves[: idea.ply + 2], mine.cp, mine.mate), self.names)
+            facts = tuple(f for f in steps if f.id == steps[0].id or f.kind == "count")
             job = "They have found the move. Say in one or two short lines what it does, from the facts. Do not call it anything."
+        elif there.id == "quiet" or there.gain < 1:
+            facts = (Fact("quiet", "verdict", "Nothing was going on in this position. A calm move was all it needed.", 4, before.fen()),)
+            job = "They have played a sound move in a position where there was nothing to win. Tell them there was nothing to find, and that this is worth knowing too."
         else:
-            facts = (Fact("quiet", "verdict", "Nothing was going on in this position. A calm move was all it needed.", 4, before.fen()),) if task.source == "quiet" or v.idea.id == "quiet" else ()
-            job = "They have played a sound move in a position where there was nothing to win. Tell them there was nothing to find, and that this is worth knowing too." if facts else "They have played a sound move. Confirm it in a few words and go on."
-        await self.room.tell(Brief(act="solved", angle="found", facts=tuple(facts[:3]), memories=past, ask=False, words=26, lines=2, names=self.names, now=self.board, before=before, job=job,
-                                   praise="this is a position they got wrong in their own game" if task.source == "own" and clean else "", fallback=tuple(f.text for f in facts[:1]) or ("That holds.",)))
+            facts = (Fact("also", "verdict", "This move is just as good as the one the position is known for.", 4, before.fen()),)
+            job = "They have found another way that is just as good. Say so in a few words."
+        await self.room.tell(Brief(act="solved", angle="found", facts=facts, memories=past, ask=False, words=26, lines=2, names=self.names, now=self.board, before=before, job=job,
+                                   praise="this is a position they got wrong in their own game" if task.source == "own" and clean else "", fallback=(" ".join(f.text for f in facts),)))
         await self.room.show()
 
     async def _not_yet(self, v: Verdict) -> None:
@@ -157,6 +161,8 @@ class Cards(Scene):
         after.push(v.move)
         self.facts = mistake_facts(v, self.names, None)
         cues = [[CLEAR, play(self.board, v.move)], [{"do": "wait", "ms": 700}, CLEAR, place(self.board, "puzzle")]]
+        if self.quick:
+            return await self._noted(v, cues[0])
         if v.kind == "allowed" and v.reply.moves:
             answer = [f for f in self.facts if f.reveals == 4 and f.data.get("move")][:1]
             cues[0] += [{"do": "wait", "ms": 350}, play(after, v.reply.moves[0]), *draw(answer)]
@@ -168,6 +174,22 @@ class Cards(Scene):
             job = "Their move is playable but walks past something they had. First line: point at it in general words with the fact. Second line: the pieces are back, let them look again."
         await self.room.tell(Brief(act="not_yet", angle="hint", facts=facts, secret=secret, ask=None, words=26, lines=2, exactly=True, names=self.names, now=after, before=self.board, job=job,
                                    fallback=((facts[0].text if facts else "There is more in it.") + "\nLook again.",)), cues=cues)
+        await self.room.show()
+
+    async def _noted(self, v: Verdict, cue: list[dict]) -> None:
+        """In the first lesson a miss is just information. Say what happens then, and go on."""
+        after = self.board.copy()
+        after.push(v.move)
+        answer = [f for f in self.facts if f.reveals == 4 and f.data.get("move")][:1]
+        if v.kind == "allowed" and v.reply.moves:
+            cue = [*cue, {"do": "wait", "ms": 350}, play(after, v.reply.moves[0]), *draw(answer)]
+            job = "They played a move that does not work. Say what the other side does then, from the fact, without any judgement, and leave it there."
+        else:
+            cue = [*cue, {"do": "wait", "ms": 500}, place(self.board, "puzzle"), play(self.board, v.best[0].moves[0]), *draw(answer)]
+            job = "They played a quiet move and walked past something they had. Say what it was, from the fact, without any judgement, and leave it there."
+        self._record(False, None)
+        self.done = True
+        await self.room.tell(Brief(act="noted", angle="tell", facts=tuple(answer), ask=False, words=24, names=self.names, now=after, before=self.board, after=(after,), job=job, fallback=tuple(f.text for f in answer) or ("There was more in it.",)), cues=[cue])
         await self.room.show()
 
     async def _hint(self, heard: str = "") -> None:
@@ -214,7 +236,7 @@ class Cards(Scene):
 
     def _record(self, clean: bool, ms: int | None) -> None:
         t, s = self.task, self.room.store
-        s.add("attempts", at=s.stamp(), source=t.source, ref=t.ref, skill=t.skill, rating=t.rating, right=int(clean), ms=ms, hints=self.hints)
+        s.add("attempts", at=s.stamp(), source=t.source, ref=t.ref, skill=t.skill, rating=t.rating, right=int(clean), ms=ms, hints=self.hints, lesson=self.inside)
         skills.learn(s, t.skill, clean and not self.hints, t.rating or self.room.rating)
         if t.card:
             cards.answered(s, t.card, clean, self.hints)
@@ -257,6 +279,8 @@ class Cards(Scene):
 
     async def _finish(self) -> None:
         self.done = True
+        if self.inside:
+            return await self.room.pop(done=self.log)
         n = len(self.log)
         fact = Fact("score", "result", f"You solved {words.number(self.right)} of {words.number(n)} at the first try.", 0, data={"right": self.right, "total": n})
         await self.room.show()
@@ -264,10 +288,7 @@ class Cards(Scene):
         await self.room.show()
 
     async def _leave(self) -> None:
-        if len(self.room.stack) > 2:
-            await self.room.pop(done=self.log)
-        else:
-            await self.room.home()
+        await self.room.home()
 
     async def resume(self, result: dict) -> None:
         await self.room.show()

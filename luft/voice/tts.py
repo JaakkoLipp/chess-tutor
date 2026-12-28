@@ -41,7 +41,8 @@ def _v(name: str, speed: float = 1.0, mix: str = "", share: float = 0.0) -> Voic
 
 # The first voice of a blend decides the accent: names starting with "b" are British.
 VOICES: dict[str, Voice] = {
-    "maren": _v("bf_emma", 0.9, "af_heart", 0.4),
+    # A blend of a British and a lower American voice: lower than either alone would read as older, and it stays clear.
+    "maren": _v("bf_emma", 0.85, "af_kore", 0.4),
     "pekka": _v("am_santa", 0.86),
     "rosa": _v("af_bella", 1.08),
     "tomasz": _v("am_michael", 0.92),

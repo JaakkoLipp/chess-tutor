@@ -12,7 +12,7 @@ import chess
 from luft.board import words
 from luft.board.judge import judge
 from luft.board.model import Fact, Names, Verdict
-from luft.lessons import cards
+from luft.lessons import cards, level, skills
 from luft.opponents import play as opponents
 from luft.opponents.roster import EVERYONE
 from luft.scenes import talk
@@ -33,9 +33,10 @@ ENDS = {
 class Game(Scene):
     name = "game"
 
-    def __init__(self, room, foe: str, you: chess.Color, *, fen: str | None = None, lesson: int | None = None, half: bool = False):
+    def __init__(self, room, foe: str, you: chess.Color, *, fen: str | None = None, lesson: int | None = None, limit: int | None = None):
+        """`limit`: stop after that many moves by the student, for the short game in the first lesson."""
         super().__init__(room)
-        self.foe, self.you, self.fen, self.lesson, self.half = EVERYONE[foe], you, fen, lesson, half
+        self.foe, self.you, self.fen, self.lesson, self.limit = EVERYONE[foe], you, fen, lesson, limit
         self.rating = self.foe.rating or max(600, room.rating + 60)
         self.board = chess.Board(fen) if fen else chess.Board()
         self.who = Names(you, self.foe.name, self.foe.he, self.foe.him, self.foe.his)
@@ -43,8 +44,12 @@ class Game(Scene):
         self.easy: list[bool] = []
         self.stops: list[int] = []
         self.notes: list[int] = []  # rows of mistakes she has written down
+        self.curve: dict[int, int] = {}  # half move -> the student's chance to win
+        self.costly: list[int] = []  # half moves at which the student gave something away
         self.result = self.reason = None
         self.task: asyncio.Task | None = None
+        self.verdict: Verdict | None = None  # on the student's latest move
+        self.watched = 0  # how many of their moves she has looked at
         self.slower, self.paced = 1.0, False
         self.id = room.store.add("games", started=room.store.stamp(), foe=foe, foe_rating=self.rating, you=chess.COLOR_NAMES[you], start_fen=fen, lesson=lesson)
 
@@ -62,6 +67,8 @@ class Game(Scene):
         return View(self.board, self.you, chess.COLOR_NAMES[self.you] if not self.result and self.board.turn == self.you else None)
 
     def buttons(self) -> list[Button]:
+        if self.result and self.lesson:
+            return [Button("on", "Go on", "primary")]
         if self.result:
             again = [Button("start_review", "Talk it through", "primary", {"game": self.id})] if self.notes else []
             return [*again, Button("rematch", "Play again", "quiet" if again else "primary"), Button("leave", "Leave")]
@@ -104,6 +111,8 @@ class Game(Scene):
             won = None if end.winner is None else end.winner == self.you
             return await self._finish("drawn" if won is None else "won" if won else "lost", ENDS[end.termination])
         if self.board.turn == self.you:
+            if self.limit and len(self.times) >= self.limit:
+                return await self._finish("stopped", f"after {words.number(self.limit)} moves")
             self.room.spawn(self._ahead(self.board.copy()))
         else:
             self._stop()
@@ -111,7 +120,8 @@ class Game(Scene):
 
     async def _ahead(self, board: chess.Board) -> None:
         """Think while the student thinks, so that the answer to their move comes quickly."""
-        await self.room.analyst.lines(board, 3)
+        lines = await self.room.analyst.lines(board, 3)
+        self.curve[board.ply()] = round(lines[0].win)
 
     def _stop(self) -> None:
         if self.task and not self.task.done():
@@ -136,23 +146,35 @@ class Game(Scene):
         v = await judge(self.room.analyst, before, move)
         common = await moments.common(self.room.people, v, self.room.rating) if v.is_mistake else None
         settings = self.room.settings
+        self.verdict = v
+        self.curve[before.ply()], self.curve[before.ply() + 1] = round(v.win_before), round(v.win_after)
+        self.room.spawn(level.learn(self.room.store, self.room.people, before, move, self.rating))
+        if v.is_mistake:
+            skills.learn(self.room.store, v.idea.id, False, self.room.rating, 0.6)
         choice = moments.choose(v, common, setting=settings["interrupts"], stops=self.stops, mood=self.room.mood, working_on=self.room.working_on)
         async with self.room.lock:
             if self.room.top is not self or not self.board.move_stack or self.board.peek() != move:
                 return
             if choice.stop:
                 self.stops.append(before.ply())
-                return await self.room.push(Moment(self.room, v, self.who, ms=ms, usual_ms=self._usual(), game=self.id))
+                setback = bool(self.costly and before.ply() - self.costly[-1] <= 4)
+                self.costly.append(before.ply())
+                await self.room.push(Moment(self.room, v, self.who, ms=ms, usual_ms=self._usual(), game=self.id, setback=setback, share=common.here if common else None))
+                self.watched += 1
+                return
             if choice.note:
+                self.costly.append(before.ply())
                 self.notes.append(self._write_down(v, ms))
                 await self.room.note()
             elif await self._good(v):
                 await self.room.note()
             if moments.hurried(self.times, self.easy) and not self.paced:
                 await self._pace()
+            self.watched += 1
             if self.board.outcome(claim_draw=True):
                 return await self._next()
-        await self._answer()
+        if self.room.answers:
+            await self._answer()
 
     def _usual(self) -> int | None:
         long = [t for t, e in zip(self.times[:-1], self.easy[:-1], strict=True) if t and not e]
@@ -202,9 +224,13 @@ class Game(Scene):
         self._stop()
         self.result, self.reason = result, reason
         s = self.room.store
-        s.set("games", self.id, result=result, reason=reason, ended=s.stamp())
+        s.set("games", self.id, result=result, reason=reason, ended=s.stamp(), curve=[self.curve.get(i) for i in range(self.board.ply() + 1)])
         self.notes = [r["id"] for r in s.rows("select id from mistakes where game=? and solved=0 order by win_before - win_after desc", self.id)]
         cards.from_game(s, self.id)
+        if self.lesson:
+            await self.room.show()
+            return await self.room.tell(Brief(act="short_game_over", ask=False, words=18, names=self.who, now=self.board, job="The short game is over; you have seen enough. Say so in a few words, without judging it.", fallback=("That is enough. I have seen what I wanted to see.",)))
+        level.settle(s)
         won = {"won": "You won", "lost": f"{self.foe.name} won", "drawn": "The game was drawn"}[result]
         facts = [Fact("result", "result", f"{won} by {reason}." if result != "drawn" else f"{won}: {reason}.", 0, self.board.fen())]
         if self.notes:
@@ -217,8 +243,7 @@ class Game(Scene):
     # -- talk and buttons -----------------------------------------------------------------------------------------------
 
     async def on_say(self, text: str) -> None:
-        last = f"The last move was {self.board.san(self.board.peek())}." if False else "They are in the middle of a game."
-        heard = await self.room.hear(text, last, self.board)
+        heard = await self.room.hear(text, "They are in the middle of a game.", self.board)
         match heard.intent:
             case "takeback":
                 await self.on_act("takeback", {})
@@ -255,6 +280,12 @@ class Game(Scene):
                 await self._finish("lost", "resignation")
             case "rematch":
                 await self.room.go(Game(self.room, self.foe.id, not self.you))
+            case "on" if self.lesson:
+                await self.room.pop(done=[])
+            case "start_review" if self.result:
+                from luft.scenes.review import Review
+
+                await self.room.go(Review(self.room, self.id))
             case "leave":
                 self._stop()
                 await self.room.home()

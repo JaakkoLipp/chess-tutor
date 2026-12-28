@@ -10,7 +10,7 @@ import asyncio
 import chess
 
 from luft.board.model import Idea, Line, Verdict
-from luft.board.motifs import LONGEST_MATE, find_idea
+from luft.board.motifs import LONGEST_MATE, exchange, explanations, find_idea
 
 # Win chance given away, in points of 0-100. The same lines Lichess draws.
 LABELS = ((15.0, "blunder"), (10.0, "mistake"), (5.0, "inaccuracy"))
@@ -18,6 +18,7 @@ AS_GOOD = 2.0  # this close to the engine's first choice there is nothing to tea
 DECIDED = 90.0  # won or lost either way: giving away a bit of that is never a mistake
 ENOUGH = 6  # half moves a line needs before we try to explain it
 A_PIECE = 3
+CLOSE = 5.0  # a plain capture may be this much weaker than the engine's own plan and still tell the story better
 
 
 def label(before: float, after: float) -> str:
@@ -46,6 +47,31 @@ async def follow(analyst, board: chess.Board, line: Line, nodes: int | None = No
             moves.append(move)
             end.push(move)
     return Line(tuple(moves), line.cp, line.mate)
+
+
+async def plain(analyst, board: chess.Board, line: Line, nodes: int | None = None) -> Line:
+    """The same line told the way a person would play it.
+
+    Engines like to pile up pressure where simply taking would do. If a line wins something only late, or never gets round
+    to it, look for the first moment where a capture is about as good, and go on from there.
+    """
+    found = explanations(board, line)
+    if line.mate is not None or (found and (found[0].payoff <= 2 or found[0].idea.gain >= A_PIECE)):
+        return line
+    b = board.copy(stack=False)
+    for ply in range(0, min(len(line.moves), 5), 2):
+        gains = {m: exchange(b, m.to_square, b.turn, first=m.from_square) for m in b.legal_moves if b.piece_type_at(m.to_square)}
+        take = max(gains, key=gains.get, default=None)
+        if take and gains[take] >= 2 and take != line.moves[ply]:
+            other = (await analyst.lines(b, 1, nodes, only=(take,)))[0]
+            if other.win >= line.win - (CLOSE if ply else AS_GOOD):
+                other = await follow(analyst, b, other, nodes)
+                shorter = Line((*line.moves[:ply], *other.moves), other.cp, other.mate)
+                if explanations(board, shorter):
+                    return shorter
+        for move in line.moves[ply : ply + 2]:
+            b.push(move)
+    return line
 
 
 async def _play(analyst, board: chess.Board, move: chess.Move, nodes: int | None) -> tuple[Line, Line]:
@@ -87,11 +113,17 @@ async def judge(analyst, board: chess.Board, move: chess.Move, nodes: int | None
     if name in ("best", "good"):
         idea = find_idea(after, reply)
     else:
-        reply, best[0] = await follow(analyst, after, reply, nodes), await follow(analyst, board, best[0], nodes)
-        idea, chance = find_idea(after, reply), find_idea(board.copy(stack=False), best[0])
-        if chance.gain > idea.gain and idea.gain < A_PIECE:
-            idea, kind = chance, "missed"
-        elif idea.gain >= 1:
+        reply = await plain(analyst, after, await follow(analyst, after, reply, nodes), nodes)
+        best[0] = await follow(analyst, board, best[0], nodes)
+        idea = find_idea(after, reply)
+        if idea.gain < A_PIECE:
+            # Nobody punishes this with much. Perhaps the point is what the student could have had.
+            here = board.copy(stack=False)
+            own = await plain(analyst, here, best[0], nodes)
+            chance = find_idea(here, own)
+            if chance.gain > idea.gain:
+                idea, kind, best[0] = chance, "missed", own
+        if kind == "allowed" and idea.gain >= 1:
             threat = await standing_threat(analyst, board, nodes)
             if threat and _same_blow(after, reply, idea, *threat):
                 standing = threat[1]

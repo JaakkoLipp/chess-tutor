@@ -107,7 +107,7 @@ def count(store: Store, idea: str, days: int = 30) -> Memory | None:
 
 def record(store: Store, foe: str) -> Memory | None:
     """The score against one opponent."""
-    rows = store.rows("select id, result from games where foe=? and result is not null order by id", foe)
+    rows = store.rows("select id, result from games where foe=? and result in ('won', 'lost', 'drawn') order by id", foe)
     if not rows:
         return None
     won, lost = sum(r["result"] == "won" for r in rows), sum(r["result"] == "lost" for r in rows)

@@ -18,7 +18,7 @@ from luft.board.model import MATE_GAIN, VALUE, Idea, Line
 
 CHEAPEST_FIRST = (chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN, chess.KING)
 SLIDERS = (chess.BISHOP, chess.ROOK, chess.QUEEN)
-HORIZON = 9  # half moves; what an engine line does later has little to do with why its first move was strong
+HORIZON = 7  # half moves; what an engine line does later has little to do with why its first move was strong
 LONGEST_MATE = 5  # moves; a longer mate is explained by what it wins on the way
 
 # ---------------------------------------------------------------- counting
@@ -139,20 +139,31 @@ class Walk:
             after.append(self.won[last] + best_capture(self.boards[last], self.me))
         return min(after)
 
+    def cashed(self, ply: int) -> int:
+        """What the attacker is ahead when the exchange on the square of their move `ply` is over."""
+        move, answer = self.moves[ply], self.moves[ply + 1] if ply + 1 < len(self.moves) else None
+        if answer and answer.to_square == move.to_square:
+            return self.won[ply] + exchange(self.boards[ply], move.to_square, self.me, first=move.from_square)
+        return self.won[ply + 1]
+
     @cached_property
     def profit(self) -> dict[int, int]:
         """The attacker's moves after which they are safely further ahead than before, and by how much in total."""
         out: dict[int, int] = {}
         most = 0
         for ply in range(0, min(len(self.moves), HORIZON), 2):
-            kept = self.kept(ply)
-            if kept > most:
-                out[ply] = most = kept
+            safe = min(self.kept(ply), self.cashed(ply))
+            if safe > most:
+                out[ply] = most = safe
         return out
 
-    def before(self, ply: int) -> int:
+    def ahead(self, ply: int) -> int:
         """What was safely won before move `ply`."""
         return max((won for p, won in self.profit.items() if p < ply), default=0)
+
+    def soon(self, ply: int) -> int | None:
+        """The move that brings the most right now: this one, or the attacker's next."""
+        return max((p for p in self.profit if ply <= p <= ply + 2), key=self.profit.get, default=None)
 
     def falls(self, square: chess.Square, ply: int) -> int | None:
         """The move that takes the defender's piece standing on `square` after move `ply`, if that brings a profit."""
@@ -170,11 +181,18 @@ class Walk:
 
 @dataclass(frozen=True)
 class Found:
-    """An idea, the move that cashes it in, and how much a coach would like this explanation."""
+    """An idea, the move that cashes it in, what it is responsible for, and how much a coach would like the explanation."""
 
     idea: Idea
     payoff: int
+    credit: int
     weight: float
+
+
+def _found(w: Walk, weight: float, payoff: int, id_: str, ply: int, by: chess.Square, targets: tuple[chess.Square, ...], later: bool = False) -> Found:
+    """`later`: the idea wins what falls after its move, not what the move itself takes."""
+    gain = w.profit[payoff]
+    return Found(Idea(id_, ply, by, targets, gain), payoff, gain - w.ahead(ply + 1 if later else ply), weight)
 
 
 def fork_targets(board: chess.Board, square: chess.Square) -> tuple[chess.Square, ...]:
@@ -196,42 +214,46 @@ def _forks(w: Walk) -> Iterator[Found]:
         if len(targets) < 2:
             continue
         cashed = [i for t in targets if (i := w.falls(t, ply)) is not None]
-        if ply + 2 in w.profit and w.moves[ply + 1].to_square == w.moves[ply + 2].to_square == square:
-            cashed.append(ply + 2)  # nothing better than to give something up for the forking piece
+        if ply + 2 in w.profit and (w.moves[ply + 2].from_square == square or w.moves[ply + 1].to_square == w.moves[ply + 2].to_square == square):
+            cashed.append(ply + 2)  # nothing better than to give up something else
         if cashed:
-            yield Found(Idea("fork", ply, square, targets, w.profit[min(cashed)]), min(cashed), 1.0)
+            yield _found(w, 1.0, min(cashed), "fork", ply, square, targets, later=True)
 
 
 def _skewers(w: Walk) -> Iterator[Found]:
-    for ply in w.profit:
-        move, before = w.moves[ply], w.boards[ply]
-        victim = before.piece_type_at(move.to_square)
-        if ply < 2 or victim is None or before.piece_type_at(move.from_square) not in SLIDERS:
-            continue
-        step = w.moves[ply - 1]
-        if step.to_square == move.to_square or not chess.between(move.from_square, move.to_square) & chess.BB_SQUARES[step.from_square]:
-            continue
-        if VALUE[w.boards[ply - 1].piece_type_at(step.from_square)] > VALUE[victim]:
-            yield Found(Idea("skewer", ply - 2, move.from_square, (step.from_square, move.to_square), w.profit[ply]), ply, 1.2)
+    for ply in range(0, min(len(w.moves) - 2, HORIZON - 2), 2):
+        after, step = w.boards[ply + 1], w.moves[ply + 1]
+        front = step.from_square
+        for by in after.attackers(w.me, front):
+            if after.piece_type_at(by) not in SLIDERS:
+                continue
+            # What the slider sees on the same line as soon as the piece in front has left it.
+            through = w.boards[ply + 2].attacks_mask(by) & ~after.attacks_mask(by) & after.occupied_co[not w.me] & chess.ray(by, front)
+            for back in chess.scan_forward(through):
+                if VALUE[after.piece_type_at(front)] > VALUE[after.piece_type_at(back)] and w.falls(back, ply + 1) == ply + 2:
+                    yield _found(w, 1.2, ply + 2, "skewer", ply, by, (front, back), later=True)
+
+
+def _held_back(board: chess.Board, square: chess.Square, side: chess.Color) -> list[Pin]:
+    """Pinned pieces of `side` that would gladly take on `square`, but may not."""
+    if exchange(board, square, side) > 0:
+        return []
+    return [p for p in pins(board, side) if p.by != square and board.attacks_mask(p.pinned) & chess.BB_SQUARES[square]
+            and exchange(board, square, side, first=p.pinned) > 0]
 
 
 def _pins(w: Walk) -> Iterator[Found]:
     foe = not w.me
     for ply in range(0, min(len(w.moves), HORIZON), 2):
-        after, square = w.boards[ply + 1], w.moves[ply].to_square
+        after = w.boards[ply + 1]
+        payoff = w.soon(ply)
+        held = _held_back(after, w.moves[ply].to_square, foe) if payoff is not None else []
+        for pin in held:
+            yield _found(w, 1.3, payoff, "pin", ply, pin.by, (pin.pinned, pin.king))
         for pin in pins(after, foe):
-            targets = (pin.pinned, pin.king)
-            attacks = after.attacks_mask(pin.pinned) & chess.BB_SQUARES[square]
-            if attacks and square != pin.by and exchange(after, square, foe, first=pin.pinned) > 0 >= exchange(after, square, foe):
-                # The pinned piece would take the piece that just moved, but it may not.
-                payoff = next((p for p in w.profit if p >= ply), None)
-                if payoff is not None:
-                    yield Found(Idea("pin", ply, pin.by, targets, w.profit[payoff]), payoff, 1.3)
-            elif exchange(after, pin.pinned, w.me) > 0:
-                # The pinned piece itself falls, or gives itself up for the piece that pins it.
-                payoff = w.falls(pin.pinned, ply)
-                if payoff is not None:
-                    yield Found(Idea("pin", ply, pin.by, targets, w.profit[payoff]), payoff, 1.1)
+            # The pinned piece itself falls, or gives itself up for the piece that pins it.
+            if pin not in held and exchange(after, pin.pinned, w.me) > 0 and (falls := w.falls(pin.pinned, ply)) is not None:
+                yield _found(w, 1.1, falls, "pin", ply, pin.by, (pin.pinned, pin.king), later=True)
 
 
 def _loose(w: Walk) -> Iterator[Found]:
@@ -241,7 +263,7 @@ def _loose(w: Walk) -> Iterator[Found]:
         return
     alone = not start.attackers_mask(not w.me, move.to_square)
     weight = 0.5 if victim == chess.PAWN else 1.2 if alone else 0.9
-    yield Found(Idea("loose", 0, move.to_square, (move.to_square,), w.profit[0]), 0, weight)
+    yield _found(w, weight, 0, "loose", 0, move.to_square, (move.to_square,))
 
 
 def _discovered(w: Walk) -> Iterator[Found]:
@@ -259,7 +281,7 @@ def _discovered(w: Walk) -> Iterator[Found]:
                 else:
                     continue
                 if payoff is not None:
-                    yield Found(Idea("discovered", ply, by, (t,), w.profit[payoff]), payoff, 0.9)
+                    yield _found(w, 0.9, payoff, "discovered", ply, by, (t,), later=True)
 
 
 def _is_trapped(board: chess.Board, square: chess.Square) -> bool:
@@ -280,11 +302,12 @@ def _is_trapped(board: chess.Board, square: chess.Square) -> bool:
 def _trapped(w: Walk) -> Iterator[Found]:
     for ply in range(0, min(len(w.moves), HORIZON), 2):
         after = w.boards[ply + 1]
+        if after.is_check():
+            continue  # then it is the check that keeps the piece from running
         for t in chess.scan_forward(after.occupied_co[not w.me] & ~after.pawns & ~after.kings):
             payoff = w.falls(t, ply)
             if payoff is not None and not after.is_pinned(not w.me, t) and _is_trapped(after, t):
-                by = next(takers(after, t, w.me))
-                yield Found(Idea("trapped", ply, by, (t,), w.profit[payoff]), payoff, 0.8)
+                yield _found(w, 0.8, payoff, "trapped", ply, next(takers(after, t, w.me)), (t,), later=True)
 
 
 def _defender(w: Walk) -> Iterator[Found]:
@@ -297,17 +320,17 @@ def _defender(w: Walk) -> Iterator[Found]:
         before, after = w.boards[ply], w.boards[payoff]
         if before.color_at(square) != foe or exchange(before, square, w.me) > 0 or exchange(after, square, w.me) <= 0:
             continue
-        for guard in takers(before, square, foe):
+        for guard in before.attackers(foe, square):
             taken = w.moves[ply].to_square == guard
             pulled = w.moves[ply + 1].from_square == guard and w.moves[ply + 1].to_square != square
             if taken or pulled:
-                yield Found(Idea("defender", ply, w.moves[ply].to_square, (guard, square), w.profit[payoff]), payoff, 0.8)
+                yield _found(w, 0.8, payoff, "defender", ply, w.moves[ply].to_square, (guard, square), later=True)
 
 
 def _promotion(w: Walk) -> Iterator[Found]:
     for ply in w.profit:
         if w.moves[ply].promotion:
-            yield Found(Idea("promotion", ply, w.moves[ply].to_square, (w.moves[ply].to_square,), w.profit[ply]), ply, 1.0)
+            yield _found(w, 1.0, ply, "promotion", ply, w.moves[ply].to_square, (w.moves[ply].to_square,))
 
 
 def _falling(w: Walk) -> Iterator[Found]:
@@ -315,7 +338,7 @@ def _falling(w: Walk) -> Iterator[Found]:
     for ply in w.profit:
         move = w.moves[ply]
         if ply and w.boards[ply].piece_type_at(move.to_square):
-            yield Found(Idea("loose", ply, move.to_square, (move.to_square,), w.profit[ply]), ply, 0.3)
+            yield _found(w, 0.3, ply, "loose", ply, move.to_square, (move.to_square,))
 
 
 def _mates(w: Walk) -> Iterator[Found]:
@@ -323,19 +346,26 @@ def _mates(w: Walk) -> Iterator[Found]:
     end, foe = w.boards[-1], not w.me
     king, by = end.king(foe), w.moves[last].to_square
     start, first = w.boards[0], w.moves[0]
+
+    def found(weight: float, id_: str, ply: int, by: chess.Square, targets: tuple[chess.Square, ...]) -> Found:
+        return Found(Idea(id_, ply, by, targets, MATE_GAIN), last, MATE_GAIN, weight)
+
     victim = start.piece_type_at(first.to_square)
     if victim and victim != chess.PAWN and not start.attackers_mask(foe, first.to_square):
-        yield Found(Idea("loose", 0, first.to_square, (first.to_square,), MATE_GAIN), last, 8)
+        yield found(8, "loose", 0, first.to_square, (first.to_square,))
     edge, inward = (0, 1) if foe == chess.WHITE else (7, 6)
     checkers = [s for s in end.checkers() if chess.square_rank(s) == edge]
     ahead = chess.BB_KING_ATTACKS[king] & chess.BB_RANKS[inward]
     if chess.square_rank(king) == edge and checkers and not ahead & ~end.occupied_co[foe]:
         shut_in = not any(end.attackers_mask(w.me, s) for s in chess.scan_forward(ahead))
-        yield Found(Idea("backrank", last, checkers[0], (king,), MATE_GAIN), last, 9 if shut_in else 6)
+        yield found(9 if shut_in else 6, "backrank", last, checkers[0], (king,))
     for pin in pins(end, foe):
         if _would_help(end, pin):
-            yield Found(Idea("pin", last, pin.by, (pin.pinned, pin.king), MATE_GAIN), last, 7)
-    yield Found(Idea("mate", last, by, (king,), MATE_GAIN), last, 5)
+            yield found(7, "pin", last, pin.by, (pin.pinned, pin.king))
+    for ply in range(0, last, 2):
+        for pin in _held_back(w.boards[ply + 1], w.moves[ply].to_square, foe):
+            yield found(7, "pin", ply, pin.by, (pin.pinned, pin.king))
+    yield found(5, "mate", last, by, (king,))
 
 
 def _would_help(end: chess.Board, pin: Pin) -> bool:
@@ -355,13 +385,11 @@ def explanations(board: chess.Board, line: Line) -> list[Found]:
     w = Walk(board, line)
     if w.mated and (len(w.moves) + 1) // 2 <= LONGEST_MATE:
         return sorted(_mates(w), key=lambda f: -f.weight)
-    found = [f for find in (_loose, _skewers, _pins, _forks, _discovered, _trapped, _defender, _promotion, _falling) for f in find(w)]
+    finders = (_loose, _skewers, _pins, _forks, _discovered, _trapped, _defender, _promotion, _falling)
+    # A pawn that falls three moves later explains nothing.
+    found = [f for find in finders for f in find(w) if f.idea.gain >= 2 or f.payoff <= 2]
 
-    def worth(f: Found) -> float:
-        won = f.idea.gain - w.before(f.idea.ply)
-        return f.weight * min(won, 9) * 0.75 ** (f.idea.ply // 2)
-
-    return sorted(found, key=lambda f: -worth(f))
+    return sorted(found, key=lambda f: -f.weight * min(f.credit, VALUE[chess.QUEEN]) * 0.75 ** (f.idea.ply // 2))
 
 
 def payoff(board: chess.Board, line: Line, idea: Idea) -> int:

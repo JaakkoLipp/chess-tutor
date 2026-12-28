@@ -55,6 +55,8 @@ class Lobby(Scene):
     async def on_act(self, name: str, args: dict) -> bool:
         from luft.scenes.cards import Cards
         from luft.scenes.game import Game
+        from luft.scenes.lesson import Lesson
+        from luft.scenes.review import Review
 
         match name:
             case "start_game":
@@ -65,6 +67,11 @@ class Lobby(Scene):
                 await self.room.go(Game(self.room, foe, colour))
             case "start_cards":
                 await self.room.go(Cards.due(self.room))
+            case "start_lesson":
+                await self.room.go(Lesson(self.room))
+            case "start_review":
+                if self.room.store.row("select id from games where id=? and result is not null and moves != '[]'", int(args.get("game") or 0)):
+                    await self.room.go(Review(self.room, int(args["game"])))
             case "leave":
                 await self.room.home()
             case _:
