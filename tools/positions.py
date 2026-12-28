@@ -29,7 +29,7 @@ PER_SKILL, CALM = 260, 420
 async def calm(analyst: Analyst, fen: str, blunder: str) -> bool:
     b = chess.Board(fen)
     lines = await analyst.lines(b, 4, 90_000)
-    if len(lines) < 4 or abs((lines[0].cp if lines[0].cp is not None else 9999)) > 150:
+    if len(lines) < 4 or abs(lines[0].cp if lines[0].cp is not None else 9999) > 150:
         return False
     return lines[0].win - lines[3].win < 5 and find_idea(b, lines[0]).id == "quiet" and lines[0].moves[0] != chess.Move.from_uci(blunder)
 

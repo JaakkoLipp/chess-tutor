@@ -23,6 +23,8 @@ def why(text: str, ctx: claims.Context = CTX) -> list[str]:
     "Rosa moved her queen from f6 to g5.", "She moved the queen. It is loose now.", "Her knight on d4 attacks your knight on f3 and your pawn on c2.", "Your knight on f3 is attacked once and defended twice.",
     "Your bishop on c4 looks at f7.", "The pawn on f7 is defended only by the king.", "You can still castle.", "Rosa has two knights.", "It is your move.", "Her queen on g5 also hits the pawn on g2.",
     "Your king is not in check.", "If your knight takes on g5, her queen is gone.", "The queen no longer attacks your pawn on f2.",
+    "Is her queen on g5 protected? No.", "Look at e5. Your knight on f3 covers it.", "Her queen on g5 has no protection. Her rook on h8 has none either.", "Her queen does not have to take anything.",
+    "After queen to g5 your knight attacks her queen.", "After queen to g5, what does your knight see?", "Queen to g5 is the idea she had.", "You have two rooks, a queen and eight pawns.", "Seven pawns for Rosa.", "Both of her knights are defended.", "Her queen on g5, no protection on it.", "Seven pawns on her side.", "Let's look at your knight on f3. It attacks her queen.", "Her knight on d4 attacks your knight and your pawn on c2 both.", "Her knight on d4 is still there.", "Her queen on g5 is loose, and it attacks your pawn on d2.",
 ])
 def test_true_statements_pass(text):
     assert not why(text)
@@ -33,6 +35,9 @@ def test_true_statements_pass(text):
     "Your queen on g5 is attacked.", "Rosa moved her queen from f6 to h4.", "You moved the queen.", "Your bishop takes on f7 with mate.", "Her knight on d4 is pinned.", "Your king is in check.",
     "Your knight on f3 is attacked twice.", "Rosa has three knights.", "It is Rosa's move.", "You are a rook up.", "Nothing attacks her queen on g5.", "The c-file is open.",
     "He moved the queen.", "My knight takes the queen.", "Your knight can take on e5.", "Her queen has no safe square and your rook on h1 attacks it.",
+    "Your knight is on her bishop.", "Count the pawns. She's got eight.", "Eight pawns against eight.", "Fifteen pieces on the board.", "Call it level.", "I've got two rooks.", "She has two rooks and a bishop on the back rank, and a pawn on c7 that's one square from queening.", "Your knight on f3 attacks her knight on d4. Both of her knights are attacked.", "You have a pawn on a2 and one on h2, both passed.", "Your queen on d1 is a piece up.", "I count eight pawns for her.", "You have two rooks and two knights.", "Rosa has two knights and two bishops.", "I moved the queen from f6 to g5.", "I count two pawns of mine there.", "I count your material as two rooks and two bishops.", "Is her queen on g5 protected? Yes.",
+    "Her queen on g5 has no protection. Her knight on d4 has none either.", "Her queen on g5 attacks your pawn on d2 along that file.", "Her queen on g5 checks you.", "You could castle and win a piece outright.",
+    "Look at your knight on f3. It is doing no work at all.", "After queen to h6 your knight attacks her queen.", "Queen to h4 is the idea she had.", "Queen to g5 is the best move here.",
 ])
 def test_false_statements_are_caught(text):
     assert why(text), text
@@ -45,7 +50,8 @@ def test_what_nobody_can_prove_needs_a_fact(text):
 
 @pytest.mark.parametrize("text", [
     "Take your time.", "What were you hoping for?", "Say what you see before you touch anything.", "Look at the board from the other side.", "Before you let go of a piece, ask what the reply is.",
-    "Fifty years, and I still find crumbs in the set at closing.", "You can do that. It's allowed.", "Slow players win games.", "They're stuck, and so are we all.", "What does Rosa want to do next?",
+    "Fifty years, and I still find crumbs in the set at closing.", "You can do that. It's allowed.", "Slow players win games.", "They're stuck, and so are we all.", "Rosa won, and that is that.", "Count them. Attackers, defenders, and what each one is worth.", "If it still looks good, play it.", "Checks, captures, threats.", "Count the checks before you trust the move.", "The player who loses a game learns something.", "You said it is attacked. Attacked by what?",
+    "Your knight on f3 attacks her queen. You resigned, so it stands as it is.", "In chess, a pin ties a piece down.", "A piece that's attacked twice and defended once is a piece in trouble.", "What does Rosa want to do next?",
 ])
 def test_ordinary_talk_passes(text):
     assert not why(text)
@@ -104,3 +110,33 @@ def test_what_was_told_is_no_secret():
     ctx = claims.Context(ROSA, now=NOW, before=BEFORE, cited=SECRET[:2], secret=SECRET[2:])
     assert not why("It is about Rosa's queen on g5.", ctx) and not why("Who protects her queen?", ctx)
     assert any(p.kind == "leak" for p in claims.check("Your knight takes the queen.", ctx))
+
+
+def test_a_move_of_a_cited_fact_may_be_named():
+    fact = Fact("still", "danger", "Rosa's knight takes c2 is still possible, but it does not hurt you any more.", 2, NOW.fen(), data={"move": "d4c2", "before": NOW.fen()})
+    ctx = claims.Context(ROSA, now=NOW, before=BEFORE, cited=(fact,))
+    assert not why("The knight taking c2 is still there, but it does not hurt you now.", ctx)
+    assert why("The knight taking b2 is still there, but it does not hurt you now.", ctx)
+
+
+def test_what_breaks_the_check_is_a_problem(monkeypatch):
+    monkeypatch.setattr(claims._Judge, "sentence", lambda self, sentence: 1 / 0)
+    assert [p.kind for p in claims.check("Good morning.", CTX)] == ["unsupported"]
+
+
+def test_who_has_castled():
+    after = NOW.copy(stack=False)
+    after.push_san("O-O")
+    ctx = claims.Context(ROSA, now=after, before=NOW)
+    assert not why("You have not castled yet.") and why("You have castled.")
+    assert not why("You have castled.", ctx) and why("You have not castled.", ctx)
+
+
+def test_castling_is_a_move_of_the_king():
+    after = NOW.copy(stack=False)
+    after.push_san("O-O")
+    told = Fact("moved", "move", "You moved the king from e1 to g1.", 1, after.fen())
+    for cited in ((), (told,)):
+        ctx = claims.Context(ROSA, now=after, before=NOW, cited=cited)
+        assert not why("You moved the king from e1 to g1.", ctx) and not why("You castled kingside.", ctx)
+        assert why("You moved the queen from e1 to g1.", ctx)

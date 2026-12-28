@@ -30,8 +30,8 @@ async def reply(scene: Scene, heard: Heard) -> None:
             if move or not heard.mentions:
                 return await room.push(Explore(room, start, move, names, game=scene.game_id))
             why = next((m.illegal for m in heard.mentions if m.illegal), "")
-            fact = Fact("illegal", "move", f"That move is not possible: {why}." if why else "That move is not possible here.", 0, board.fen())
-            await room.tell(Brief(act="illegal", facts=(fact,), ask=None, words=26, job="They ask about a move that the rules do not allow here. Tell them why, kindly and short.", fallback=(fact.text,), **base))
+            text = compose.pick(compose.lines("illegal", why=why), room.store.recent(n=60), room.rng) if why else "That move is not possible here."
+            await room.tell(Brief(act="illegal", job="", by_hand=True, facts=(Fact("illegal", "move", text, 0, board.fen()),), fallback=(text,), **base))
         case "question":
             entries = glossary.find(heard.text)
             facts = tuple(Fact(e.id, "general", e.text) for e in entries) or tuple(position_facts(board, names)[:4])
@@ -66,7 +66,7 @@ def _which(scene: Scene, heard: Heard) -> tuple[chess.Board, chess.Move | None]:
     looking_back = any(w in heard.text.lower() for w in ("instead", "should i have", "could i have", "had i", "would have", "had played", "why didn't", "not have"))
     for board in ([past, now] if looking_back else [now, past]):
         for m in heard.mentions:
-            for move in (m.own_moves if board.turn == you else m.foe_moves):
+            for move in (*m.own_moves, *m.foe_moves):
                 if move in board.legal_moves:
                     return board, move
     return now, None

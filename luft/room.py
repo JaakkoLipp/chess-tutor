@@ -230,8 +230,7 @@ class Room:
         """Understand the student. Moves are found by code, the rest by the language model."""
         await self.look("listening", True)
         heard = await listen(self.llm, text, context)
-        for b in boards:
-            heard.mentions += words.read_moves(text, b)
+        heard.mentions = words.moves_in(text, boards, self.top.names)
         if heard.mood in ("frustrated", "tired", "amused", "unsure"):
             self.mood = heard.mood
         elif self.mood != "calm" and heard.mood in ("calm", "curious", "pleased"):

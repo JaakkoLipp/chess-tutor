@@ -197,7 +197,7 @@
       </div>
     </div>
     <div class="answer">
-      {#if game && over && room?.scene !== 'review'}<Result {game} />{/if}
+      {#if game && over && room?.scene === 'game' && game.result !== 'stopped'}<Result {game} />{/if}
       <Reply {desk} />
     </div>
   </div>

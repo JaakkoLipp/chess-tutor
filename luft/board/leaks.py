@@ -75,6 +75,8 @@ def _named(text: str, names: Names) -> set[tuple[chess.Color | None, int]]:
 def _tells(sentence: str, board: chess.Board, move: chess.Move, names: Names) -> bool:
     """Is this move named, in any wording? 'Can she take it?' is no more than a question; 'can the knight take it?' is the answer."""
     kind = board.piece_type_at(move.from_square)
+    if kind == chess.PAWN and re.search(rf"(?<!\w)(?:[a-h]x)?{chess.square_name(move.to_square)}(?:=\w)?[+#]", sentence):  # "e6+": only a pawn move is written like that
+        return True
     for m in words.read_moves(sentence, board, names):
         said = sentence[slice(*m.span)]
         by_name = kind in {k for _, k in _named(plain(said, names), names)} or re.search(r"\b[KQRBN][a-hx1-8]|[a-h]x[a-h]|[a-h][1-8][+#=]|[O0]-[O0]|[Cc]astl", sentence)

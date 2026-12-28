@@ -119,21 +119,28 @@ class Moment(Scene):
             return View(self.scene_board, self.who.you, you if self.missed else foe, "game", "Tell me, or play it." if self.missed else f"Tell me, or move {self.who.foe}'s piece to show me.")
         return View(self.after, self.who.you)
 
+    @property
+    def later(self) -> bool:
+        """They talk about it after the game; there is no move to keep any more."""
+        return self.source == "review"
+
     def buttons(self) -> list[Button]:
+        again, keep = ("Let me try again", "Next") if self.later else ("Take it back", "Keep my move")
+        on = "Go on" if self.later else "Play on"
         match self.stage:
             case "ask" | "probe" | "split":
-                return [Button("takeback", "Take it back"), Button("play_on", "Keep my move")]
+                return [Button("takeback", again), Button("play_on", keep)]
             case "why":
-                return [Button("play_on", "Play on", "primary")]
+                return [Button("play_on", on, "primary")]
             case "then":
-                return [Button("show", "Show me") if self.then.tries else Button("hint", "A hint"), Button("play_on", "Play on")]
+                return [Button("show", "Show me") if self.then.tries else Button("hint", "A hint"), Button("play_on", on)]
             case "simple":
                 return [Button("hint", "A hint"), Button("back", "Back to my position", "primary")]
             case "retry":
-                return [*([Button("show", "Show me")] if self.tries >= 2 or self.told else []), Button("play_on", "Keep the old move")]
+                return [*([Button("show", "Show me")] if self.tries >= 2 or self.told else []), Button("play_on", keep if self.later else "Keep the old move")]
         more = Button("hint", "Another hint", "primary") if self.level < 3 else Button("show", "Show me", "primary")
         easier = [Button("simpler", "Fewer pieces")] if self.level >= 2 and not self.simple_done and self.v.idea.id != "quiet" else []
-        return [more, *easier, Button("takeback", "Take it back"), Button("play_on", "Keep my move")]
+        return [more, *easier, Button("takeback", again), Button("play_on", keep)]
 
     # -- the question ---------------------------------------------------------------------------------------------------
 
@@ -642,7 +649,7 @@ class Moment(Scene):
                 await self._then_show()
             case "play_on":
                 self.new, self.solved = None, False
-                await self._tell("resume", "chat", "", by_hand=True, fallback=self._lines("resume"), cues=[[CLEAR]])
+                await self._tell("resume", "chat", "", by_hand=True, fallback=self._lines("leave_it" if self.later else "resume"), cues=[[CLEAR]])
                 await self._done()
             case "hint":
                 await (self._nudge(None) if self.stage == "retry" else self._hint(None))

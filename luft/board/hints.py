@@ -36,11 +36,11 @@ IDEA: dict[str, tuple[str, ...]] = {
         "!now|After one move to prepare it, {a_piece} attacks two things at once.",
     ),
     "pin": (
-        "guard standing|{One} looks like a protector, but it may not move: {Vs} king stands behind it.",
-        "guard !standing|{One} will look like a protector, but it may not move then, because {Vs} king is behind it.",
-        "!guard standing|{One} is not free to move, because {Vs} king stands behind it.",
+        "guard standing|{One} looks like a protector, but it may not leave its line: {Vs} king stands behind it.",
+        "guard !standing|{One} will look like a protector, but it may not leave its line then, because {Vs} king is behind it.",
+        "!guard standing|{One} is tied to its line, because {Vs} king stands behind it.",
         "!guard !standing now|{One} stands on one line with {Vs} king, and {a_move} can make use of that.",
-        "!guard !standing !now|{One} can be tied to {Vs} king, so that it is no longer free to move.",
+        "!guard !standing !now|{One} can be tied to {Vs} king, so that it may no longer leave its line.",
     ),
     "skewer": (
         "king now|{Vs_} king and {another} stand on one line, and the king is in front.",

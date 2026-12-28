@@ -258,6 +258,8 @@ LINES: dict[str, tuple[str, ...]] = {
         "Where did you feel the game slip or tilt, one way or the other?",
         "Which moment is still in your head?",
     ),
+    "leave_it": ("Then we leave that one.", "It stays in the notebook. You will meet it again.", "Another day, then.", "We can come back to it.", "Fine, it will keep."),
+    "illegal": ("That move is not possible: {why}.", "The rules say no: {why}.", "It would be nice, but it is not allowed: {why}.", "That one does not work, by the rules: {why}."),
     "mine_too": ("That is one of mine too.", "We stopped at the same place, you and I.", "That one is in my notes as well.", "I have a cross next to that one. Come.", "Then we start there. I had it on my list."),
     "others": ("I stopped somewhere else. Come and look.", "Mine is another one.", "My pencil was on a different move.", "Keep that. I will show you where I stopped.", "I have a different one. Look at this."),
     "review_end": ("That is enough for one game.", "So much for that one.", "Into the folder with it.", "That game has told us what it had to tell.", "Enough. The board would like a rest.", "That was the last one I had.", "And with that I put the pencil down."),

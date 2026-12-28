@@ -41,7 +41,8 @@ _JUDGES = re.compile(
     rf"\b(?:not|nothing|never|\w+n't) (?:(?:that|so|too|very|really|all|half|quite|as|exactly) )*({_WORTH}|a disaster|the end of the world)\b"
     r"|\b(?:it|that|this|one|move|position|idea|plan|you|king|queen|rook|bishop|knight|pawn|everything|all)(?:'s|'re| is| are| was| were| looks?| stands?| seems?) "
     rf"(?:(?:a|an|quite|very|really|perfectly|just|still|all|pretty|now|more or less|much|far|little|bit) )*({_WORTH})\b"
-    r"|\bno (harm|danger|problem|disaster|tragedy)\b|\b(can live with)\b|\bthe (right|wrong|best|worst|better) (?:move|idea|plan|choice)\b", re.I)
+    r"|\bno (harm|danger|problem|disaster|tragedy)\b|\b(can live with)\b|\bthe (right|wrong|best|worst|better) (?:move|idea|plan|choice)\b"
+    r"|\b(good|bad|better|worse|best|worst|winning|losing|lost|equal|strong|weak) (?:position|game|side|chances|shape|square|spot)\b", re.I)
 # Neither can it know what does not matter. "The queens can wait" is a false trail when a queen is what this is about.
 _WAVES = re.compile(
     r"\b(?:can|may|could) wait\b|\bforget (?:about )?(?:the|your|that|it|his|her|them|those)\b|\bnever mind\b|\bignore\b|\bleave (?:the|your|that|his|her) \w+ (?:alone|be|out)\b"

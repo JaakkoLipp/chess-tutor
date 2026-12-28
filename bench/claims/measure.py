@@ -21,7 +21,7 @@ from positions import Spot, spots
 from luft.board import claims
 from luft.board.model import Fact, Names
 
-ALL = {s.id: s for s in spots(0, 160)}
+ALL = {s.id: s for s in spots(0, 240)}
 START = claims.Context(names=Names(chess.WHITE, "Rosa", "she", "her", "her"), now=chess.Board())
 
 

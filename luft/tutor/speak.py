@@ -35,6 +35,25 @@ MOODS = {
     "pleased": "They are pleased. Do not add praise; share the moment with one dry word if it fits.",
 }
 
+# "After that your queen is lost" is about a position that is not on the board, so the board cannot confirm it. Such a
+# sentence may only say what the facts say already.
+_LATER = re.compile(r"\b(?:after (?:that|this|which|it|the|your|his|her|their|[a-z]+ (?:takes|to|goes))|then|once|if|when|as soon as|next move|in the end|sooner or later|soon|will|would)\b|'(?:ll|d)\b", re.I)
+_ABOUT_CHESS = re.compile(r"\b(?:kings?|queens?|rooks?|bishops?|knights?|pawns?|pieces?|[a-h][1-8]|castl\w+|mate|check|(?:he|she|they|you) can|position|exchange)\b", re.I)
+
+
+def beyond_the_board(text: str, facts: list[str]) -> str | None:
+    """The first sentence that looks ahead and says something the facts do not say."""
+    given = {w[:4] for f in facts for w in style.template(f)} | {w[:4] for w in style._DULL}
+    squares = set(re.findall(r"\b[a-h][1-8]\b", " ".join(facts)))
+    for sentence in re.split(r"(?<=[.!?;:])\s+", text):
+        if sentence.endswith("?") or not (_LATER.search(sentence) and _ABOUT_CHESS.search(sentence)):
+            continue
+        rest = [w for w in style.template(_LATER.sub(" ", sentence)) if w[:4] not in given and not w.startswith("<")]
+        if rest or set(re.findall(r"\b[a-h][1-8]\b", sentence)) - squares:
+            return sentence
+    return None
+
+
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["lines"],
     "properties": {"lines": {"type": "array", "items": {
@@ -178,6 +197,8 @@ class Writer:
             problems = self._claims(text, self._context(b, i, last=0 < i == len(lines) - 1))
             given = [f.text for f in (*b.facts, *b.steps, *b.known)]
             problems += memory.check(text, list(b.memories), b.names.foe, f"{b.heard} {told}", " ".join(given))
+            if b.act != "close" and (ahead := beyond_the_board(text, given)):  # a closing habit is advice, not a claim
+                problems.append(f'"{ahead}" is about a position that is not on the board yet; say only what the facts say about it, or ask')
             questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
             problems += style.check(text, seen, bool(b.praise), questions, b.words, given)
             if b.forbid and (hit := re.search(b.forbid, text, re.I)):

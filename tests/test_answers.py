@@ -31,8 +31,9 @@ def verdict(fen: str, move: str, reply: str) -> Verdict:
 def judge(v: Verdict, text: str, **how) -> answers.Answer:
     after = v.board.copy()
     after.push(v.move)
-    heard = Heard(text, "answers", problem=text, mentions=words.read_moves(text, after) + words.read_moves(text, v.board))
-    return asyncio.run(answers.assess(Silent(), v, heard, [], names=Names(v.board.turn, "Tomasz", "he", "him", "his"), **how))
+    names = Names(v.board.turn, "Tomasz", "he", "him", "his")
+    heard = Heard(text, "answers", problem=text, mentions=words.moves_in(text, (after, v.board), names))
+    return asyncio.run(answers.assess(Silent(), v, heard, [], names=names, **how))
 
 
 BISHOP = verdict("r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11", "c3d5", "e7e5")

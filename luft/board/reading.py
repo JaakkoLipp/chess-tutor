@@ -30,11 +30,21 @@ _LETTER = {"K": "king", "Q": "queen", "R": "rook", "B": "bishop", "N": "knight"}
 _SAN = re.compile(r"(?<![\w-])([KQRBN])([a-h]?[1-8]?)(x?)([a-h][1-8])([+#]?)(?!\w)")
 _COVER = r"(?:protection|defen[cs]e|defenders?|protectors?|guards?|cover|support|backup|back-up|bodyguards?|friends?|help|helpers?|company)"
 _ENDING = {"es": "es", "s": "es", "ing": "ing", "ed": "ed"}  # give, gives, giving, gived
-_KIND = r"(?:pawn|knight|bishop|rook|queen|king|piece)"
 _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), new) for p, new in (
     (r"\b(he|she|it|who)'s got\b", r"\1 has"), (r"\b(\w+)'d (?=(?!need|feed|heed|speed|proceed)(?:\w+ed|taken|gone|seen|been|won|lost|left|given|brought)\b)", r"\1 had "),
     (r"\b(wants?|wanted) ((?:that|her|his|your|the|their|foe's) (?:\w+ )?(?:pawn|knight|bishop|rook|queen|king)) on (?=[a-h][1-8]\b)", r"\1 \2 to "),
-    (r"\blooks after\b", "defends"), (r"\blooking after\b", "defending"), (r"\bplay it\b(?! (?:to|on|at|from)\b)", "do that"), (r"\b(?:sits?|stands?|is|are) with none either\b", "has none either"),
+    (r"\bi (?:can |now )?count (\w+ \w+)(?: on the board| left| still)* for (?:him|her|them|foe)\b", r"foe has \1"), (r"\bi (?:can |now )?count (\w+ \w+)(?: on the board| left| still)* for you\b", r"you have \1"),
+    (r"(?:^|(?<=[.,;:] ))((?:a|one|two|three|four|five|six|seven|eight) (?:pawn|knight|bishop|rook|queen|piece)s?) for (you|foe|black|white)\b", r"\2 have \1"),
+    (r"\b(foe|he|she|black|white) gets (?=your (?:\w+ )?(?:pawn|knight|bishop|rook|queen)\b)", r"\1 takes "), (r"\byou get (?=(?:foe's|her|his) (?:\w+ )?(?:pawn|knight|bishop|rook|queen)\b)", "you take "),
+    (r"\b(foe|he|she) gets (a|the|his|her) (knight|bishop|rook|queen) (?:to|on) (?=[a-h][1-8]\b)", r"\1 plays \2 \3 to "), (r"\b(?:attacked|defended|protected|guarded|covered) by (?:what|whom)\b", "by what"),
+    (r"\b((?:pawn|knight|bishop|rook|queen|king)(?: on [a-h][1-8])?) is (?:still |just )*(?:sitting |standing )?there\b(?=[.,;!]| and\b| but\b|$)", r"\1 stands there"),
+    (r"(?<!have )(?<!has )\b(no|one|two|three|four|five|six|seven|eight) (pawns?|knights?|bishops?|rooks?|queens?|pieces) on your side\b(?! of)", r"you have \1 \2"),
+    (r"(?<!have )(?<!has )\b(no|one|two|three|four|five|six|seven|eight) (pawns?|knights?|bishops?|rooks?|queens?|pieces) on (?:her|his|their|foe's) side\b(?! of)", r"foe has \1 \2"),
+    (r"\btakes aim[ @]at\b", "looks at"), (r"\blet(?:'s| us) (?=(?:look|count|see|find|check|compare|start|go back|name|follow)\b)", ""), (r"\bwatches over\b", "covers"), (r"\bwatching over\b", "covering"),
+    (r"\b(nothing|nobody) is (cover|protect|defend|guard|attack)ing\b(?=[^.,;!?]* any ?more)", r"\1 \2s"),
+    (r"\b(no|one|two|three|four|five|six|seven|eight) squares? for (your|foe's|her|his) (king|queen|rook|bishop|knight|pawn)\b", r"\2 \3 has \1 squares"),
+    (r"\bnothing of yours\b", "none of your pieces"), (r", no protection on (?:it|her|him)\b", " is undefended"),
+    (r"\bi count your material as\b", "you have"), (r"\bi count (?:his|her|their|foe's) material as\b", "foe has"), (r"\bis off (?=[a-h][1-8]\b)", "is no-longer on "), (r"\blooks after\b", "defends"), (r"\blooking after\b", "defending"), (r"\bplay it\b(?! (?:to|on|at|from)\b)", "do that"), (r"\b(?:sits?|stands?|is|are) with none either\b", "has none either"),
     # contractions
     (r"\bcannot\b|\bcan't\b", "can not"), (r"\bwon't\b", "will not"), (r"n't\b", " not"), (r"'re\b", " are"), (r"'ve\b", " have"), (r"'ll\b", " will"),
     (r"\bi'm\b", "i am"), (r"\blet's\b", "let us"), (r"'d\b", " would"),
@@ -191,7 +201,7 @@ _LINES = {"file": "file", "column": "file", "rank": "rank", "row": "rank", "diag
 _PLAIN = word_set("""quite rather really simply just merely right straight directly quietly calmly happily neatly nicely patiently plainly clearly obviously certainly surely actually indeed also too again already still now then here there
     all very so well even perhaps maybe though however after-all gently politely boldly proudly firmly comfortably stubbornly bravely sadly exactly precisely once-more this-time immediately instantly soon next first finally anyway
     somehow yes no-doubt always tonight today at-last after-that afterwards before-now away up down over out back in off along around across right-there anywhere apparently squarely fully cheerfully openly loudly
-    nakedly truly properly together either yet meanwhile idly peacefully innocently quite dangerously awkwardly outright""")
+    nakedly truly properly together either yet meanwhile idly peacefully innocently quite dangerously awkwardly outright itself""")
 _MOOD_ADJECTIVES = word_set("""poor little big old brave lonely lone good nice fine busy quiet lazy proud active strong whole own very last next first extra dear famous curious mighty small tall patient tired eager
     important interesting handsome naughty cheeky same other remaining spare humble noble angry nosy idle greedy hungry sleepy bold solitary sole particular certain single second third new main faithful key stray far distant nearby entire""")
 _LEADS = word_set("""yes no well right so and but now then careful easy mm mmm hm hmm ah oh ok okay sure look see listen anyway still first second third also perhaps maybe though however meanwhile again there here all fine good true
@@ -209,7 +219,7 @@ _TOKEN = re.compile(r"[a-h][1-8](?![\w@])|[a-z]+(?:[-@'][a-z0-9]+)*|\d+|[^\s\w]"
 
 # A clause without any of these says nothing about the board, whatever else it says.
 CHESS_WORDS = re.compile(r"""\b(?:pawn|knight|bishop|rook|queen|king|[a-h][1-8]|[a-h]-(?:file|pawn|rook)|back-rank|diagonal|attack|defend|undefended|protect|hanging|pinned|pin|pins|fork|skewer|mate|mated|mates|check-g|with-check|with-mate|mate-in|in\ check|a\ check|checks|
-    captur|castl|material|stalemate|enough\ to\ (?:win|finish|mate)|(?:more|fewer|as\ many|less)\ (?:\w+\ )?(?:pieces|men)|(?:minor|heavy|major)\ pieces?|(?:one|two|three|four)\ squares?|(?:my|our)\ (?:\w+\ )?(?:pieces?|men|position)|(?:both|all|are)\ (?:mine|ours)|nothing\ (?:\w+\ )?(?:to|can|could|will)\ (?:take|attack|reach|defend|hit|guard)|promot|recaptur|no-squares|free-squares|for-free|attacker|en\ passant|exchange\ up|exchange\ down|unguarded|kingside|queenside|loose|threat|discovered|trapped|loses\ a|wins\ a)""", re.X)
+    captur|castl|material|stalemate|enough\ to\ (?:win|finish|mate)|(?:more|fewer|as\ many|less)\ (?:\w+\ )?(?:pieces|men)|(?:minor|heavy|major)\ pieces?|(?:one|two|three|four)\ squares?|(?:my|our)\ (?:\w+\ )?(?:pieces?|men|position)|(?:both|all|are)\ (?:mine|ours)|nothing\ (?:\w+\ )?(?:to|can|could|will)\ (?:take|attack|reach|defend|hit|guard)|promot|recaptur|no-squares|free-squares|for-free|attacker|en\ passant|exchange\ up|exchange\ down|unguarded|kingside|queenside|loose|threat|discovered|trapped|(?:loses|wins)\ an?\ (?!game|match|bet))""", re.X)
 _WEAK = re.compile(r"^(?:\w+ ){0,2}?(?:it|that|this|you|foe|she|he|they|white|black|which)\b.{0,12}\b(?:is|are|be|falls|drops|hangs|hang|wins|loses|goes|dies)\b.{0,14}\b(?:free|safe|lost|stuck|open|winning|losing|better|worse|in trouble|in danger|finished|busted|doomed|next|gone|equal|even|toast|dead|won|ahead|behind)\b|\b(?:falls|drops off|hangs)\b")
 
 
@@ -218,15 +228,16 @@ _MAN = r"(?:pawn|knight|bishop|rook|queen|piece|exchange)"
 # Counts, comparisons and places: "four against four", "a rook worse off", "call it level", "one step from the last rank".
 _COUNTS = re.compile(rf"""\b(?:{_N}\ (?:\w+\ )?(?:against|versus|vs)\ (?:\w+\ )?{_N}|{_N}\ (?:\w+\ )?(?:apiece|each|a\ side|per\ side)|{_N}\ (?:\w+\ )?(?:pieces|men)\ (?:on|left|are|each)
     |(?:a|an|{_N})\ (?:\w+\ )?{_MAN}s?\ (?:up|down|ahead|behind|worse|better|less|short|more)|have\ (?:{_N}|both|all|my)\ (?:\w+\ )?{_MAN}s?
+    |{_MAN}s?\ of\ (?:mine|ours)|{_N}\ of\ them\ (?:on|left|is|are|will)|pieces\ (?:\w+\ ){{0,4}}(?:is|are)\ {_N}
     |(?:nearly|almost|roughly|about|call\ it|board\ is|game\ is|position\ is|things\ are|it\ is|all)\ (?:level|equal|balanced|even$)
     |(?:starting|home|good|bad|better|best|strong|weak|right|wrong)\ squares?|steps?\ (?:away\ )?from|(?:white|black|foe)'s\ (?:is|are))\b""", re.X)
 # Gains, and what is said of a line: "win a piece", "her seventh rank is bare", "looks down the open file".
-_GAINS = re.compile(rf"\b(?:(?:win|lose|drop) (?:a|an|the|{_N}) (?:\w+ )?{_MAN}|(?:ranks?|files?) (?:is|are|was|has|stays?|belongs?)\b|(?:is|are|on|from|along|down|up) (?:\w+ ){{1,3}}(?:rank|file)s?\b)")
+_GAINS = re.compile(rf"\b(?:squares? that (?:is|are|was|were)\b|fortress|both (?:of them )?(?:are )?(?:passed|isolated|doubled|weak|strong|safe|stuck|free|gone)\b|(?:win|lose|drop) (?:a|an|the|{_N}) (?:\w+ )?{_MAN}|(?:ranks?|files?) (?:is|are|was|has|stays?|belongs?)\b|(?:is|are|on|from|along|down|up) (?:\w+ ){{1,3}}(?:rank|file)s?\b)")
 # Something about 'it': about a piece, if one was named. What people say of anything is small talk.
 _ABOUT_IT = re.compile(r"^(?:(?:now|well|still|then|yes|no|otherwise|usually|mostly|often|sometimes|maybe|perhaps) )?(?:(?:it|they|(?:that|this) (?:one|thing|piece)) (?!this|us|his|its|as|always|yes)(?:is|are|was|were|has|have|had|do|did|will|would|can|could|should|must|may|might|just|never|\w+s|\w+ed)\b|(?:nothing|nobody)\b.*\b(?:it|them)\b)")
 _SMALL_TALK = re.compile(r"""^(?:\w+\ )?(?:it|they)\ (?:(?:will|can|may|might|does|do|did|would|always|often|usually|sometimes|still|just|only|never|really|is|was|not)\ )*(?:happens?|matters?|helps?|depends?|sounds?|feels?|comes?\ (?:up|back|later|soon|again)
-    |takes?\ (?:a\ (?:moment|minute|while|second|lifetime)|some|time|practice|years|longer)|worth\ (?:a\ (?:look|moment|minute|thought|second)|your\ time|asking|checking|knowing|remembering|seeing|noticing|looking)|(?:easy|hard|easily)\ (?:to\ )?(?:miss|see|forget|overlook|spot|missed|overlooked)
-    |natural|normal|common|human|tempting|there$|(?:that|this|so)$|up\ to\ you|a\ (?:\w+\ )?(?:question|thought|habit|start|lesson|detail)|your\ (?:choice|decision|call|idea)|the\ same\ (?:idea|pattern|question|thing|story))\b""", re.X)
+    |takes?\ (?:(?:me|you|us)\ )?(?:a\ (?:moment|minute|while|second|lifetime)|some|time|practice|years|longer)|worth\ (?:a\ (?:look|moment|minute|thought|second)|your\ time|asking|checking|knowing|remembering|seeing|noticing|looking)|(?:easy|hard|easily)\ (?:to\ )?(?:miss|see|forget|overlook|spot|missed|overlooked)
+    |natural|normal|common|human|tempting|there$|(?:that|this|so)|up\ to\ you|a\ (?:\w+\ )?(?:question|thought|habit|start|lesson|detail)|your\ (?:choice|decision|call|idea)|the\ same\ (?:idea|pattern|question|thing|story))\b""", re.X)
 _PRAISE = re.compile(r"\b(?:good|bad|fine|great|strong|weak|better|best|worst|useless|useful|dangerous|active|passive)\b")
 
 
@@ -394,6 +405,8 @@ class _Reader:
     def say(self, what: str, a: Iterable[Thing] = (), b: Iterable[Thing] = (), **how) -> None:
         a, b = tuple(a), tuple(b)
         if a and a[0].sort == "tutor" and a[0].words != "my":  # "I will wait", "so are we all"; "I would take it" is advice
+            if what == "event" and how.get("when") == "past" and {"to", "with", "from"} & how.get("more", {}).keys():
+                raise _Unread
             if what != "event" or not (b and b[0].sort in ("piece", "one") or {"to", "with"} & how.get("more", {}).keys()):
                 if what in _RELATIONS or what in ("number", "balance", "trade", "squares"):
                     raise _Unread
@@ -616,10 +629,10 @@ class _Reader:
             return self.aside()
         if self.ended() or (self.w in _LINKS and not self.predicative(self.i)):
             if who[0].sort != "tutor":  # "Attackers, defenders, and what each one is worth." names nobody
-                self.named(t for t in who if not (t.general and not any(x[0] == "state" for x in t.near)))
+                self.named(t for t in who if not (t.general and t.number is None and t.where == chess.BB_ALL and not any(x[0] == "state" for x in t.near)))
             self.topic = who
             return True
-        if all(t.general for t in who) and self.in_general():
+        if all(t.general and t.where == chess.BB_ALL for t in who) and self.in_general():
             return True
         if self.w in _CONDITIONS or self.w in ("because", "and", "or", "like", "again"):
             self.named(who)
@@ -630,7 +643,10 @@ class _Reader:
             self.topic = who
             # "queen to e8 is check" says something about the move, "queen to f3 is the idea you had" does not
             if self.predicative(self.i) and not self.attempt(lambda: self.predicate((Thing("this", words="that"),)) or self.closing()):
-                return self.aside(_VERDICT)
+                i = self.i
+                self.aside(_VERDICT)
+                if self.claims and not {"possible", "legal", "allowed", "available", "option"} & set(self.t[i:self.i]):
+                    self.claims[-1] = replace(self.claims[-1], more=self.claims[-1].more | {"named": True})
             return True
         i = self.i
         if self.phrase(*_DOES_IT) and self.closing():
@@ -691,7 +707,7 @@ class _Reader:
             elif thing.sort in ("piece", "one") or thing.words == "my":
                 if not (thing.general and (asked or not self.told)):
                     self.claims.append(Claim("exists", (thing,), no=thing.number == 0, more=({"seen": True} if self.recalled else {}) | ({"asked": True} if asked else {})))
-            elif thing.sort == "idea" and thing.words != "mistake":
+            elif thing.sort == "idea" and thing.words != "mistake" and not (thing.number is None and self.t[self.i - 1] in ("checks", "captures", "threats")):  # not "count the checks"
                 self.say("idea", (thing,))
 
     def no_subject(self) -> bool:
@@ -755,7 +771,7 @@ class _Reader:
             if self.ended():
                 self.named(who)
                 return True
-            if all(t.general for t in who) and self.in_general():
+            if all(t.general and t.where == chess.BB_ALL for t in who) and self.in_general():
                 return True
             if len(who) == 1 and who[0].sort in ("piece", "one") and self.attempt(lambda: self.moving(who, "if")):  # "after queen to g4"
                 return True
@@ -886,7 +902,8 @@ class _Reader:
             return self.loosely()
         if self.w == "there" and self.at(1) in _BE:
             return self.there() if sure else self.only_named(self.there)
-        who = self.things(objects=True)
+        both = self.attempt(lambda: (t := self.things()) and len(t) > 1 and self.predicative(self.i) and t)  # "I see your rook and your queen are ..."
+        who = both or self.things(objects=True)
         if not who:
             if _about_board(self.t[self.i]):
                 raise _Unread
@@ -1323,6 +1340,7 @@ class _Reader:
                 elif any(f == "part" for _, f in _VERB.get(self.at(k), ())) and self.at(k) not in PIECE and self.at(k) != "castled" or self.at(k) in ("been", "become"):
                     when = "could have" if when in ("can", "will", "should") else "past"
                 elif self.at(k) == "castled":
+                    no = no or any(self.at(j) in ("not", "never") for j in range(1, k))
                     self.i += k + 1
                     self.say("castled", who, no=no)
                     return self.wing()
@@ -1391,6 +1409,7 @@ class _Reader:
             self.i += 1
             return self.clause()
         if w == "where" and who[0].sort == "square":  # "a5 is where the trouble is"
+            self.named(who)
             return self.aside() and None
         if "part" in verbs and w not in ("free",) and not (w in _STATES and _STATES[w] in ("in check", "mated", "gone")):
             self.i += 1
@@ -1561,6 +1580,7 @@ class _Reader:
                 raise _Unread
             for _, state in (x for x in b.near if x[0] == "state"):
                 self.say("state", who, no=no, when=when, more={"state": state})
+            self.eat("there", "here")
             return self.named(who)
         if a.sort in ("it", "this") and all(x.sort in ("piece", "one") for x in named) and not no:
             if self.w in ("that", "who", "which") and self.at(1) in ("does", "did", "can", "is", "has"):
@@ -1647,6 +1667,15 @@ class _Reader:
             if self.eat("for", "against") and (theirs := self.amount()):
                 self.trailing()
                 return self.say("balance", who, no=no, when=when, more={"diff": {k: mine.get(k, 0) - theirs.get(k, 0) for k in {*mine, *theirs}}})
+            self.trailing()
+            if len(mine) > 1 and (self.ended() or self.w in _LINKS):  # "two rooks and a queen": each of them
+                for kind, n in mine.items():
+                    kinds = frozenset({kind}) if kind else ANY
+                    if n > 1:
+                        self.say("number", who, n=n, when=when, more={"kinds": kinds})
+                    else:
+                        self.say("exists", (Thing("piece", who[0].colour, kinds, some=True, words=f"a {chess.piece_name(kind) if kind else 'piece'}"),), no=no, when=when)
+                return
             self.i = i
         if side and self.w in _NUMBER and self.at(1) in PIECE and self.at(1) not in ("attacker", "attackers", "defender", "defenders"):
             n, kinds = _NUMBER[self.w], PIECE[self.at(1)]
@@ -1900,6 +1929,7 @@ class _Reader:
         if not whom:
             raise _Unread
         more: dict = {}
+        self.eat("both")  # "attacks the knight and the rook both"
         self.along()
         if self.w in ("through",) and (between := self.attempt(lambda: self.eat("through") and self.things(objects=True))):
             more["through"] = between

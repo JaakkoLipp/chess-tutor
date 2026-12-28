@@ -1,6 +1,7 @@
 import pytest
 
 from luft.tutor import style
+from luft.tutor.speak import beyond_the_board
 
 
 @pytest.mark.parametrize("line", [
@@ -44,3 +45,16 @@ def test_no_verdicts_of_her_own(text):
 ])
 def test_questions_and_facts_may_judge(text, facts):
     assert not [p for p in style.check(text, [], facts=facts) if "verdict" in p or "does not matter" in p]
+
+
+FACTS = ["Tomasz's queen takes your bishop on e5, check. You cannot recapture.", "After that you have a bishop less."]
+
+
+@pytest.mark.parametrize("text", ["After that your queen is lost.", "If you give check on d8, he can put a pawn in between.", "After rook to d8 his king runs to f8.", "Then his king is on the way to c7.", "Your bishop will escape."])
+def test_looking_ahead_needs_a_fact(text):
+    assert beyond_the_board(text, FACTS)
+
+
+@pytest.mark.parametrize("text", ["If the queen takes on e5, it is check.", "After that you have a bishop less.", "What would his queen do then?", "Then it is your turn to look.", "His queen takes on e5."])
+def test_facts_and_questions_may_look_ahead(text):
+    assert not beyond_the_board(text, FACTS)

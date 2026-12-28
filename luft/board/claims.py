@@ -107,6 +107,11 @@ def _earlier(board: chess.Board) -> chess.Board:
 
 def _step(a: chess.Board, b: chess.Board) -> chess.Move | None:
     """The legal move that leads from a to b."""
+    for move in a.generate_castling_moves():  # two pieces move at once
+        after = a.copy(stack=False)
+        after.push(move)
+        if after.board_fen() == b.board_fen():
+            return move
     mover = a.turn
     if b.turn == mover:
         return None
@@ -123,9 +128,9 @@ def _step(a: chess.Board, b: chess.Board) -> chess.Move | None:
 
 # ---------------------------------------------------------------- is it true?
 
-_BIG = {k: v for k, v in VALUE.items() if k != chess.PAWN}
 _OFFICERS = frozenset({chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN})
 _SLIDERS = frozenset({chess.BISHOP, chess.ROOK, chess.QUEEN})
+_KING = frozenset({chess.KING})
 _CENTRE = chess.BB_CENTER | chess.BB_C3 | chess.BB_C4 | chess.BB_C5 | chess.BB_C6 | chess.BB_F3 | chess.BB_F4 | chess.BB_F5 | chess.BB_F6 | chess.BB_D3 | chess.BB_E3 | chess.BB_D6 | chess.BB_E6
 _RIM = chess.BB_RANK_1 | chess.BB_RANK_8 | chess.BB_FILE_A | chess.BB_FILE_H
 
@@ -238,8 +243,8 @@ class _Judge:
     def decide(self, c: Claim) -> Verdict:
         found = self.prove(c)
         if found[0] is not True and self.square and any(t.sort == "it" for t in c.b):  # "Look at d5. Your bishop covers it."
-            if self.prove(replace(c, b=tuple(Thing("square", where=self.square, words="it") if t.sort == "it" else t for t in c.b)))[0] is True:
-                found = _YES
+            there = replace(c, b=tuple(Thing("square", where=self.square, words="it") if t.sort == "it" else t for t in c.b))
+            found = _YES if self.prove(there)[0] is True else found
         if found[0] is not True and self.open and any(t.sort in ("it", "this") for t in (*c.a, *c.b)):
             # "One of your pieces is attacked, and nothing protects it.": one piece has to fit everything that is said
             stage, squares = self.open
@@ -254,6 +259,13 @@ class _Judge:
 
     def prove(self, c: Claim) -> Verdict:
         """The board's answer. What has no test of its own can only come from a cited fact."""
+        if c.more.get("named"):
+            return self._a_move(c)
+        if c.what in ("attack", "defend", "guard", "touch", "state", "pin"):
+            for side, things in (("a", c.a), ("b", c.b)):
+                for i, t in enumerate(things):
+                    if t.sort == "piece" and t.words.startswith("both ") and t.words.endswith("s"):
+                        return self._both(c, side, i)
         test = getattr(self, "_" + c.what.replace(" ", "_").replace("-", "_"), None)
         return test(c) if test else (None, "nothing you were told says so")
 
@@ -266,10 +278,12 @@ class _Judge:
         if c.what == "again":
             return False
         if c.what in ("unread", "remark"):
-            return any(c.more["words"] in " ".join(spoken(f.text, self.names)) for f, _ in self.facts)
+            said = re.sub(r"(?: (?:now|here|either|any|more|at|all))+$", "", c.more["words"])  # "it does not hurt you now", any more
+            said = said if len(said.split()) > 3 else c.more["words"]
+            return any(said in " ".join(spoken(f.text, self.names)) for f, _ in self.facts)
         for fact, stage in self.facts:
             for f in (x for s in sentences(fact.text) for x in read(s, self.names)):
-                if f.what == c.what and f.no == c.no and f.n == c.n and self._alike(c, f, stage) and not (denied and (c.when == "can" != f.when or self._aside(f)[0] is not False)):
+                if f.what == c.what and f.no == c.no and f.n == c.n and _tool(c) & _tool(f) and self._alike(c, f, stage) and not (denied and (c.when == "can" != f.when or self._aside(f)[0] is not False)):
                     return True
         return False
 
@@ -826,7 +840,7 @@ class _Judge:
                 if len(hit) < need or (t.every or (t.number or 0) > 1) and {s for s, _ in pairs} != set(doers):
                     return False, f"{self.name(t, doers[0], stage)} does not {_SAYS[rel]} {self.name(x, targets[0], stage)}"
                 kept = [s for s in kept if any(p == s for p, _ in pairs)]
-                if c.more.get("line") and not any(chess.BB_SQUARES[s] & c.more["line"].where or c.more["line"].where == chess.BB_ALL and _on_line(c.more["line"].words.split()[-1], s, o) for s, o in pairs):
+                if c.more.get("line") and not any(_on_line(c.more["line"].words.split()[-1], s, o) if c.more["line"].where == chess.BB_ALL else chess.BB_SQUARES[s] & c.more["line"].where for s, o in pairs):
                     return False, f"that is not on the {c.more['line'].words}"
                 self.mention(stage, kept[:2], "a")
                 if x.sort != "square":
@@ -891,7 +905,9 @@ class _Judge:
                     by = {s for t in c.a for s in self.find(t, stage, "a")}
                     pins = [p for p in pins if p[0] in by]
                 if c.more.get("to"):
-                    to = {s for t in c.more["to"] for s in self.find(t, stage, "b")}
+                    self.soft = True  # "to the king": the one that stands behind
+                    to = set(chess.SquareSet(c.more["to"])) if isinstance(c.more["to"], int) else {s for t in c.more["to"] for s in self.find(t, stage, "b")}
+                    self.soft = False
                     pins = [p for p in pins if p[2] in to]
                 if bool(pins) == c.no:
                     return False, f"{self.name(x, held[0], stage)} is {'' if c.no else 'not '}pinned like that"
@@ -1035,6 +1051,26 @@ class _Judge:
             return _YES
         return False, self._why(c, spots[0], None)
 
+    def _both(self, c: Claim, side: str, i: int) -> Verdict:
+        """'Both of her rooks are loose.': there are two, and it holds for each, not only for the one that was named last."""
+        things, verdict = getattr(c, side), (None, "say which two you mean")
+        for stage in self._stages(c):
+            b, t = stage.board, things[i]
+            two = [s for s in chess.SquareSet(b.occupied & t.where) if b.piece_type_at(s) in t.kinds and t.colour in (None, b.color_at(s))]
+            if len(two) == 2:
+                ones = [replace(t, where=chess.BB_SQUARES[s], words=t.words.removeprefix("both ").removeprefix("of "), number=None, every=False) for s in two]
+                each = [self.prove(replace(c, **{side: (*things[:i], one, *things[i + 1:])})) for one in ones]
+                verdict = next((v for v in each if v[0] is not True), _YES)
+                if verdict[0] is True:
+                    break
+        return verdict
+
+    def _a_move(self, c: Claim) -> Verdict:
+        """'Queen to f3 is the idea you had.': a move that was played, tried, shown or told, whatever is said of it."""
+        moves = [(s.parent, s.move) for start in (self.imagined, self.now, *self.shown) if start for s in start.line() if s.parent and s.move]
+        moves += [(self.places[key], move) for key, move in self.known if key in self.places]
+        return _YES if any(self._matches(c, stage, move) for stage, move in moves) else (None, "nobody has played or shown that move")
+
     def _moves(self, c: Claim, stage: _Stage) -> list[chess.Move]:
         out = []
         for side in chess.COLORS:
@@ -1053,7 +1089,7 @@ class _Judge:
             return False
         board = board or _to_move(stage.board, piece.color)
         to, start = chess.BB_SQUARES[move.to_square], chess.BB_SQUARES[move.from_square]
-        if not to & more.get("to", chess.BB_ALL) or not start & more.get("from", chess.BB_ALL) or (board.is_castling(move) and more["verb"] != "castle"):
+        if not to & more.get("to", chess.BB_ALL) or not start & more.get("from", chess.BB_ALL) or (board.is_castling(move) and more["verb"] != "castle" and not (c.when == "past" and _KING in (_tool(c), *(t.kinds for t in c.a)))):
             return False
         prey = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
         if more["verb"] == "take" and prey is None:
@@ -1364,6 +1400,11 @@ _SIDE_ONLY = word_set("winning losing better worse ahead behind")
 _SIDE_STATES = _SIDE_ONLY | {"lost", "even", "castled", "uncastled", "in check", "mated", "stalemated"}
 _MEANING = {"exposed": "attacked", "lost": "losing"}
 _SAYS = {"attack": "attack", "defend": "defend", "guard": "protect", "touch": "reach"}
+
+
+def _tool(c: Claim) -> frozenset[int]:
+    """What a move is made with, if the words say so."""
+    return c.more["with"].kinds if "with" in c.more else ANY
 
 
 def _like(said: dict[int, int], real: dict[int, int]) -> bool:

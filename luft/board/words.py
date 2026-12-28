@@ -722,6 +722,20 @@ def read_moves(text: str, board: chess.Board, names: Names | None = None) -> lis
     return out
 
 
+def moves_in(text: str, boards: Iterable[chess.Board], names: Names) -> list[Mention]:
+    """What the student may mean, looked up in more than one position (after a mistake: before and after the move).
+    A move counts as impossible only if it is impossible in all of them, and the reason is seen from the student's side."""
+    found = [(b, m) for b in boards for m in read_moves(text, b, names)]
+    possible = {m.span for _, m in found if m.own_moves or m.foe_moves}
+    out, impossible = [], {}
+    for b, m in found:
+        if not m.illegal:
+            out.append(m)
+        elif m.span not in possible and (m.span not in impossible or b.turn == names.you):
+            impossible[m.span] = m
+    return out + list(impossible.values())
+
+
 def _span(words: list[Word], want: _Want) -> tuple[int, int]:
     return words[want.first].start, words[min(want.last, len(words)) - 1].end
 

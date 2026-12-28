@@ -55,3 +55,15 @@ def test_moves_of_the_other_side_and_impossible_moves():
 def test_ordinary_english_is_left_alone(text):
     assert words.normalise(text) == text
     assert not words.read_moves(text, ITALIAN)
+
+
+def test_the_reason_is_seen_from_the_students_side():
+    """After a mistake the opponent is to move. "Why not bishop takes g7" is still about the student's own bishop."""
+    names = Names(chess.WHITE, "Tomasz", "he", "him", "his")
+    before = chess.Board("r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
+    after = before.copy()
+    after.push_uci("c3d5")
+    (m,) = words.moves_in("why not bishop takes g7?", (after, before), names)
+    assert m.illegal == "that would leave your king in check from Tomasz's queen on e7"
+    queen = words.moves_in("why not queen takes d7?", (after, before), names)
+    assert not any(m.illegal for m in queen) and all(chess.Move.from_uci("a4d7") in m.own_moves + m.foe_moves for m in queen)
