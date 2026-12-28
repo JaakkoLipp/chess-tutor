@@ -14,7 +14,7 @@ import chess
 
 from luft.board import hints, words
 from luft.board.model import MATE_GAIN, VALUE, Fact, Idea, Line, Names, Verdict
-from luft.board.motifs import exchange, explanations, find_idea, material, payoff, pins
+from luft.board.motifs import exchange, explanations, find_idea, material, payoff, pins, takers
 
 LONGEST_LINE = 5  # answers after the first move that are still told; more than that nobody follows
 _KINDS = (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT, chess.PAWN)
@@ -93,7 +93,7 @@ class Story:
             self.boards.append(_after(self.boards[-1], move))
         self.start = self.boards[0]
         # Index of the last move that is told.
-        self.end = min(self._end(payoff(board, line, idea)), LONGEST_LINE) if idea.gain else 0
+        self.end = self._end(min(payoff(board, line, idea), LONGEST_LINE)) if idea.gain else 0
 
     def _end(self, last: int) -> int:
         """Go on while something is taken back, or the other side takes a piece too. Otherwise the count at the end would
@@ -106,6 +106,8 @@ class Story:
             last += 1
             if last + 1 < len(self.moves) and self.boards[last + 1].is_capture(self.moves[last + 1]):
                 last += 1
+        while last + 1 < len(self.moves) and self.boards[last].is_capture(self.moves[last]) and self.moves[last + 1].to_square == self.moves[last].to_square:
+            last += 1  # however long the line is already: what is taken back counts
         return last
 
     def origin(self, square: chess.Square, ply: int, since: int = 0) -> chess.Square:
@@ -686,6 +688,31 @@ def refused(board: chess.Board, a: chess.Square, b: chess.Square, names: Names) 
                 because = f"it stands between {his} king and {_piece(board, spy, names)}"
                 text, squares, arrows = f"{who} stands between {his} king and {_piece(board, spy, names)}. It may not leave that line.", (a,), ((spy, king),)
     return Fact("refused", "rule", text, 0, board.fen(), squares, arrows, "danger", {"from": chess.square_name(a), "to": chess.square_name(b), "because": because}) if text else None
+
+
+def safe_because(board: chess.Board, square: chess.Square, names: Names) -> Fact | None:
+    """Why nothing can happen to the student's piece on this square: nobody looks at it, or enough of their own protects it."""
+    piece = board.piece_at(square)
+    if not piece or piece.color != names.you or piece.piece_type == chess.KING or exchange(board, square, not names.you) > 0:
+        return None
+    here, theirs = _piece(board, square, names), list(board.attackers(not names.you, square))
+    own = sorted(takers(board, square, names.you), key=lambda s: VALUE[board.piece_type_at(s)] or 99)
+    if not theirs:
+        return Fact("safe", "square", f"Nothing of {names.foe}'s looks at {here}.", 1, board.fen(), (square,))
+    if not own:
+        return None
+    more = f" once and {'twice' if len(own) == 2 else words.number(len(own)) + ' times'} protected" if len(theirs) == 1 and len(own) > 1 else ""
+    text = f"{_cap(here)} is attacked{more}." if more else f"{_cap(here)} is attacked, but {_piece(board, own[0], names)} protects it."
+    return Fact("safe", "square", text, 1, board.fen(), (square,), ((own[0], square),), "you")
+
+
+def victims(v: Verdict) -> list[list[str]]:
+    """The student's pieces that this mistake is about, as [piece, square]. For the memory: it names them again weeks later."""
+    if v.kind != "allowed" or v.idea.id in ("quiet", "mate", "backrank", "promotion") or not v.reply.moves:
+        return []
+    after = _after(v.board, v.move)
+    story = Story(after, v.reply, v.idea, Names(v.board.turn))
+    return [[chess.piece_name(k), _name(s)] for s in story.hit() if (k := after.piece_type_at(s)) and after.color_at(s) == v.board.turn]
 
 
 def position_facts(board: chess.Board, names: Names) -> list[Fact]:

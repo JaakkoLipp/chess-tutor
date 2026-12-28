@@ -9,7 +9,7 @@ import chess
 import pytest
 import replay
 
-from luft.board.facts import line_facts, mistake_facts, position_facts
+from luft.board.facts import line_facts, mistake_facts, position_facts, safe_because
 from luft.board.model import VALUE, Fact, Line, Names
 
 NAMES = {chess.WHITE: Names(chess.WHITE, "Rosa", "she", "her", "her"), chess.BLACK: Names(chess.BLACK)}
@@ -349,3 +349,29 @@ def test_why_a_piece_may_not_go_there(fen, a, b, text):
     board = chess.Board(fen)
     f = refused(board, chess.parse_square(a), chess.parse_square(b), Names(board.turn, "Rosa", "she", "her", "her"))
     assert (f and f.text) == text
+
+
+def test_a_line_does_not_end_in_the_middle_of_an_exchange():
+    # Castling lets the queen take on e5; in the end White gets her for the rook and the bishop.
+    b = chess.Board("r3kbnr/pp1nq1pp/8/2ppB3/Q7/2N2P1P/PPP2PP1/R3KB1R w KQkq - 2 11")
+    line = Line(tuple(chess.Move.from_uci(u) for u in "e1c1 e7e5 d1d5 e5e1 d5d1 e1d1 c3d1 e8c8".split()), 520, None)
+    count = next(f for f in line_facts(b, line, Names(chess.WHITE, "Tomasz", "he", "him", "his")) if f.kind == "count")
+    assert "got a queen" in count.text
+
+
+def test_why_a_piece_is_safe():
+    n = Names(chess.WHITE, "Ines", "she", "her", "her")
+    b = chess.Board("rnb1k1nr/pppp1ppp/8/2b5/3NP2q/6P1/PPP2P1P/RNBQKB1R b KQkq - 0 5")
+    assert safe_because(b, chess.D4, n).text == "Your knight on d4 is attacked, but your queen on d1 protects it."
+    assert safe_because(b, chess.B1, n).text == "Nothing of Ines's looks at your knight on b1."
+    assert safe_because(b, chess.E4, n) is None  # it hangs
+    assert safe_because(b, chess.H4, n) is None  # not theirs
+
+
+def test_the_pieces_of_a_mistake_are_remembered():
+    from luft.store.memory import happened
+
+    assert "your knight on e5" in " ".join(happened("loose", [["knight", "e5"]]))
+    assert all("{" not in t for t in happened("fork", [["king", "e8"], ["rook", "a8"]]))
+    assert happened("fork", []) == ("one enemy move hit two of your pieces at once",)
+    assert "rook on a1" in happened("defender", [["bishop", "b2"], ["rook", "a1"]])[0]

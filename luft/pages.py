@@ -94,7 +94,7 @@ async def notebook(request: Request) -> dict:
     now = s.now()
     notes = [{"id": n["id"], "kind": n["kind"], "text": n["text"], "when": memory.when(n["at"], now), "source": n["source"]} for n in s.rows("select * from notes order by id desc")]
     errors = s.rows("select family, error, count(*) as n from mistakes where words != '' group by family, error order by n desc")
-    lately = [{"id": m["id"], "when": memory.when(m["at"], now), "foe": memory.foe_name(m["foe"]), "what": memory.HAPPENED[m["idea"] or "quiet"], "words": m["words"], "solved": bool(m["solved"]), "game": m["game"], "ply": m["ply"]}
+    lately = [{"id": m["id"], "when": memory.when(m["at"], now), "foe": memory.foe_name(m["foe"]), "what": memory.happened(m["idea"], json.loads(m["pieces"]))[0], "words": m["words"], "solved": bool(m["solved"]), "game": m["game"], "ply": m["ply"]}
               for m in s.rows("select m.*, g.foe from mistakes m left join games g on g.id = m.game order by m.at desc limit 40")]
     return {"notes": notes, "errors": errors, "mistakes": lately, "waiting": cards.waiting(s)}
 

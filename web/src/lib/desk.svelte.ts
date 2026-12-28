@@ -262,15 +262,22 @@ export class Desk {
     if (before && before.game?.id !== next.game?.id) {
       this.foeLine = '';
       // A new game begins with a clean table: what was said before belongs to the past.
-      if (next.game && this.now && !this.speaking) this.past = [...this.past.slice(-80), this.now];
-      if (next.game && !this.speaking) this.now = null;
+      if (next.game && !this.speaking) this.stepBack();
       this.since = this.lines + (this.speaking ? 0 : 1);
     }
+    // What she said about the last position does not belong under the next one.
+    if (before?.cards && next.cards && before.cards.done !== next.cards.done && !this.speaking) this.stepBack();
     this.announce(before, next);
     this.thinking = next.tutor.busy && !this.speaking;
     this.noted = next.noted;
     if (!this.demo) this.returned = false;
     this.room = next;
+  }
+
+  /** Her last line joins the ones above it, and the large type is free for what comes next. */
+  private stepBack() {
+    if (this.now) this.past = [...this.past.slice(-80), this.now];
+    this.now = null;
   }
 
   /** Say the opponent's move in words, for people who do not see the board. */
@@ -310,7 +317,7 @@ export class Desk {
   }
 
   private speakLine(line: Omit<Line, 'id'>) {
-    if (this.now) this.past = [...this.past.slice(-80), this.now];
+    this.stepBack();
     this.now = { id: ++this.lines, ...line };
     this.old = false;
   }

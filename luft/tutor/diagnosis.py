@@ -9,6 +9,7 @@ caught it; the list comes from references/human-coaching.md.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -34,6 +35,7 @@ class Diagnosis:
     signs: set[str] = field(default_factory=set)  # the errors that the board points to
     thought: bool = False  # they have said something about how they thought, not only what they wanted
     habit: str = ""  # a habit that fits this very position better than the general one
+    heard: set[str] = field(default_factory=set)  # the kinds of reason they have given so far
 
     def add(self, error: str, weight: float, why: str) -> None:
         self.scores[error] += weight
@@ -116,10 +118,11 @@ def signs(v: Verdict, setback: bool = False) -> set[str]:
 
 
 def _could(b: chess.Board, reply: chess.Move) -> bool:
-    """Could the other side have made this move already before their last one?"""
+    """Could the other side have made this move already before their last one? For a capture it is enough that the piece looked at the square."""
     earlier = b.copy()
     earlier.pop()
-    return reply in earlier.pseudo_legal_moves
+    same = earlier.piece_at(reply.from_square) == b.piece_at(reply.from_square)
+    return reply in earlier.pseudo_legal_moves or same and b.piece_at(reply.from_square) is not None and reply.to_square in earlier.attacks(reply.from_square)
 
 
 def _at_home(b: chess.Board) -> int:
@@ -204,26 +207,47 @@ AIMS = {"attack", "king", "free", "took_back", "trade", "plan", "first_look", "v
 
 
 def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
-    """What the student says, quote by quote. The first reason counts in full, later ones less; how they thought beats what they wanted."""
+    """What the student says, quote by quote. How they thought beats what they wanted, the first reason beats the later ones,
+    something said before adds little, and a reason that the board confirms beats a general one."""
     quiet = v is not None and v.idea.id == "quiet"
-    thought = [k for k in h.reasons if k not in AIMS]
+    fits = {k for k in h.reasons if CONFIRMS.get(k) in d.signs}
+    thought = [k for k in h.reasons if k not in AIMS or k in fits]
     d.thought |= bool(thought) or "first_look" in h.reasons
     for place, (kind, quote) in enumerate(h.reasons.items()):
         share = (1.0, 0.7)[min(thought.index(kind), 1)] if kind in thought else (0.6 if thought else 1.0) * (1.0, 0.6, 0.3)[min(place, 2)]
+        if kind in d.heard:
+            share *= 0.4
         for error, weight in WITNESS[kind].items():
-            if kind == "attack" and quiet:
-                # Nothing was threatened, so there was no threat to miss: the idea itself was the trouble.
-                weight = 0.8 if error == "saw_only_own_attack" else weight + 0.9
+            if quiet and error == "saw_only_own_attack":
+                weight = 0.8  # nothing was threatened, so there was no threat to miss: the idea itself was the trouble
+            elif quiet and kind == "attack":
+                weight += 0.9
             d.add(error, weight * share, f'"{quote}"')
+    d.heard |= set(h.reasons)
+    # Everybody who walks into something has not looked at the other side. What they did instead says more.
+    told = " ".join(q for k, q in h.reasons.items() if k in ("expected", "own_side", "in_between"))
+    if "missed_in_between" in d.signs and _TAKES_BACK.search(told):
+        d.add("missed_in_between", 4.0, "took it for granted that they would take back")
+    elif "own_side" in h.reasons:
+        if "attack" in d.heard and "one_move_threat" in d.signs:
+            d.add("one_move_threat", 2.5, "a threat, and no thought of the answer to it")
+        elif known := {CONFIRMS[k] for k in d.heard & set(CONFIRMS)} & d.signs:
+            d.add(max(known, key=d.scores.get), 2.0, "the board bears out what they said")
     if h.intent == "no_idea" and not h.reasons:
         d.add("first_idea_only", 1.0, "cannot say why")
 
 
-def split(d: Diagnosis, seen: bool) -> None:
+# These reasons name one particular error by themselves, once the board shows that it could have happened.
+CONFIRMS = {"free": "grabbed_material", "took_back": "automatic_recapture", "trade": "traded_without_reason", "guard": "moved_the_guard", "winning": "relaxed_when_winning", "upset": "rushed_after_setback",
+            "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange"}
+_TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |her )?back|\brecaptur|\b(?:something|anything) else first|\bin between", re.I)
+
+
+def split(d: Diagnosis, seen: bool | None) -> None:
     """The best question of all: did you see that reply and wave it off, or not see it?"""
     if seen:
         d.add("stopped_early", 3.0, "saw the reply and dismissed it")
-    else:
+    elif seen is False:
         d.add(next((e for e in ("moved_the_guard", "ignored_last_move", "missed_far_piece") if e in d.signs), "saw_only_own_attack"), 2.5, "did not see the reply")
 
 

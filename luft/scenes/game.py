@@ -12,6 +12,7 @@ import chess
 from luft.board import overlay, words
 from luft.board.judge import judge
 from luft.board.model import VALUE, Fact, Names, Verdict
+from luft.board.motifs import material
 from luft.lessons import cards, level, skills
 from luft.opponents import banter
 from luft.opponents import play as opponents
@@ -20,7 +21,7 @@ from luft.scenes import talk
 from luft.scenes.base import Button, Scene, View
 from luft.scenes.moment import Moment
 from luft.store import memory
-from luft.tutor import compose, moments
+from luft.tutor import compose, moments, tale
 from luft.tutor.speak import Brief
 
 ENDS = {
@@ -50,7 +51,6 @@ class Game(Scene):
         self.stops: list[int] = []
         self.notes: list[int] = []  # rows of mistakes she has written down
         self.curve: dict[int, int] = {}  # half move -> the student's chance to win
-        self.costly: list[int] = []  # half moves at which the student gave something away
         self.result = self.reason = None
         self.task: asyncio.Task | None = None
         self.verdict: Verdict | None = None  # on the student's latest move
@@ -200,13 +200,10 @@ class Game(Scene):
                 return
             if choice.stop:
                 self.stops.append(before.ply())
-                setback = bool(self.costly and before.ply() - self.costly[-1] <= 4)
-                self.costly.append(before.ply())
-                await self.room.push(Moment(self.room, v, self.who, ms=ms, usual_ms=self._usual(), game=self.id, setback=setback, share=common.here if common else None))
+                await self.room.push(Moment(self.room, v, self.who, ms=ms, usual_ms=self._usual(), game=self.id, setback=self._setback(before, move), share=common.here if common else None))
                 self.watched += 1
                 return
             if choice.note:
-                self.costly.append(before.ply())
                 self.notes.append(self._write_down(v, ms))
                 await self.room.note()
             elif await self._good(v):
@@ -223,10 +220,17 @@ class Game(Scene):
         long = [t for t, e in zip(self.times[:-1], self.easy[:-1], strict=True) if t and not e]
         return int(statistics.median(long)) if len(long) >= 4 else None
 
+    def _setback(self, before: chess.Board, move: chess.Move) -> bool:
+        """Have they lost something with their last two moves? Material counts, unless they are just taking it back, and so does the curve."""
+        earlier, after = before.copy(), before.copy()
+        for _ in range(min(4, len(earlier.move_stack))):
+            earlier.pop()
+        after.push(move)
+        then, now = self.curve.get(earlier.ply()), self.curve.get(before.ply())
+        return material(after, self.you) < material(earlier, self.you) or then is not None and now is not None and then - now >= 10
+
     def _write_down(self, v: Verdict, ms: int) -> int:
-        s = self.room.store
-        return s.add("mistakes", game=self.id, ply=v.board.ply(), at=s.stamp(), source="game", fen=v.board.fen(), played=v.move.uci(), reply=v.reply.moves[0].uci() if v.reply.moves else None,
-                     better=v.best[0].moves[0].uci(), idea=v.idea.id, kind=v.kind, win_before=v.win_before, win_after=v.win_after, ms=ms)
+        return memory.note(self.room.store, v, "game", self.id, ms)
 
     async def _good(self, v: Verdict) -> bool:
         """A move worth remembering: needed, and not one that everybody at this level finds."""
@@ -312,8 +316,10 @@ class Game(Scene):
         facts = [Fact("result", "result", text, 0, data={"result": result, "reason": reason})]
         if self.traps["set"] >= 2:
             text += f" {self.foe.name} set {words.number(self.traps['set'])} traps, and you saw {words.number(self.traps['seen']) if self.traps['seen'] else 'none'} of them."
+        elif told := tale.lines(self.curve, result):
+            text += f" {compose.pick(told, recent, rng)}"
         if self.notes:
-            text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), rng)}\n{compose.pick(compose.lines('shall_we', them='it' if one else 'them'), recent, rng)}"
+            text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)}\n{compose.pick(compose.lines('shall_we', them='it' if one else 'them'), recent, rng)}"
         else:
             text += f" {compose.pick(compose.lines('no_notes'), recent, rng)}"
         await self.room.show()

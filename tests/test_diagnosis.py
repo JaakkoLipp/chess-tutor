@@ -1,0 +1,77 @@
+"""The thinking error: what they say, what the board says, and who wins when the two pull in different directions."""
+
+import chess
+import pytest
+
+from luft.board.model import Idea, Line, Verdict
+from luft.tutor import diagnosis
+from luft.tutor.diagnosis import Diagnosis, from_board, from_words, split
+from luft.tutor.listen import Heard, had_seen
+
+
+def heard(text="", intent="explains", **reasons):
+    return Heard(text or " ".join(reasons.values()), intent, reasons)
+
+
+def mistake(history: str, move: str, reply: str, idea: Idea) -> Verdict:
+    """A mistake after these moves."""
+    b = chess.Board()
+    for san in history.split():
+        b.push_san(san)
+    played = b.parse_san(move)
+    after = b.copy()
+    after.push(played)
+    return Verdict(b, played, 55, 20, "blunder", (Line((next(iter(b.legal_moves)),), 0, None),), Line((after.parse_san(reply),), 500, None), idea)
+
+
+@pytest.fixture
+def recapture() -> Verdict:
+    """Black takes back on c6 with the b-pawn, and White takes on e5."""
+    return mistake("e4 e5 Nf3 Nc6 Bb5 a6 Bxc6", "bxc6", "Nxe5", Idea("loose", 0, chess.F3, (chess.E5,), 1))
+
+
+def diagnose(v: Verdict, *said: Heard, ms=9000, setback=False) -> Diagnosis:
+    d = Diagnosis()
+    from_board(d, v, ms, 9000, setback)
+    for h in said:
+        from_words(d, h, v)
+    return d
+
+
+def test_what_they_did_says_more_than_what_they_did_not_look_at(recapture):
+    d = diagnose(recapture, heard(took_back="she took so i took back", own_side="didn't really look at anything else"))
+    assert d.error == "automatic_recapture"
+
+
+def test_the_same_thing_said_twice_does_not_count_twice(recapture):
+    once, twice = diagnose(recapture, heard(own_side="did not look")), diagnose(recapture, heard(own_side="did not look"), heard(own_side="really did not look"))
+    assert twice.scores["saw_only_own_attack"] - once.scores["saw_only_own_attack"] < 1.5
+
+
+def test_the_board_must_bear_it_out(recapture):
+    d = diagnose(recapture, heard(trade="a swap is always fine"))
+    assert d.error != "traded_without_reason" or not d.clear
+    assert diagnose(recapture, heard(upset="still cross"), setback=True).error == "rushed_after_setback"
+
+
+@pytest.mark.parametrize("text, seen", [
+    ("nah, i was just looking at her bishop on c8", False), ("No, I didn't even see it. I was still stuck on that pawn.", False), ("news to me", False), ("It hadn't crossed my mind at all.", False), ("only now", False),
+    ("yes i saw it but thought it was fine", True), ("I saw it, I just let it go", True), ("Yeah, but I figured he would not dare", True), ("uh yes", True), ("Well, I knew he could do that", True),
+    ("the weather is nice", None), ("hm", None),
+])
+def test_had_they_seen_it(text, seen):
+    assert had_seen(Heard(text)) is seen
+
+
+def test_no_answer_is_no_evidence(recapture):
+    d = diagnose(recapture, heard(own_side="did not look"))
+    before = dict(d.scores)
+    split(d, None)
+    assert d.scores == before
+
+
+def test_every_reason_has_an_error_it_speaks_for():
+    from luft.tutor.listen import REASONS
+
+    assert set(diagnosis.WITNESS) == set(REASONS)
+    assert set(diagnosis.CONFIRMS) <= set(REASONS) and set(diagnosis.CONFIRMS.values()) <= set(diagnosis.ERRORS)

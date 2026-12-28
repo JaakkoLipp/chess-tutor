@@ -22,7 +22,7 @@ create table if not exists mistakes(
   id integer primary key, game integer references games(id), ply integer, at text not null, source text not null,
   fen text not null, played text not null, reply text, better text, idea text, kind text,
   win_before real, win_after real, ms integer,
-  family text, error text, words text, hints integer default 0, solved integer default 0, told integer default 0);
+  family text, error text, words text, hints integer default 0, solved integer default 0, told integer default 0, pieces text not null default '[]');
 create table if not exists cards(
   id integer primary key, mistake integer references mistakes(id), fen text not null, idea text not null,
   answer text not null, stage integer not null default 0, due text not null, created text not null);

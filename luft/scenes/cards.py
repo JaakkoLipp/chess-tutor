@@ -13,13 +13,14 @@ import chess
 from luft.board import words
 from luft.board.facts import line_facts, mistake_facts
 from luft.board.judge import judge
-from luft.board.model import Fact, Line, Names, Verdict
+from luft.board.model import VALUE, Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
 from luft.lessons import cards, homework, plan, positions, skills
 from luft.scenes import talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, ladder, place, play
 from luft.store import memory
 from luft.tutor import compose
+from luft.tutor.blow import answered
 from luft.tutor.speak import Brief
 
 RIGHT = 4.0  # win chance a move may lose and still count as right; the line Lichess draws as well
@@ -60,6 +61,10 @@ def fresh(room, skill: str, n: int) -> list[Task]:
 def calm(room, n: int) -> list[Task]:
     """Positions without a trick."""
     return [Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"]) for p in positions.quiet(room.store, room.rating, n)]
+
+
+def _worth(pieces: dict[str, int]) -> int:
+    return sum(VALUE[chess.PIECE_NAMES.index(name)] * n for name, n in pieces.items())
 
 
 def _names(you: chess.Color, foe: str | None) -> Names:
@@ -173,10 +178,14 @@ class Cards(Scene):
         mine = v.best[0] if v.best[0].moves[0] == v.move else Line((v.move, *v.reply.moves), v.best[0].cp, v.best[0].mate)
         idea, there = find_idea(before, mine), find_idea(before, v.best[0])
         past = None
-        if idea.id != "quiet" and idea.gain >= 1:
+        if why := await self._averted(v):
+            facts, text = (why,), why.text
+        elif idea.id != "quiet" and idea.gain >= 1:
             steps = line_facts(before, mine, self.names)
-            facts = tuple(f for f in steps if f.id == steps[0].id or (f.kind == "count" and "nobody" not in f.text and ", mate" not in steps[0].text))
+            facts = (steps[0], *(f for f in steps[1:] if f.kind == "count" and _worth(f.data["got"]) > _worth(f.data["lost"]) and ", mate" not in steps[0].text))
             text = " ".join(f.text for f in facts)
+            if len(facts) == 1 and not before.is_capture(v.move) and not self.board.is_check():
+                text += f" {self._pick(compose.BEST if v.move == v.best[0].moves[0] else compose.LINES['as_good'])}"
         else:
             calm = there.id == "quiet" or there.gain < 1
             facts = (Fact("quiet" if calm else "also", "verdict", self._pick(compose.LINES["quiet_solved" if calm else "as_good"]), 4, before.fen()),)
@@ -186,6 +195,15 @@ class Cards(Scene):
             text += "\n" + self._pick([x.format(when=past.when, When=past.when[:1].upper() + past.when[1:], foe=past.foe, Foe=past.foe) for x in compose.REDEEMED])
         await self.room.tell(Brief(act="solved", job="", by_hand=True, facts=facts, recall=past, names=self.names, now=self.board, before=before, fallback=(text,)))
         await self.room.show()
+
+    async def _averted(self, v: Verdict) -> Fact | None:
+        """An old mistake of their own: what has become of the blow that they walked into then?"""
+        c = self.task.card
+        if not c or c.get("kind") != "allowed" or not c.get("reply"):
+            return None
+        was = chess.Board(self.task.fen)
+        was.push_uci(c["played"])
+        return await answered(self.room.analyst, self.room.rng, self.names, was, chess.Move.from_uci(c["reply"]), self.board, v.win_before - 6)
 
     async def _not_yet(self, v: Verdict) -> None:
         """Show what happens after it, and let them look again."""

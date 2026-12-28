@@ -6,9 +6,9 @@
 
 She always asks before she explains. Then she says plainly that the move costs something, and leaves the finding to the
 student: each hint gives away a little more, and only when they are still stuck. If the opponent can still play the same
-thing after their better move and it only fails to one good answer, she plays it and asks for that answer ("then"). They can answer in words or by moving the
-opponent's piece, take the move back or play on at any time. What happens next is decided here, by code; the language
-model only finds the words. The order follows references/human-coaching.md.
+thing after their better move and it only fails to one good answer, she plays it and asks for that answer ("then"). They
+can answer in words or by moving the opponent's piece, take the move back or play on at any time. What happens next is
+decided here, by code; the language model only finds the words. The order follows references/human-coaching.md.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import chess
 
 from luft.board import words
-from luft.board.facts import mistake_facts
+from luft.board.facts import mistake_facts, safe_because
 from luft.board.judge import judge
 from luft.board.model import MATE_GAIN, Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
@@ -29,7 +29,8 @@ from luft.scenes.base import CLEAR, Button, Scene, View, draw, ladder, place, pl
 from luft.store import memory
 from luft.store.memory import Memory
 from luft.tutor import answers, compose, diagnosis, glossary
-from luft.tutor.listen import Heard
+from luft.tutor.blow import answered
+from luft.tutor.listen import Heard, had_seen
 from luft.tutor.speak import Brief
 
 # In the question about their thinking: nothing that tells them what she thinks of the move, and no answer that has not been played yet.
@@ -147,10 +148,7 @@ class Moment(Scene):
     async def enter(self) -> None:
         v, store = self.v, self.room.store
         if self.row is None:
-            self.row = store.add(
-                "mistakes", game=self.game, ply=v.board.ply(), at=store.stamp(), source=self.source, fen=v.board.fen(), played=v.move.uci(),
-                reply=v.reply.moves[0].uci() if v.reply.moves else None, better=v.best[0].moves[0].uci(), idea=v.idea.id, kind=v.kind,
-                win_before=v.win_before, win_after=v.win_after, ms=self.ms)
+            self.row = memory.note(store, v, self.source, self.game, self.ms)
         store.set("mistakes", self.row, told=1)
         await self.room.look("leaning", True)
         known, secret = ladder(self.facts, 0)
@@ -311,7 +309,13 @@ class Moment(Scene):
             return await self._hint(heard, part=True)
         if (theirs := self._foe_move(heard)) and not self.missed:
             return await self._other(theirs, heard)
-        await self._hint(heard, first=self._fresh_line("not_it", piece=a.stray) if a.stray and a.verdict == "other" and "?" not in heard.text[:-1] else "")
+        await self._hint(heard, first=self._not_it(a) if a.verdict == "other" and "?" not in heard.text[:-1] and not heard.reasons and len(heard.text.split()) <= 24 else "")
+
+    def _not_it(self, a: answers.Answer) -> str:
+        """They name a piece that has nothing to do with it. If it is one of theirs, say why it is safe."""
+        if a.safe and not self.missed and (why := safe_because(self.after, a.safe[0], self.who)):
+            return why.text
+        return self._fresh_line("not_it", piece=a.stray) if a.stray else ""
 
     async def _barred(self, why: Fact) -> None:
         """The piece they name is pinned, or its king is in check. That is worth knowing, and it is no reason for the next hint."""
@@ -365,7 +369,9 @@ class Moment(Scene):
             return await self._found(heard)
         harmless = mine >= self.v.win_before - 5
         told = _cap(words.say(self.after, move, self.who))
-        await self._tell("not_that", "hint", "", by_hand=True, fallback=compose.lines("harmless" if harmless else "weaker", that=told, he=self.who.he, him=self.who.him, his=self.who.his),
+        why = safe_because(self.after, move.to_square, self.who) if harmless and self.after.is_capture(move) else None
+        says = compose.lines("harmless_because", that=told, why=why.text) if why else compose.lines("harmless" if harmless else "weaker", that=told, he=self.who.he, him=self.who.him, his=self.who.his)
+        await self._tell("not_that", "hint", "", by_hand=True, fallback=says,
                          facts=(Fact("other", "line", f"{told} is possible.", 1, self.after.fen(), data={"move": move.uci(), "win": mine, "harmless": harmless}),),
                          cues=[[CLEAR, play(self.after, move), {"do": "wait", "ms": 900}, place(self.after, "game")]], stage="hint")
 
@@ -392,9 +398,7 @@ class Moment(Scene):
         if heard.intent in ("takeback", "play_on"):
             await self._wish(heard)
             return
-        low = heard.text.lower()
-        unseen = {"unseen", "own_side", "carried_on", "guard"} & set(heard.reasons) or any(w in low for w in ("news", "didn't see", "didnt see", "not see", "never", "no ", "nope", "missed", "surprise"))
-        diagnosis.split(self.diagnosis, not unseen)
+        diagnosis.split(self.diagnosis, had_seen(heard))
         self._save()
         await self._hand_back("again")
 
@@ -525,23 +529,10 @@ class Moment(Scene):
         board = self.v.board.copy()
         board.push(move)
         blow = self.v.reply.moves[0]
-        their, square = f"{self.who.foe}'s {chess.piece_name(self.after.piece_type_at(blow.from_square))}", chess.square_name(blow.to_square)
-        does = f"take on {square}" if self.after.is_capture(blow) else f"go to {square}"
-        say, still = self.room.rng.choice, ""
-        gone = self.after.is_capture(blow) and board.color_at(blow.to_square) != self.who.you
-        if gone:  # the piece that was lost there is not there this time
-            piece = chess.piece_name(self.after.piece_type_at(blow.to_square) or chess.PAWN)
-            text = say((f"This time your {piece} is not on {square}, so there is nothing to take there.", f"Nothing of yours stands on {square} now. {their} has nothing to take there.", f"No {piece} of yours on {square} this time, and nothing for {their} to take there."))
-        elif blow not in board.legal_moves:
-            text = say((f"{their} can no longer {does}.", f"Now {their} cannot {does}.", f"That takes it away: {their} cannot {does} any more."))
-        else:
-            line = (await self.room.analyst.lines(board, 1, only=(blow,)))[0]
-            if 100 - line.win < self.v.win_before - 6:
-                return None
+        fact = await answered(self.room.analyst, self.room.rng, self.who, self.after, blow, board, self.v.win_before - 6)
+        if fact and fact.data["legal"]:
             await self._prepare(board, blow)
-            still = say((f"{their} can still {does}.", f"{their} may {does} all the same.", f"Nothing stops {their} from trying to {does}.")).replace("trying to take", "taking").replace("trying to go", "going")
-            text = say((f"{their} can still {does}, but it does not hurt you any more.", f"{their} can {does}, and nothing comes of it.", f"{their} may {does} now. You are fine after that.", f"If {their} wants to {does}, let it. It does not hurt you now."))
-        return Fact("solved", "line", text, 4, board.fen(), data={"move": blow.uci(), "legal": blow in board.legal_moves, "still": still})
+        return fact
 
     # -- "and if he does it anyway?" -----------------------------------------------------------------------------------------
 

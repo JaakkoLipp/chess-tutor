@@ -6,12 +6,14 @@ the memories she is handed, and `check` compares her words with them before the 
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
 import chess
 
+from luft.board.model import Verdict
 from luft.opponents.roster import EVERYONE
 from luft.store.db import Store
 
@@ -20,19 +22,29 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
 # What went wrong, as the end of the sentence "On Tuesday, against Rosa, ...".
+# What was wrong in an old moment, for the end of a sentence. {a} and {b} are pieces with their squares, from the stored row.
 HAPPENED = {
-    "loose": "you left a piece without enough protection",
-    "fork": "one enemy move hit two of your pieces at once",
-    "pin": "a pinned piece could not help you",
-    "skewer": "your bigger piece had to step aside and the one behind it fell",
-    "backrank": "your king was stuck on the back rank",
-    "mate": "your king ran out of squares",
-    "discovered": "a piece stepped aside and the one behind it hit you",
-    "trapped": "one of your pieces had no way out",
-    "defender": "the piece that held your position together was pulled away",
-    "promotion": "you let a pawn run through",
-    "quiet": "your plan did not fit the position",
+    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "your {a} was there for the taking", "you left a piece without enough protection"),
+    "fork": ("one move hit your {a} and your {b} at once", "your {a} and your {b} were hit by one and the same move", "one enemy move hit two of your pieces at once"),
+    "pin": ("your {a} was pinned and could not help you", "your {a} was tied to its line", "a pinned piece could not help you"),
+    "skewer": ("your {a} had to step aside, and there was something behind it", "your bigger piece had to step aside and the one behind it fell"),
+    "backrank": ("your king was stuck on the back rank", "your back rank had no air", "your king had no square off the back rank"),
+    "mate": ("your king ran out of squares", "your king had nowhere left to go"),
+    "discovered": ("a piece stepped aside and the one behind it hit your {a}", "a piece stepped aside and the one behind it hit you"),
+    "trapped": ("your {a} had no way out", "your {a} ran out of squares", "one of your pieces had no way out"),
+    "defender": ("the piece that protected your {a} was pulled away", "the piece that held your position together was pulled away"),
+    "promotion": ("you let a pawn run through", "a pawn ran away from you"),
+    "quiet": ("your plan did not fit the position",),
 }
+
+
+def happened(idea: str | None, pieces: list) -> tuple[str, ...]:
+    """All the ways to say it that the stored row allows. Those that name the pieces come first; the general ones are for rows without them."""
+    said = [f"{piece} on {square}" for piece, square in pieces]
+    if idea == "defender":
+        said.reverse()  # the one that fell is stored last
+    named = [t.format(a=said[0], b=said[1] if len(said) > 1 else "") for t in HAPPENED[idea or "quiet"] if "{a}" in t and said and ("{b}" not in t or len(said) > 1)]
+    return tuple(named) or tuple(t for t in HAPPENED[idea or "quiet"] if "{a}" not in t)
 
 
 @dataclass(frozen=True)
@@ -91,11 +103,12 @@ def foe_name(foe: str | None) -> str:
 def _mistake(store: Store, row: dict) -> Memory:
     w, foe = when(row["at"], store.now()), foe_name(row["foe"])
     against = f", against {foe}," if foe else ","
-    text = f"{_cap(w)}{against} {HAPPENED[row['idea'] or 'quiet']}."
+    what = happened(row["idea"], json.loads(row.get("pieces") or "[]"))
+    text = f"{_cap(w)}{against} {what[0]}."
     board = chess.Board(row["fen"])
     move = chess.Move.from_uci(row["played"])
     return Memory(f"m{row['id']}", "mistake", text, w, foe, (row["id"],), {
-        "idea": row["idea"], "family": row["family"], "game": row["game"], "fen": row["fen"], "move_number": board.fullmove_number,
+        "idea": row["idea"], "what": what, "family": row["family"], "game": row["game"], "fen": row["fen"], "move_number": board.fullmove_number,
         "san": board.san(move) if move in board.legal_moves else row["played"], "solved": bool(row["solved"])})
 
 
@@ -120,6 +133,14 @@ def count(store: Store, idea: str, days: int = 30) -> Memory | None:
         return None
     return Memory(f"c-{idea}", "count", f"In the last month this kind of thing decided a moment in {number(len(games))} of your games.",
                   data={"idea": idea, "games": len(games)}, refs=tuple(r["id"] for r in rows))
+
+
+def note(store: Store, v: Verdict, source: str, game: int | None, ms: int | None) -> int:
+    """Write a mistake down, with everything that a later talk about it needs."""
+    from luft.board.facts import victims
+
+    return store.add("mistakes", game=game, ply=v.board.ply(), at=store.stamp(), source=source, fen=v.board.fen(), played=v.move.uci(), reply=v.reply.moves[0].uci() if v.reply.moves else None,
+                     better=v.best[0].moves[0].uci(), idea=v.idea.id, kind=v.kind, win_before=v.win_before, win_after=v.win_after, ms=ms, pieces=victims(v))
 
 
 def moments(store: Store, game: int) -> list[dict]:

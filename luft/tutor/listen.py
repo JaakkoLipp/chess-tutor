@@ -87,6 +87,9 @@ Examples (student -> reasons; intent):
 "there was a pawn hanging on b7 so i grabbed it" -> free "a pawn hanging on b7 so i grabbed it"; explains
 "she captured so i captured, normal" -> took_back "she captured so i captured"; explains
 "he goes there, i go here, and the knight drops" -> line "he goes there, i go here, and the knight drops"; explains
+"wanted to hit her knight and make her deal with it" -> attack "wanted to hit her knight and make her deal with it"; explains
+"took the bishop, never asked myself why he left it there" -> free "took the bishop, never asked myself why he left it there"; explains
+"thought he has to take back, thats automatic" -> expected "he has to take back"; explains
 "i figured he would just castle" -> expected "he would just castle"; explains
 "its protected twice so it can't be lost" -> count "its protected twice"; explains
 "hm the rook had left by then" -> lost_track "the rook had left by then"; explains
@@ -95,6 +98,7 @@ Examples (student -> reasons; intent):
 "wanted his queen, never noticed the bishop behind it" -> unseen "never noticed the bishop behind it", attack "wanted his queen"; explains
 "just wanted to give check and see" -> king "wanted to give check"; explains
 "which pieces were helping? well only the queen" -> alone "only the queen"; explains
+"went for his king and never checked who else could join" -> king "went for his king", alone "never checked who else could join"; explains
 "hm if she moves away then nothing i guess" -> one_step "if she moves away then nothing"; explains
 "didnt really picture what he would do" -> own_side "didnt really picture what he would do"; explains
 "i was completely in my own world there" -> own_side "completely in my own world"; explains
@@ -149,6 +153,18 @@ def lasting(quote: str, text: str) -> bool:
     if len(q) < 4 or not set(q) <= set(_words(text)):
         return False
     return bool(_HABIT.search(quote)) or bool(_LIFE.search(quote)) and not _CHESS.search(quote)
+
+
+_NOT_SEEN = re.compile(r"^\W*(?:(?:oh|um+|uh|hm+|ehm?|well|honestly|haha|sorry|ugh|actually|okay|ok),?\s+)*(?:no|nope|nah|na|not|news|never|neither)\b|\bnews\b|\bmiss(?:ed)?\b|\bonly now\b|\bsurpris|\bjust now\b|\b(?:did|had|have|was|do)(?:n'?t| not| never)\b(?:\W+\w+){0,3}?\W+(?:see|seen|spot|spotted|notice|noticed|look|looked|looking|think|thinking|consider|considered|realise|realize|aware|register|registered)\b|(?:\bnever|n'?t|\bnot)\W+(?:\w+\W+)?(?:saw|even|cross(?:ed)?|occur(?:red)?|noticed|register(?:ed)?|come to mind)\b", re.I)
+_SEEN = re.compile(r"^\W*(?:(?:oh|um+|uh|hm+|ehm?|well|honestly|haha|sorry|ugh|actually|okay|ok),?\s+)*(?:yes|yeah|yep|yup|sure|i did|i had|i saw|saw it|seen it)\b|\bi (?:saw|did see|had seen|knew|noticed|spotted|did notice)\b|\blet it go\b|\bthought it was (?:ok|fine|nothing|safe)", re.I)
+
+
+def had_seen(heard: Heard) -> bool | None:
+    """The answer to "did you see that reply?". None when they do not say."""
+    text = heard.text.replace("’", "'")
+    if _NOT_SEEN.search(text) or {"unseen", "own_side", "carried_on", "guard"} & set(heard.reasons):
+        return False
+    return True if _SEEN.search(text) or {"line", "expected", "count"} & set(heard.reasons) else None
 
 
 async def listen(llm: LLM, text: str, context: str) -> Heard:

@@ -80,17 +80,24 @@ LINES: dict[str, tuple[str, ...]] = {
         "Your move, your story. We will read it together at the end.",
     ),
     "harmless": (  # they show a move of the opponent that does nothing
-        "{That} can be played, but it does not hurt you. Keep looking.",
+        "{That}, and it does not hurt you. Keep looking.",
         "{He} could do that, and you would be fine. There is something else.",
         "You survive that one easily. Something else on the board does not let you go so lightly.",
-        "{That} would leave you standing. Look for one that does not.",
+        "{That}, and you are still standing. Look for one that knocks you over.",
         "If {he} plays that, you may breathe out. What would make you hold your breath?",
-        "{That} is a move, not a problem. Go on looking.",
+        "That one you could live with. Go on looking.",
+    ),
+    "harmless_because": (  # the same, when there is a plain reason
+        "{That}? {Why} Go on looking.",
+        "{That} is not it. {Why}",
+        "Look again at that square. {Why} So it must be something else.",
+        "{Why} So that one does not worry me. What else is there?",
+        "Not that one. {Why}",
     ),
     "weaker": (  # they show a move that hurts a little, but it is not the one
-        "{That} is there, and you would not like it. But {he} has something stronger.",
+        "{That}, and you would not like it. But {he} has something stronger.",
         "That one stings. There is another one that bites.",
-        "{That} would annoy you. Now look for the move that would keep you awake.",
+        "That would annoy you. Now look for the move that would keep you awake.",
         "You are on to something with that, only {he} can do better still.",
         "That is one of {his} good moves. It is not the best one.",
     ),
@@ -242,12 +249,12 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "who_else": ("Who else is there?", "So who does it?", "Look for another one.", "Who has no such trouble?", "Then it must be another piece. Which one?"),
     # -- after the game
-    "won": ("You won, by {how}.", "{How}. That one is yours.", "That is {how}, and the game is yours.", "{How}, and the point goes to you."),
-    "won_resigned": ("{foe} has had enough. The game is yours.", "{foe} resigned. You won.", "{foe} turns the king over. That one is yours."),
-    "lost": ("{foe} won, by {how}.", "{How}. That one goes to {foe}.", "That is {how}, and the point is {foe}'s.", "{foe} takes this one, by {how}."),
-    "lost_resigned": ("You resigned, so the point goes to {foe}.", "Your king is on its side. {foe} takes this one.", "You gave it up. That one is {foe}'s."),
-    "drawn": ("A draw: {how}.", "{How}. Half a point each.", "Nobody won this one: {how}."),
-    "shall_we": ("Shall we look at {them}?", "Sit with me for a few minutes?", "Shall I show you?", "Do you want to go back to {them} now?", "Shall we, while it is fresh?", "Have you got a few minutes for {them}?"),
+    "won": ("You won, by {how}.", "{How}. That one is yours.", "That is {how}, and the game is yours.", "{How}, and the point goes to you.", "{How}! Shake hands with {foe}.", "{How}. {foe} will want another one.", "One for you, by {how}.", "And that is {how}. You win."),
+    "won_resigned": ("{foe} has had enough. The game is yours.", "{foe} resigned. You won.", "{foe} turns the king over. That one is yours.", "{foe} gives up. One for you.", "No more moves from {foe}. You win.", "{foe} offers a hand. You have won."),
+    "lost": ("{foe} won, by {how}.", "{How}. That one goes to {foe}.", "That is {how}, and the point is {foe}'s.", "{foe} takes this one, by {how}.", "{How}. {foe} wins.", "It ends with {how}, and {foe} has the point.", "One for {foe}, by {how}."),
+    "lost_resigned": ("You resigned, so the point goes to {foe}.", "Your king is on its side. {foe} takes this one.", "You gave it up. That one is {foe}'s.", "All right. {foe} wins this one.", "Fair enough. One for {foe}.", "You have seen enough, then. {foe} gets the point.", "Resigning is allowed. {foe} wins.", "Good, we stop here. The point is {foe}'s."),
+    "drawn": ("A draw: {how}.", "{How}. Half a point each.", "Nobody won this one: {how}.", "It ends in {how}. A draw.", "{How}, and you share the point."),
+    "shall_we": ("Shall we look at {them}?", "Sit with me for a few minutes?", "Shall I show you?", "Do you want to go back to {them} now?", "Shall we, while it is fresh?", "Have you got a few minutes for {them}?", "Now, or after a cup of coffee?", "Come, before you forget what you were thinking.", "Are you still fresh enough for {them}?", "It will not take long. Shall we?"),
     "no_notes": ("My pencil stayed on the table.", "I have no notes on this one.", "Nothing in it that I would have stopped you for.", "I wrote nothing down. That is rare."),
     "where_turned": (
         "Before I show you mine: where did it turn, as you saw it?",
@@ -378,7 +385,7 @@ FATAL = ("That move loses the game.", "After that move the game is over.", "That
 AS_WELL = ("This one has a hole too.", "That does not hold either.", "Another hole, in another place.", "This one fails as well.", "Same trouble, different move.", "That one has a price of its own.")
 SHARE = ("{Share} of the players at your level choose it too.", "You are in company: {share} of the players at your level play the same.", "{Share} of the players at your level would have done the same.")
 
-# How she connects a mistake with an old one. The end of the sentence comes from the stored row (memory.HAPPENED).
+# How she connects a mistake with an old one. The end of the sentence comes from the stored row (memory.happened).
 CONNECT = (
     "It is the same kind of thing as {when}, against {foe}: {what}.",
     "We have met this before. {When}, against {foe}, {what}.",
@@ -407,13 +414,14 @@ REDEEMED = (
     "I can put a line through that one in the notebook.",
     "{When} it cost you something, against {foe}. Now it did not.",
 )
-MOMENTS = ("{n} from this game {is_are} in the notebook.", "I wrote down {n} while you played.", "{n} in it {is_are} worth a second look.", "There {is_are} {n} I would like to go back to.", "{n} made me pick up the pencil.")
+MOMENTS = ("{n} from this game {is_are} in the notebook.", "I wrote down {n} while you played.", "{n} in it {is_are} worth a second look.", "There {is_are} {n} I would like to go back to.", "{n} made me pick up the pencil.",
+           "I have {n} on my list.", "There {is_are} {n} in it that you can learn from.", "{n} stayed with me.", "I put a cross next to {n}.", "{n} {is_are} still on my mind.", "I would like to ask you about {n}.")
 
 
-def moments(n: int, number: str, rng) -> str:
+def moments(n: int, number: str, recent: list[str], rng) -> str:
     """How many moments of a finished game there are to talk about."""
     what = f"{number} moment{'' if n == 1 else 's'}"
-    text = rng.choice(MOMENTS).format(n=what, is_are="is" if n == 1 else "are")
+    text = pick([t.format(n=what, is_are="is" if n == 1 else "are") for t in MOMENTS], recent, rng)
     return text[:1].upper() + text[1:]
 
 
@@ -425,9 +433,8 @@ def pick(options, recent: list[str], rng) -> str:
 
 def connect(m, rng, last: list[str] = ()) -> str:
     """The sentence that ties this moment to an old one. Everything in it comes from the stored row."""
-    from luft.store.memory import HAPPENED
-
-    options = [t.format(when=m.when, When=m.when[:1].upper() + m.when[1:], foe=m.foe, what=HAPPENED[m.data["idea"] or "quiet"]) for t in CONNECT]
+    what = rng.choice(m.data["what"])
+    options = [t.format(when=m.when, When=m.when[:1].upper() + m.when[1:], foe=m.foe, what=what) for t in CONNECT]
     heard = " ".join(last)
     return rng.choice([o for o in options if o.split(",")[0].split(".")[0] not in heard] or options)
 

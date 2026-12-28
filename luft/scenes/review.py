@@ -90,7 +90,7 @@ class Review(Scene):
         await self.room.show()
         if not n:
             return await self._tell("review", self._line("no_notes"))
-        text = compose.moments(n, number(n), self.room.rng)
+        text = compose.moments(n, number(n), self.room.store.recent(n=40), self.room.rng)
         await self._tell("review", f"{text}\n{self._line('where_turned')}", (Fact("count", "moment", text, 0),))
 
     def _theirs(self, text: str) -> dict | None:
