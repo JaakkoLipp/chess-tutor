@@ -197,7 +197,7 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
     """`context` is what the student is reacting to: the tutor's last words and, in a moment, the move in question."""
     form = await llm.json(SYSTEM, f"SITUATION: {context}\n\nTHE STUDENT SAYS: {text}", SCHEMA, temperature=0.0, max_tokens=350)
     if form is None:
-        return second_look(_by_keywords(text))
+        return second_look(by_keywords(text))
     # Everything the diagnosis rests on is a quote, and code checks that the student really said it.
     reasons = {}
     for r in form["reasons"]:
@@ -212,7 +212,7 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
 def second_look(h: Heard) -> Heard:
     """Some phrases leave no doubt: "I stopped there", "it was guarding my knight". The model walks past them now and then,
     or gives them another name. Then the phrase decides."""
-    for kind, quote in _by_keywords(h.text).reasons.items():
+    for kind, quote in by_keywords(h.text).reasons.items():
         if kind in PLAIN and kind not in h.reasons:
             same = next((k for k, q in h.reasons.items() if k not in PLAIN and (said(q, quote) or said(quote, q))), None)
             h.reasons = {kind if k == same else k: q for k, q in h.reasons.items()} if same else {**h.reasons, kind: quote}
@@ -323,7 +323,7 @@ PLAIN = {"count", "guard", "near", "lost_track", "upset", "winning", "took_back"
 _WAS_IT = re.compile(r"\bwas\b[^.!?]{0,40}\b(?:ok|okay|fine|good|bad|right|wrong|mistake|blunder)\b[^.!?]{0,12}\?|\bwas (?:that|it|this) (?:ok|okay|fine|good|bad|right|wrong|a mistake|a blunder)\b", re.I)
 
 
-def _by_keywords(text: str) -> Heard:
+def by_keywords(text: str) -> Heard:
     """Rougher than the model, but she still understands the usual reasons. The quotes are the student's words, as always."""
     low = re.sub(r"\b(?:any|some|more|most|less|as)(?:thing)? annoying\b", "", text.lower().replace("’", "'"))  # "anything annoying I could play" is about the board
     h = Heard(text, intent="was_it_ok" if _WAS_IT.search(low) else next((name for name, keys in _KEYS if _wants(low, keys) and not (name == "takeback" and RETAKES.search(low))), "explains"))

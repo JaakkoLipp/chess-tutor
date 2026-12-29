@@ -7,6 +7,7 @@ answered from what is stored.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
@@ -18,7 +19,7 @@ from luft.board.facts import nothing_free, position_facts, purpose, threat_facts
 from luft.board.judge import follow, judge, standing_threat
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.board.motifs import find_idea
-from luft.lessons import homework, plan, skills
+from luft.lessons import homework, plan, skills, today
 from luft.opponents.roster import REGULARS
 from luft.scenes.base import CLEAR, draw
 from luft.store import memory
@@ -40,7 +41,7 @@ _CAME = re.compile(r"\b(?:(my|his|her|their|\w+'s) |(i|he|she|they|\w+) (?:\w+ )
                    r"\b(?:on|to|into|at|onto) (?:the |my |his |her |their )?(?:([a-h][1-8])\b|(first|second|seventh|eighth|back|last|[1278](?:st|nd|th)?) (?:rank|row)|([a-h])[- ]?file)", re.I)
 _RANK = {"1": 0, "f": 0, "b": 0, "l": 0, "8": 0, "e": 0, "2": 1, "s": 1, "7": 1}  # how far from the edge; from whose side they count is anybody's guess
 _MATED = re.compile(r"\b(?:he|she|it|\w+) (?:check)?mated me\b|\bi (?:got|was|am) (?:check)?mated\b|\bthe (?:check)?mate\b|\bat the (?:very )?end\b", re.I)
-THEIRS = re.compile(r"\b(?:his|her|their|\w+'s) (?:last |first |next )?(?:\w+ )?move\b|\bdid (?:he|she|they)\b", re.I)
+THEIRS = re.compile(r"\b(?:his|her|their|\w+'s) (?:last |first |next )?(?:\w+ )?move\b|\b(?:move|one) (?:by|of|from) (?:him|her|them|his|hers|theirs)\b|\bdid (?:he|she|they)\b", re.I)
 
 
 def named(text: str, start: chess.Board, moves: Sequence[chess.Move], names: Names, curve: dict[int, int] | None = None) -> int | None:
@@ -91,6 +92,11 @@ def _arrival(text: str, start: chess.Board, moves: Sequence[chess.Move], names: 
             return i
         b.push(move)
     return None
+
+
+def lost_piece(text: str) -> bool:
+    """Do they speak of a piece that went? "I hung my queen." """
+    return bool(_GONE.search(text.replace("\u2019", "'")))
 
 
 def points(text: str) -> bool:
@@ -274,6 +280,8 @@ async def progress(scene: Scene, text: str) -> None:
         memories = [*memory.notes(s, "goal", 1), *memory.notes(s, "about", 1), *memory.notes(s, "takeaway", 1)][:2]
     elif _LAST_TIME.search(text):
         memories = [m for m in (memory.last_lesson(s), _last_game(s)) if m]
+        if not memories and not facts:
+            return await say(scene, "progress", line(scene, "first_time"))
     elif _BETTER.search(text):
         facts = _map(s) + facts
         memories = [m for m in (_last_game(s),) if m] if not facts else []
@@ -296,16 +304,41 @@ def _plan(s) -> list[Fact]:
     return [Fact("plan", "memory", f"What needs work most is {goal.what}. {goal.why.text}", 0, data=goal.why.data)]
 
 
+def gone_up(s) -> Fact | None:
+    """The skill that has risen most on the map lately, if one has."""
+    up = max((k for k in skills.everything(s) if k.n >= 4 and k.trend >= 30), key=lambda k: k.trend, default=None)
+    return Fact("up", "memory", f"{up.name}: that has gone up on your map lately.", 0, data={"skill": up.id, "trend": round(up.trend)}) if up else None
+
+
 def _map(s) -> list[Fact]:
-    """What stands out on the skill map: what has gone up, and what is strongest."""
-    known, level = [k for k in skills.everything(s) if k.n >= 4], s.get("rating", 800)
-    out = []
-    if up := max((k for k in known if k.trend >= 30), key=lambda k: k.trend, default=None):
-        out.append(Fact("up", "memory", f"{up.name}: that has gone up on your map lately.", 0, data={"skill": up.id, "trend": round(up.trend)}))
+    """What stands out on the skill map: what has gone up, and otherwise what is strongest."""
+    if up := gone_up(s):
+        return [up]
     best = max(skills.everything(s), key=lambda k: k.rating)
-    if best in known and best.rating > level and (not up or best.id != up.id):
-        out.append(Fact("best", "memory", f"{best.name}: nothing stands higher on your map.", 0, data={"skill": best.id}))
-    return out[:1]
+    return [Fact("best", "memory", f"{best.name}: nothing stands higher on your map.", 0, data={"skill": best.id})] if best.n >= 4 and best.rating > s.get("rating", 800) else []
+
+
+def tally(scene: Scene, game: int) -> Fact | None:
+    """How many of their moves gave nothing away: a number that can be looked up."""
+    g = scene.room.store.row("select start_fen, moves, curve from games where id = ?", game)
+    curve, whites = json.loads(g["curve"]), today.start(g).turn
+    own = [i for i in range(len(json.loads(g["moves"]))) if (i % 2 == 0) == (whites == scene.names.you) and i + 1 < len(curve) and None not in (curve[i], curve[i + 1])]
+    good = sum(curve[i] - curve[i + 1] < 5 for i in own)
+    text = line(scene, "tally", good=words.number(good) if good else "none", all=words.number(len(own))) if own else ""
+    return Fact("tally", "count", text, 0, data={"good": good, "all": len(own)}) if own else None
+
+
+async def weakness(scene: Scene, skill: str, said: str, playing: bool = False) -> bool:
+    """"I keep hanging pieces." They have named it themselves, so she takes them at their word."""
+    what, habit = plan.GOALS[skill]
+    memory.keep(scene.room.store, "about", said, "said")
+    if playing:
+        text = line(scene, "watch_for_it", habit=habit)
+    else:
+        scene.room.offer = "start_cards", {"skill": skill}
+        text = line(scene, "work_on_it", what=what)
+    await say(scene, "weakness", text)
+    return True
 
 
 def _last_game(s) -> memory.Memory | None:

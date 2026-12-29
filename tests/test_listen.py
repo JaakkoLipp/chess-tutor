@@ -3,7 +3,7 @@
 import pytest
 
 from luft.tutor import listen
-from luft.tutor.listen import Heard, _by_keywords, lasting, second_look
+from luft.tutor.listen import Heard, by_keywords, lasting, second_look
 
 
 @pytest.mark.parametrize(("quote", "text", "kept"), [
@@ -23,20 +23,20 @@ def test_what_is_worth_a_page(quote, text, kept):
 
 
 def test_there_is_no_ugh_in_though():
-    from luft.tutor.listen import _by_keywords
+    from luft.tutor.listen import by_keywords
 
-    assert _by_keywords("the knight hits the queen though").mood == "calm"
-    assert _by_keywords("ugh, not again").mood == "frustrated"
+    assert by_keywords("the knight hits the queen though").mood == "calm"
+    assert by_keywords("ugh, not again").mood == "frustrated"
 
 
 @pytest.mark.parametrize("text", ["if he takes i take back with the pawn", "I can take back", "then i just recapture", "my knight takes back", "he takes, i take his queen back with my rook", "when she takes it I'd take back"])
 def test_a_recapture_is_no_wish_to_undo_the_move(text):
-    assert _by_keywords(text).intent != "takeback"
+    assert by_keywords(text).intent != "takeback"
 
 
 @pytest.mark.parametrize("text", ["can i take back?", "can i take it back", "i want to take back my move", "let me take that back", "i can take back my move right?", "undo"])
 def test_a_wish_to_undo_the_move(text):
-    assert _by_keywords(text).intent == "takeback"
+    assert by_keywords(text).intent == "takeback"
 
 
 @pytest.mark.parametrize("text", ["I figured that's what Tomasz would do, and I already had my reply ready for it.", "i knew what he would play", "i already had my answer planned"])
@@ -80,7 +80,7 @@ def test_a_habit_is_no_goal():
 ])
 def test_a_wish_is_short_or_comes_first(text, wish):
     """Without the language model a few words decide. In the middle of a long sentence they mean something else."""
-    assert _by_keywords(text).intent == wish
+    assert by_keywords(text).intent == wish
 
 
 def test_where_the_looking_ended_beats_what_was_there_to_take():

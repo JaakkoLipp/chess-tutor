@@ -50,8 +50,8 @@ def test_what_nobody_can_prove_needs_a_fact(text):
 
 @pytest.mark.parametrize("text", [
     "Take your time.", "What were you hoping for?", "Say what you see before you touch anything.", "Look at the board from the other side.", "Before you let go of a piece, ask what the reply is.",
-    "Fifty years, and I still find crumbs in the set at closing.", "You can do that. It's allowed.", "Slow players win games.", "They're stuck, and so are we all.", "Rosa won, and that is that.", "Count them. Attackers, defenders, and what each one is worth.", "If it still looks good, play it.", "Checks, captures, threats.", "Count the checks before you trust the move.", "The player who loses a game learns something.", "You said it is attacked. Attacked by what?",
-    "Your knight on f3 attacks her queen. You resigned, so it stands as it is.", "In chess, a pin ties a piece down.", "A piece that's attacked twice and defended once is a piece in trouble.", "What does Rosa want to do next?",
+    "Fifty years, and I still find crumbs in the set at closing.", "You can do that. It's allowed.", "Slow players win games.", "They're stuck, and so are we all.", "Count them. Attackers, defenders, and what each one is worth.", "If it still looks good, play it.", "Checks, captures, threats.", "Count the checks before you trust the move.", "The player who loses a game learns something.", "You said it is attacked. Attacked by what?",
+    "Your knight on f3 attacks her queen, and it stands as it is.", "In chess, a pin ties a piece down.", "A piece that's attacked twice and defended once is a piece in trouble.", "What does Rosa want to do next?",
 ])
 def test_ordinary_talk_passes(text):
     assert not why(text)

@@ -13,9 +13,8 @@ from luft.board import hearsay, lookup, words
 from luft.board.leaks import given_away
 from luft.lessons import cards, homework, level, plan, skills, today
 from luft.opponents.roster import EVERYONE, REGULARS
-from luft.scenes import asked, talk
+from luft.scenes import asked, remarks, talk
 from luft.scenes.base import arrow, ring
-from luft.store import memory
 from luft.tutor import glossary
 
 if TYPE_CHECKING:
@@ -31,7 +30,7 @@ async def at_once(scene: Scene, text: str) -> bool:
         return True
     if offer and _NO.match(said):
         return await _say(scene, "as_you_like")
-    for step in (_voice, _herself, _wish, _look, _rule):
+    for step in (_voice, _herself, _wish, _look, _rule, remarks.answer):
         if await step(scene, said):
             return True
     return False
@@ -46,7 +45,7 @@ def _re(pattern: str) -> re.Pattern:
     return re.compile(pattern, re.I)
 
 
-_YES = _re(r"^\W*(?:(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please(?: do)?|do it|go(?: ahead| on)?|let's (?:go|do (?:it|that|this)|play|start)|why not|sounds (?:good|fun|great)|alright|all right|fine|gladly|of course|absolutely|i'd (?:like|love) (?:that|to)|ready)\b[\s,.!]*(?:please|maren|then|thanks|thank you)?[\s,.!]*)+$")
+_YES = _re(r"^\W*(?:(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please(?: do)?|do it|go(?: ahead| on)?|let's (?:go|do (?:it|that|this)|play(?: (?:him|her|them|it|that|this|one))?|start)|why not|sounds (?:good|fun|great)|alright|all right|fine|gladly|of course|absolutely|i'd (?:like|love) (?:that|to)|ready)\b[\s,.!]*(?:please|maren|then|thanks|thank you)?[\s,.!]*)+$")
 _NO = _re(r"^\W*(?:no|nope|nah|not (?:now|today|really|yet)|rather not|maybe later|later|another time|something else)\b(?:[\s,.!]*(?:thanks|thank you|maren|please|not (?:now|today|really|yet)|maybe later|later|another time|i'd rather not|something else|i(?:'m| am) (?:fine|good|tired)|that's fine|it's fine|leave it))*[\s,.!]*$")
 
 
@@ -147,7 +146,7 @@ _AGAINST = _re(r"\b(?:play|against|versus|vs|face|challenge|fight|beat|rematch|g
 _ASKS_ABOUT = _re(r"^\W*(?:who|what|how|why|when|where|did|was|were|does|is|are|has|have you|tell me about)\b|\b(?:lost|won|played|beaten|beat me|last time|last game)\b")
 _COLOUR = _re(r"\b(?:as|with|take|have|be|play|playing|i'm|want) (?:the )?(white|black)\b")
 _LESSON = _re(r"\b(?:teach|coach|train) me(?: (?:something|chess|more|now|please|anything|a bit|a little|today))*\W*$|\blearn something\b|\b(?:a|the|my|next|first|another|start|have) lesson\b|^\W*lesson(?: please| now)?\W*$|\bready (?:to learn|for (?:a|the|my) lesson)\b")
-_SOLVE = _re(rf"\b{_WANTS}\b[^.?!]*\b(?:puzzles?|positions?|exercises?|homework|tactics|practi[cs]e|drills?|train(?:ing)?|solve)\b|^\W*(?:puzzles?|positions?|exercises?|homework|tactics|practice)(?: (?:please|now|time))?\W*$|\b(?:do|solve|practi[cs]e) (?:some |a few |my |the |more )*(?:puzzles?|positions?|exercises?|homework|tactics|\w+)\W*$")
+_SOLVE = _re(rf"\b{_WANTS}\b[^.?!]*\b(?:puzzles?|positions?|exercises?|homework|tactics|practi[cs]e|drills?|train(?:ing)?|solve)\b|^\W*(?:just |maybe )?(?:(?:a few|some|a couple of|one or two|the) )?(?:puzzles?|positions?|exercises?|homework|tactics|practice)(?: (?:please|now|time|then))?\W*$|\b(?:do|solve|practi[cs]e) (?:some |a few |my |the |more )*(?:puzzles?|positions?|exercises?|homework|tactics|\w+)\W*$")
 _REVIEW = _re(r"\b(?:look at|look over|go (?:through|over)|talk (?:about|through)|review|analy[sz]e|discuss|show me|see|back to)\b[^.?!]*\b(?:games?|match)\b|\bwhat (?:happened|went wrong) in\b[^.?!]*\bgame\b")
 _GO_ON = _re(r"\b(?:continue|go on|resume|finish|carry on)\b[^.?!]*\b(?:game|match|where (?:we|i) (?:left|stopped))\b|^\W*(?:let's )?(?:continue|resume)\W*$")
 _WHAT_NOW = _re(r"\bwhat (?:should|shall|can|could|do) (?:we|i|you) (?:do|start with|begin with|work on|practi[cs]e|learn|suggest|recommend|have for me|want (?:me )?to do)\b(?! (?:if|when|about|against|here|after|in ))|\bwhat(?:'s| is) (?:next|the plan|up next|on (?:the menu|today))\b|\bwhat now\b|\b(?:i have|i've got|i got|there(?:'s| is| are)) (?:only |just |about |like |maybe )*(?:\w+ )?(?:minutes|mins|an hour|half an hour|some time|a bit of time)\b|\bany (?:suggestions?|ideas)\b|\bsurprise me\b|\bi(?:'m| am) ready\W*$|\byou (?:choose|decide|pick)\b")
@@ -174,7 +173,7 @@ async def _wish(scene: Scene, said: str) -> bool:
     wants_game = foe and _AGAINST.search(said) and not _ASKS_ABOUT.search(said) or _GAME.search(said) and not _NOT_A_GAME.search(said) and not _ASKS_ABOUT.search(said)
     step = 1 if _HARDER.search(said) else -1 if _EASIER.search(said) else 0
     if scene.name in ("lobby", "review", "game") and (weak := _TROUBLE.search(said)) and (skill := skills.named(weak[0])):
-        return await _weakness(scene, skill, said)
+        return await asked.weakness(scene, skill, said, playing=scene.name == "game" and not _free(scene))
     if scene.name == "review" and not _free(scene) and not wants_game:
         return False
     if scene.name != "review" and not _free(scene):
@@ -228,16 +227,6 @@ async def _review(scene: Scene, foe: str | None) -> bool:
     return True
 
 
-async def _weakness(scene: Scene, skill: str, said: str) -> bool:
-    """"I keep hanging pieces." They have named it themselves, so she takes them at their word."""
-    what, habit = plan.GOALS[skill]
-    memory.keep(scene.room.store, "about", said, "said")
-    if scene.name == "game" and not _free(scene):
-        return await _say(scene, "watch_for_it", "weakness", habit=habit)
-    scene.room.offer = "start_cards", {"skill": skill}
-    return await _say(scene, "work_on_it", "weakness", what=what)
-
-
 async def _step(scene: Scene, step: int, later: bool = False) -> bool:
     """Somebody stronger or weaker than the last one, and never further away than the next in the club."""
     s = scene.room.store
@@ -259,7 +248,7 @@ _POINTS = {"queen": "nine pawns", "rook": "five pawns", "bishop": "three pawns",
 
 
 # "What is a fork?" The definition is written by hand. "What is a good plan here?" is another matter.
-_WHAT_IS = _re(r"^\W*(?:(?:and|so|ok|okay|but|maren|sorry|hey|please|wait|hm+|um+)\W+)*(?:what(?:'s| is| are| does| do)|explain|define|can you explain|what do you mean by|what is meant by)\b[\w' -]{2,40}\W*$")
+_WHAT_IS = _re(r"^\W*(?:(?:and|so|ok|okay|but|maren|sorry|hey|please|wait|hm+|um+)\W+)*(?:what(?:'s| is| are| does| do)|explain|define|(?:can|could|will|would) you (?:please )?(?:explain|(?:teach|show|tell) me(?: about)?)|(?:teach|show|tell) me(?: about)?|what do you mean by|what is meant by)\b(?P<topic>[\w' -]{2,40})\W*$")
 _HERE = _re(r"\b(?:here|now|my|his|her|their|your|this|that|best|good|better|next|right|i|he|she|you|we|it)\b")
 
 
@@ -310,7 +299,8 @@ async def _rule(scene: Scene, said: str) -> bool:
         n = _POINTS[next(g for g in m.groups() if g).lower().replace("horse", "knight")]
         return await _say(scene, "piece_worth", "answer", n=n)
     entry = next(iter(glossary.find(said, 1)), None)
-    if entry and (entry.exact or _WHAT_IS.search(said) and not _HERE.search(said) and not entry.more) and not words.read_squares(said):
+    general = (m := _WHAT_IS.search(said)) and not _HERE.search(m["topic"])
+    if entry and (entry.exact or general and not entry.more) and not words.read_squares(said):
         await asked.say(scene, "answer", scene.room.pick((entry.text, *entry.ways)))
         return True
     return False

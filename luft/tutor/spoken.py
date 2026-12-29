@@ -44,3 +44,21 @@ def _shorten(text: str) -> str:
 
         text = pattern.sub(put, text)
     return text
+
+
+# The Juggler is "they", and so is the other side in a position without names. The sentences are written for "he".
+_ARE = {"is": "are", "was": "were", "has": "have", "does": "do", "goes": "go", "tries": "try"}
+_BETWEEN = r"(?: (?:just|only|really|now|already|simply|still|even|then|first|also|never|always|soon))*"
+_THEY = re.compile(rf"\b(they{_BETWEEN}) (?!(?:always|sometimes|perhaps|as|its|this|thus|us|less|both|does they)\b)([a-z]+s)\b", re.I)
+_DO_THEY = re.compile(r"\b(is|was|has|does)( not|n't)?(?= they\b)", re.I)
+
+
+def agree(text: str) -> str:
+    """"They wants your king" -> "They want your king", "how does they answer" -> "how do they answer"."""
+    def plural(word: str) -> str:
+        low = word.lower()
+        new = _ARE.get(low) or (low[:-2] if low.endswith(("sses", "shes", "ches", "xes")) else low if low.endswith("ss") else low[:-1])
+        return new[:1].upper() + new[1:] if word[:1].isupper() else new
+
+    text = _DO_THEY.sub(lambda m: plural(m[1]) + (m[2] or ""), text)
+    return _THEY.sub(lambda m: f"{m[1]} {plural(m[2])}", text)

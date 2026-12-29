@@ -195,15 +195,10 @@ class Review(Scene):
 
     async def _tally(self) -> None:
         """"How did I play?" A number that can be looked up: how many of their moves gave nothing away."""
-        curve = json.loads(self.g["curve"])
-        own = [i for i in range(len(self.moves)) if (i % 2 == 0) == (self.board_at(0).turn == self.you) and i + 1 < len(curve) and None not in (curve[i], curve[i + 1])]
-        good = sum(curve[i] - curve[i + 1] < 5 for i in own)
-        if not own:
+        if not (count := asked.tally(self, self.g["id"])):
             return await self._tell("review_answer", self._line("no_answer"))
-        text = self._line("tally", good=words.number(good) if good else "none", all=words.number(len(own)))
         more = f"\n{self._line('shall_we', them='it' if len(self.moments) == 1 else 'them')}" if self.moments and self.at < 0 else ""
-        await self._tell("review_answer", text + more,
-                         (Fact("tally", "count", text, 0, data={"good": good, "all": len(own)}),))
+        await self._tell("review_answer", count.text + more, (count,))
 
     async def _go_on(self) -> None:
         self.at += 1

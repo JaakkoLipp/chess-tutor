@@ -227,7 +227,9 @@ def _can_take(m: re.Match, text: str, board: chess.Board, names: Names) -> Look 
 def _sees(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | None:
     """"What does his bishop on c5 look at?" """
     a = _one(m.group("what"), board, names)
-    if a is None or not board.piece_at(a):
+    if a is None:
+        return _each_sees(m.group("what"), board, names)
+    if not board.piece_at(a):
         return None
     side, seen = board.color_at(a), board.attacks(a)
     hits = [s for s in seen if board.color_at(s) == (not side)]
@@ -241,6 +243,23 @@ def _sees(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | No
 
     parts = ([f"attacks {named(hits)}"] if hits else []) + ([f"protects {named(holds)}"] if holds else [])
     return Look(f"{piece} {', and it '.join(parts)}.", (), tuple((a, s) for s in hits or holds))
+
+
+def _each_sees(said: str, board: chess.Board, names: Names) -> Look | None:
+    """"What does his bishop attack?" when he has two of them: whatever those attack that attack something."""
+    pieces = words.read_pieces(said, board, names.you)
+    squares = sorted(pieces[0].squares) if pieces else []
+    if len(squares) < 2 or len({board.piece_at(s) for s in squares}) != 1:
+        return None
+    side, kind = board.color_at(squares[0]), chess.piece_name(board.piece_type_at(squares[0]))
+    hits = {a: [s for s in board.attacks(a) if board.color_at(s) == (not side)] for a in squares}
+    if not (hits := {a: found for a, found in hits.items() if found}):
+        whose = "your" if side == names.you else names.his
+        return Look(f"Neither of {whose} {kind}s attacks anything at the moment." if len(squares) == 2 else f"None of {whose} {kind}s attacks anything at the moment.", tuple(squares))
+    if len(hits) > 3:
+        return None
+    parts = [f"{words.piece_at(board, a, names)} attacks {words.join(words.piece_at(board, s, names) for s in sorted(found, key=lambda s: -board.piece_type_at(s))[:3])}" for a, found in hits.items()]
+    return Look(f"{_cap('. '.join([parts[0], *map(_cap, parts[1:])]))}.", (), tuple((a, s) for a, found in hits.items() for s in found))
 
 
 def _where(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | None:

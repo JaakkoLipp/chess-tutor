@@ -373,7 +373,7 @@ class Game(Scene):
             case "resign":
                 await self.on_act("resign", {})
             case "was_it_ok":
-                await self._was_it_ok(heard.text)
+                await self.was_it_ok(heard.text)
             case "explains" | "answers" | "chat" if not self.result and self.board.turn == self.you and self._aloud(heard):
                 await self._think_aloud(heard.mentions, text)
             case _:
@@ -386,7 +386,7 @@ class Game(Scene):
         await self.room.tell(Brief(act="aloud", job="", by_hand=True, names=self.who, now=self.board, fallback=compose.lines("aloud", foe=self.foe.name, he=self.who.he, his=self.who.his)))
         await self.room.show()
 
-    async def _was_it_ok(self, text: str) -> None:
+    async def was_it_ok(self, text: str) -> None:
         """"Was that okay?" An ordinary move gets a plain answer. A mistake is worth a talk: now, if it is not too late, or after the game."""
         start, moves = chess.Board(self.fen) if self.fen else chess.Board(), list(self.board.move_stack)
         i = asked.named(text, start, moves, self.who, dict(enumerate(self._line())))

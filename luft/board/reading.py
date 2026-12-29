@@ -653,8 +653,9 @@ class _Reader:
             self.say("doer", who)
             return True
         self.i = i
-        if who[0].sort in ("side", "who") and self.phrase("won", "lost", "resigned", "gave up", "has won", "has lost", "have won", "have lost", "has resigned", "have resigned", "ran out of time", "lost on time", "won on time") and self.closing():
-            return True  # the result of a game, not the board
+        if who[0].sort in ("side", "who") and (how := next((name for name, ways in _RESULTS.items() if self.phrase(*ways)), None)) and self.closing():
+            self.say("result", who, more={"how": how})  # of the game, and not something on the board
+            return True
         self.i = i
         if len(who) > 1:
             self.eat("both", "each")
@@ -2042,6 +2043,7 @@ class _Reader:
         raise _Unread
 
 
+_RESULTS = {"won": ("won", "has won", "have won", "won on time"), "lost": ("lost", "has lost", "have lost", "ran out of time", "lost on time"), "resigned": ("resigned", "gave up", "has resigned", "have resigned")}
 _DEFINITE = re.compile(r"""\b(?:[a-h][1-8]|[a-h]-(?:file|pawn|rook)|(?:your|foe's|her|his|their|the|that|this|white's|black's)\ (?:\w+\ ){0,2}(?:pawn|knight|bishop|rook|queen|king)|(?:you|foe|white|black|he|she|they)\ (?:are|is|have|has|had|was|were)\ .{0,20}(?:up|down|ahead|behind|mate-in-\d|winning|losing|lost|better|worse))\b""", re.X)
 
 
@@ -2068,6 +2070,8 @@ def is_idle(c: Claim) -> bool:
 
 def is_general(c: Claim) -> bool:
     """Without a board, 'losing pieces for nothing' or 'a loose knight' is about chess. 'Your queen hangs' is not."""
+    if c.what == "result":
+        return False
     if c.what == "unread":
         return not _DEFINITE.search(c.more["words"])
     if c.what in ("balance", "number", "castled", "castle", "turn", "in check", "state") and c.a and c.a[0].sort in ("side", "who") or c.more.keys() & {"to", "at", "from"}:

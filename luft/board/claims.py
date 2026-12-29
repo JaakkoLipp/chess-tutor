@@ -65,7 +65,7 @@ def check(text: str, ctx: Context) -> list[Problem]:
         judge = _Judge(ctx)
         for sentence in sentences(text):
             problems += [Problem(kind, sentence, why) for kind, why in judge.sentence(sentence)]
-        problems += _never_moved(text, ctx)
+        problems += _never_moved(text, ctx) + _never_resigned(text, ctx)
         problems += [Problem("leak", sentence, why) for sentence, why in given_away(text, ctx.names, ctx.now, ctx.before, ctx.cited, ctx.secret)]
     except Exception:  # what breaks the check has not been checked, so it may not be said
         log.exception("no verdict on %r", text)
@@ -87,6 +87,18 @@ def _never_moved(text: str, ctx: Context) -> list[Problem]:
         named = m.group(1) or next((x[-1] for x in (_ANY_PIECE.findall(text[: m.start()]), _ANY_PIECE.findall(text[m.end():])[:1]) if x), piece)
         if named.lower() != piece:
             return [Problem("false", text, f"they did not move the {named.lower()}, it was the {piece}")]
+    return []
+
+
+_RESIGNED = re.compile(r"\b(you|he|she|they|[A-Z]\w+)(?: (?:just|have|has|had|then|only|simply|finally))* (?:resign(?:ed)?|gave up|give up)\b")
+
+
+def _never_resigned(text: str, ctx: Context) -> list[Problem]:
+    """"When he resigned, what did you feel?" It was the student who did."""
+    for m in _RESIGNED.finditer(text):
+        who = "You" if m[1] in ("you", "You") else ctx.names.foe
+        if not any(f"{who} resigned" in f.text for f in ctx.cited):
+            return [Problem("unsupported", text, "nothing you were told says who resigned")]
     return []
 
 

@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 
 import chess
 
-from luft.board import words
+from luft.board import lookup, words
 from luft.board.facts import position_facts
 from luft.board.hearsay import Hearsay
 from luft.board.leaks import given_away
 from luft.board.model import Fact
-from luft.scenes import asked
+from luft.scenes import asked, remarks
 from luft.scenes.base import CLEAR, draw
 from luft.store import memory
 from luft.tutor import compose, glossary
@@ -56,14 +56,25 @@ def _drawn(h: Hearsay) -> list[dict]:
     return [{"do": "ring", "squares": squares[:2], "tone": "idea"}]
 
 
+_ABOUT_THE_BOARD = re.compile(r"\b(?:kings?|queens?|rooks?|bishops?|knights?|horses?|pawns?|pieces?|squares?|[a-h][1-8]|castl\w+|check\w*|mate|threat\w*|attack\w*|defend\w*|protect\w*|trad\w+|swap\w*|take[sn]?|taking|took|captur\w*|centre|center|(?:king|queen)side)\b", re.I)
 _LATER = re.compile(r"^\W*(?:(?:and|but|so|hm+|ok|okay|wait),? )*(?:after|if|once|when)\b[^?]*\b(?:is|are|can|could|would|will|does|do)\b[^?]*\?", re.I)
+
+
+def _ending(scene: Scene) -> tuple[Fact, ...]:
+    """How this game ended. Nobody may say afterwards that the other one resigned."""
+    g = scene.room.store.row("select result, reason from games where id = ? and result is not null", scene.game_id) if scene.game_id else None
+    if not g:
+        return ()
+    winner, loser = ("You", scene.names.foe) if g["result"] == "won" else (scene.names.foe, "You")
+    text = "The game was a draw." if g["result"] == "drawn" else f"{f'{loser} resigned. ' if g['reason'] == 'resignation' else ''}{loser} lost. {winner} won."
+    return (Fact("ending", "result", text, 1),)
 
 
 async def reply(scene: Scene, heard: Heard) -> None:
     """Answer the student and leave everything on the board as it is."""
     room, view = scene.room, scene.view()
     board, names = view.board, scene.names
-    base = {"names": names, "now": board, "heard": heard.text}
+    base = {"names": names, "now": board, "heard": heard.text, "known": _ending(scene)}
     if heard.hearsay and (heard.intent in ("chat", "answers", "explains", "question", "why_not", "no_idea") or heard.intent == "threat" and not heard.hearsay.asked):
         text, cues = weighed(scene, heard.hearsay)
         await room.tell(Brief(act="weighed", job="", by_hand=True, fallback=(text,), **base), cues=[[CLEAR, *cues]] if cues else [[]])
@@ -92,7 +103,7 @@ async def reply(scene: Scene, heard: Heard) -> None:
             return await asked.standing(scene, board)
         case "threat" if scene.game_id:
             return await asked.threat(scene, board, heard.text)
-        case "progress":
+        case "progress" if lookup.QUESTION.search(heard.text) or room.store.last_act() not in ("stuck_where", "how_long", "no_promises"):
             return await asked.progress(scene, heard.text)
         case "question" | "was_it_ok" | "standing" | "threat":
             entries = glossary.find(heard.text)
@@ -113,10 +124,14 @@ async def reply(scene: Scene, heard: Heard) -> None:
             await room.tell(Brief(act="quiet", job="", by_hand=True, fallback=compose.lines("quiet"), **base))
         case "feeling" if heard.mood in ("frustrated", "tired"):
             await room.tell(Brief(act="care", ask=None, words=26, mood=heard.mood, fallback=compose.lines("care"), **base,
-                                  job="They are frustrated or tired. Meet them as a person first: one plain sentence, no comfort phrases, no advice about chess. Then offer to make it smaller, or to stop for today."))
+                                  job="They have told you how they feel, or about something that bothers them. Answer that one thing, the way a friend at the table would: a few plain words about what they said, or one short question about it. Do not comfort, do not name their feeling, and do not offer a break, a smaller step, an easier task or anything else."))
         case _:
+            if await remarks.follow_up(scene, heard.text):
+                return
+            if scene.name == "game" and not scene.result and not lookup.QUESTION.search(heard.text) and _ABOUT_THE_BOARD.search(heard.text):
+                return await asked.say(scene, "so_your_move", asked.line(scene, "so_your_move"))  # they talk chess, and she has nothing to look up
             about = tuple(memory.notes(room.store, "goal", 1))
-            await room.tell(Brief(act="chat", memories=about, ask=None, words=26, fallback=compose.lines("chat"), job="They are making conversation. Answer like a person who likes them and likes chess, in a sentence or two, and leave it there.", **base))
+            await room.tell(Brief(act="chat", memories=about, ask=None, words=26, fallback=compose.lines("chat"), job="They are making conversation. Pick up one concrete thing they have said and answer that, like a person who likes them and likes chess: one or two short sentences, or one real question about it. No advice, no offer.", **base))
     await room.show()
 
 

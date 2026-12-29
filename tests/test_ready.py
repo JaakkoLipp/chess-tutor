@@ -178,7 +178,7 @@ async def test_wishes(analyst, text, scene, foe, colour):  # noqa: F811
 
 
 @pytest.mark.parametrize("text", [
-    "i want to play better", "i played a game yesterday and lost", "my goal is to play without blunders", "how do i beat rosa?", "who is rosa?", "i lost to tomasz again",
+    "i want to play better", "i played a game yesterday and lost", "my goal is to play without blunders", "how do i beat rosa?",
     "what did i learn last week?", "i want to stop hanging pieces", "i keep thinking about that game", "did i play well last time?", "i want to understand the endgame", "how do i get better at tactics?",
 ])
 async def test_what_is_no_wish(analyst, text):  # noqa: F811

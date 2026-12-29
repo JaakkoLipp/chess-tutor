@@ -319,9 +319,9 @@ def check(text: str, cited: list[Memory], here: str = "", told: str = "", facts:
     problems = _told(text, " ".join([told, *(m.text for m in cited)]))
     words = " ".join(m.text + " " + m.when for m in cited).lower()
     for d in _DAY.finditer(text):
-        if d.group(1).lower() not in words:
+        if d.group(1).lower() not in words + told.lower():
             problems.append(f'"{d.group(0)}" is not in any memory you were given')
-    past = _PAST.search(text)
+    past = next((m for m in _PAST.finditer(text) if m.group(0).lower() not in told.lower()), None)
     if past and not cited:
         problems.append(f'"{past.group(0)}" talks about the past, but you were given no memory')
     elif past and cited:

@@ -25,6 +25,13 @@ def _moves(piece: str) -> str:
 
 
 ENTRIES = (
+    # hers
+    Entry("favourite_opening", r"\byour favou?rite (?:\w+ )?(?:opening|defen[cs]e|gambit)\b|\b(?:what|which) opening do you (?:like|prefer|play|love)\b", "The Italian, for a lesson: both sides get their pieces out, and nothing is decided by move ten.",
+          ("If a program may have one: the Italian. Everybody's pieces come out, and the middlegame is still ahead.",)),
+    Entry("favourite_piece", r"\byour favou?rite (?:chess ?)?(?:piece|figure)\b|\b(?:what|which) piece do you (?:like|prefer|love)\b", "The knight. It does not care what stands in its way.",
+          ("The knight. Everything else goes in a straight line.",)),
+    Entry("favourite_player", r"\byour favou?rite (?:chess ?)?(?:player|grandmaster|champion|game)\b", "Capablanca. His games look simple, and that is the hard part.",
+          ("For a lesson, Capablanca. You can say in one sentence what each of his moves is for.",)),
     # tactics
     Entry("fork", r"\bforks?\b|forking", "A fork is one piece attacking two things at the same time. The other side can only save one of them. Knights are famous for it because nothing can block a knight."),
     Entry("pin", r"\bpin(?:s|ned|ning)?\b", "A pin is when a piece cannot move, or should not, because something more valuable stands behind it on the same line. A piece pinned to its king is not allowed to move off that line."),
@@ -69,6 +76,9 @@ ENTRIES = (
     Entry("pawn_moves", _moves("pawn"), "One square forwards, or two from where it starts. It takes diagonally, one square ahead, and it never goes back.", exact=True),
     Entry("check", r"\bwhat(?:'s| is| does)? (?:a |it |being )?(?:in )?check(?: mean)?\W*$", "Check means that the king is attacked. You must deal with it at once: take the attacker, put something in between, or move the king.", exact=True),
     Entry("mate", r"\bwhat(?:'s| is| does)? (?:a )?(?:check)?mate(?: mean)?\W*$|\bhow (?:do|can|does) (?:i|you|one|a game) (?:win|end)\b", "Checkmate: the king is attacked, and nothing gets him out of it. Then the game is over.", exact=True),
+    Entry("always_castle", r"\b(?:always|really|ever) (?:have to |need to |want to |should )?castle\b|\bwhy (?:do|should|would) (?:i|we|people|you|one) (?:\w+ )?castle\b|\bdo (?:i|you|we) (?:\w+ )?(?:have|need) to castle\b|\bwhat is castling (?:good )?for\b", "Nearly always, and early. In the middle the king is in everybody's way, and the rook in the corner does nothing. When the queens are gone it matters less.", exact=True, ways=(
+        "You do not have to. But a king in the middle is easy to get at while the queens are on, and castling brings a rook into the game as well.",)),
+    Entry("for_beginners", r"\b(?:good|ok|okay|easy|hard|right|too (?:hard|difficult)) for (?:a |an? absolute )?(?:beginners?|me|my level|someone like me)\b|\bat my level\b", "At your level every opening is fine that puts a pawn in the centre and brings the pieces out. Take one and stay with it for a while.", exact=True),
     Entry("castling", r"castl", "You castle by moving the king two squares towards a rook, and the rook lands on the other side of it. Neither may have moved before, nothing may stand between them, and the king may not be in check, pass through an attacked square, or land on one."),
     Entry("en_passant", r"en passant|passant", "If a pawn moves two squares and lands right next to your pawn, you may take it as if it had moved only one. You may do that only on the very next move."),
     Entry("promotion", r"promot", "A pawn that reaches the last rank becomes a queen, a rook, a bishop or a knight, whatever you choose. You can have several queens."),
@@ -88,6 +98,9 @@ ENTRIES = (
     Entry("plan", r"\bplans?\b|don'?t know what to do|no idea what to do", "When nothing is being attacked, look for your worst piece and find it a better square. That is a plan, and a good one most of the time."),
     Entry("time", r"time (?:trouble|control)|how long should i|clock|blitz|bullet|rapid", "At your level slower games teach more. Fifteen minutes with a few seconds per move is a good length: enough time to look at the reply before every move."),
     Entry("improve", r"get better|improve|practi[cs]e|study|train", "Three things help most at this level: play slower games, look at your own mistakes afterwards, and solve easy puzzles often rather than hard ones rarely."),
+    Entry("books", r"\bbooks?\b", "Logical Chess, Move by Move, by Irving Chernev: he explains every single move of whole games. And Bobby Fischer Teaches Chess, if you want to see more mates.", exact=True, ways=(
+        "One that explains every move: Logical Chess by Irving Chernev. For mating patterns, Bobby Fischer Teaches Chess.",)),
+    Entry("greatest", r"\b(?:best|greatest|strongest)\b.*\b(?:ever|of all time|in the world|in history)\b|\bwho is the best (?:chess )?player\b", "People will argue about that as long as there are chessboards. Kasparov, Fischer and Carlsen are named most often. Take the one whose games you can follow.", exact=True),
     Entry("tilt", r"tilt|losing streak|keep losing", "After two losses in a row, stop. The third game is played by your anger, and it plays badly."),
     # openings
     Entry("first_move", r"\b(?:best|good) (?:first|opening|starting) move\b|\bfirst move\b.*\b(?:best|good|play)\b|\bwhat should i (?:play|open with|start with) (?:first|as white|on move one)\b", "One of the two pawns in the middle, two squares forward. It takes a place in the centre and lets a bishop out in the same move.", ways=(

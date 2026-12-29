@@ -23,6 +23,7 @@ from luft.store import memory
 from luft.store.memory import Memory
 from luft.tutor import compose, persona, style
 from luft.tutor.llm import LLM
+from luft.tutor.spoken import agree
 
 log = logging.getLogger("luft.speak")
 
@@ -128,7 +129,7 @@ class Writer:
         if b.last:
             said.append(Said(b.last, (), (b.recall,) if b.recall else (), None, "by hand"))
         for s in said:
-            s.text = _VISITOR.sub("the ", s.text)
+            s.text = _VISITOR.sub("the ", agree(s.text) if b.names.he == "they" and s.source in ("by hand", "composed") else s.text)
         return said
 
     async def _words(self, b: Brief, recent: list[str], told: str) -> list[Said]:
