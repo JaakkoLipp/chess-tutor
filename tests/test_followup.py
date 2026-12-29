@@ -319,3 +319,41 @@ async def test_the_right_move_in_the_talk_after_the_game(analyst):  # noqa: F811
     _heard(d)
     await d.move(top.v.best[0].moves[0].uci())
     assert top.solved and _heard(d).strip() not in {spoken.spoken(x) for x in compose.LINES["found"]}
+
+
+async def test_what_they_were_busy_with_is_not_what_gets_hit(analyst):  # noqa: F811
+    """The queen forks king and rook. "I was so busy with her queen, I didn't see the check" names the king; the rook is still to be found."""
+    d = await _hinted(analyst, PAWN_TO_G6, 3)
+    top = d.room.top
+    await d.say("she takes on e5 with check, I was only looking at my rook on h8 and at the queen")
+    said = _heard(d)
+    assert top.stage in ("hint", "retry", "split") and "rook, too" not in said and "both" not in said.split(".")[0], said
+
+
+async def test_what_became_of_the_blow(analyst):  # noqa: F811
+    """After the better move she says what has become of the opponent's answer, and all of it has to be true, also when the engine's line ends with that very move."""
+    import random
+
+    from luft.board.model import Line, Names
+    from luft.tutor.blow import answered
+
+    who = Names(chess.BLACK, "Kwame", "he", "him", "his")
+    was = chess.Board(PAWN_TO_G6[0])
+    was.push_uci("g7g6")
+    blow = chess.Move.from_uci("h5e5")
+    now = chess.Board(PAWN_TO_G6[0])
+    now.push_uci("b8c6")
+
+    class Cut:
+        """An engine whose lines stop after one move."""
+
+        async def lines(self, board, n, nodes=None, only=()):
+            return tuple(Line(x.moves[:1], x.cp, x.mate) for x in await analyst.lines(board, n, nodes, only=only))
+
+    for engine in (analyst, Cut()):
+        seen = set()
+        for seed in range(12):
+            fact = await answered(engine, random.Random(seed), who, was, blow, now, 0, (chess.E8, chess.H8))
+            assert fact.data["legal"] and "knight takes" in fact.text and "queen" in fact.text, fact.text
+            seen.add(fact.text)
+        assert len(seen) == 3

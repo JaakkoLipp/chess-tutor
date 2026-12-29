@@ -86,6 +86,11 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 74. **One question when you resign too early, and no comment after it.** She asks once whether you are sure. If you are, the game is over and she does not tell you that you should have played on.
 75. **Hello is written by hand.** The first version left it to the language model, and every visit began with "There you are. The board is set." Now there are lines for a first visit, the same day, a few days, a long absence and the time of day. After it comes at most one thing she remembers, from the store: the last game, a run of wins, the subject of the last lesson, how much the level has gone up, or something you told her about yourself (once). Never the same kind of remark twice in a row, and what the page shows anyway is not read out. Your browser tells the server your time zone, so that "yesterday" and "good evening" are also right in Docker.
 
+76. **The lesson talks from the store, and not from the language model.** The recap, the look at the homework, the choice of the goal and the takeaway are sentences written by hand and filled with what is stored. The model only answers what you say about yourself. The first version had the model speak everywhere, and it said nice things that nothing had shown.
+77. **What you say in a lesson changes the plan.** When something bothers you ("I always lose the endgame"), it moves up and can replace the goal she had picked for that day. It counts about as much as one game that it cost you, so a wish does not push a real problem aside. A subject rests only when you see it in positions and it has cost you nothing in your last four games.
+78. **When nothing falls, the hints turn round.** Some mistakes lose no piece, and no plain reason can be proven either. Then the first hint says so, and from the second one on it is about the better move you had, on the board before your move.
+79. **A word she uses gets explained when you ask.** "What do you mean, no protector?" is answered in one plain sentence, and then the same question comes back in other words. No hint is used up.
+
 ## Process
 
 65. **The key you pasted in the chat** is kept in a file outside the repository and is not written to commits or logs. It expires on 3 January; delete it at OpenRouter if you want it gone sooner.

@@ -161,3 +161,9 @@ def test_it_is_what_they_have_just_named():
     assert not words.moves_in("I don't see what he's got that hits my knight. Maybe he just takes it with the bishop.", (b,), names)
     assert [m.uci() for x in words.moves_in("Maybe he just takes it with the bishop.", (b,), names) for m in x.own_moves] == ["a8g2"]  # nothing named: the only one there is
     assert [m.uci() for x in words.moves_in("My knight is on g6, he takes it with the pawn.", (b,), names) for m in x.own_moves] == ["h7g6"]
+
+
+@pytest.mark.parametrize("text", ["I take my time with the queen", "the pawn's taken care of", "I'll take a good look at the rook"])
+def test_nothing_is_taken_here(text):
+    b = chess.Board("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3")
+    assert not words.moves_in(text, (b,), Names(chess.WHITE, "Rosa", "she", "her", "her"))

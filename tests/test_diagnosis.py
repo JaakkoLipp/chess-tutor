@@ -116,3 +116,22 @@ def test_not_seen_goes_to_what_their_words_say():
     d.add("answered_wrong_threat", 3.0, "it was coming at me")
     split(d, False)
     assert d.error == "answered_wrong_threat" and d.scores["answered_wrong_threat"] == 5.5
+
+
+def test_they_looked_at_the_answer_they_wanted_and_at_no_other():
+    """"I didn't check her other moves" and "I figured she'd just take" belong together: they had looked at the other side, at one move of it."""
+    v = mistake("e4 e5 Nf3 Nc6 Bc4 Nd4", "Nxe5", "Qg5", Idea("fork", 0, chess.G5, (chess.E5, chess.G2), 3))
+    both = diagnose(v, heard(expected="I figured she'd just move the knight", own_side="I didn't check her other moves"))
+    assert both.error == "assumed_reply"
+    assert diagnose(v, heard(own_side="I didn't check her other moves")).error != "assumed_reply"
+
+
+def test_the_finding_is_theirs_when_they_have_named_it(recapture):
+    """"I just stopped there" names the error in so many words. "I wanted to take the pawn" does not."""
+    assert diagnose(recapture, heard(line="I stopped there")).theirs or "stopped_early" not in diagnose(recapture, heard(line="I stopped there")).scores
+    d = Diagnosis(heard={"guard"})
+    d.add("moved_the_guard", 3.0, "it was guarding my knight")
+    assert d.theirs
+    d = Diagnosis(heard={"plan"})
+    d.add("no_aim", 2.0, "it looked nice there")
+    assert not d.theirs

@@ -102,3 +102,22 @@ def test_i_already_knew_what_i_would_do_is_an_expectation():
     for text in ("I already knew what I was gonna do after that.", "I already knew what I would play.", "I'd already know what to do."):
         assert listen._SURE.search(text), text
     assert not listen._SURE.search("I already knew what the queen was doing.")
+
+
+@pytest.mark.parametrize("text", ["I not look at her other moves", "I didn't look at the queen", "never even saw it", "I hadn't noticed that", "I was only looking at my own attack"])
+def test_owning_up(text):
+    """Then nobody has to ask whether they had seen it."""
+    assert listen.owned_up(text)
+
+
+@pytest.mark.parametrize("text", ["I looked at her queen first", "she had a check there", "it looked natural"])
+def test_and_this_is_not(text):
+    assert not listen.owned_up(text)
+
+
+def test_nobody_came_along():
+    """"I wasn't thinking about what else I could bring in" is about a piece that goes alone, whatever the model calls it."""
+    text = "I wasn't thinking about what else I could bring in."
+    assert "alone" in second_look(Heard(text, reasons={"own_side": text})).reasons
+    text = "That's all I was thinking about."
+    assert "alone" not in second_look(Heard(text, reasons={"alone": text})).reasons
