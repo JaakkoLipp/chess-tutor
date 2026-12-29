@@ -297,12 +297,14 @@ class Cards(Scene):
         """In the first lesson a miss is just information. Say what happens then, or what was there, and go on."""
         self._record(False, None)
         self.done = True
-        if v.kind == "allowed" and v.reply.moves:
+        best = await self._told(self.board, v.best[0])
+        there = find_idea(self.board, best)
+        if v.kind == "allowed" and v.reply.moves and (self.calm or there.id == "quiet" or there.gain < 1):  # where there was something to find, that is what they want to know
             start, line, steps, shown = after, v.reply, [], [CLEAR, play(self.board, v.move), {"do": "wait", "ms": 450}]
         else:
-            start, line, steps, shown = self.board, v.best[0], [Fact("more", "verdict", self._pick(compose.filled(compose.MISSED, foe=self.names.foe)), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
+            start, line, steps, shown = self.board, best, [Fact("more", "verdict", self._pick(compose.filled(compose.MISSED, foe=self.names.foe)), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
         told = [f for f in line_facts(start, line, self.names, since=self.board) if not (f.kind == "count" and ("nobody" in f.text or f.data["mate"]))]
-        steps += told if len(told) <= 3 else [told[0], *(f for f in told[1:] if f.kind == "count")]
+        steps += told if len(told) <= (5 if line.mate and abs(line.mate) <= 3 else 3) else [told[0], *(f for f in told[1:] if f.kind == "count")]
         cues, board = [], start
         for i, f in enumerate(steps):
             beat = list(shown) if i == 0 else [CLEAR]

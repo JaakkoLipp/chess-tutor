@@ -110,6 +110,35 @@ async def test_the_first_lesson_puts_what_she_saw_next_to_what_they_said(analyst
     assert s.value("select text from notes where kind = 'goal'") == "beat my brother"
 
 
+async def test_what_was_said_on_the_way_in_is_not_asked_again(analyst):  # noqa: F811
+    for notes, asks, asked in (({}, "What do you want from your chess?", 0), ({"goal": "win once against my brother"}, "When you lose a game", 1), ({"goal": "win once", "about": "I always hang my pieces"}, "in a hurry", 1)):
+        d = Desk(analyst)
+        await d.room.push(Lobby(d.room))
+        for kind, text in notes.items():
+            d.room.store.add("notes", at=d.room.store.stamp(), kind=kind, text=text, source="said")
+        await d.room.go(Lesson(d.room))
+        await d.quiet()
+        assert asks in _said(d) and d.room.top.asked == asked and d.room.top.told == ("loose" if "about" in notes else None)
+        await d.say("mostly when the clock is short and i panic")
+        assert d.room.store.value("select count(*) from notes where kind = 'goal'") == 1  # their first answer is a goal only when she has asked for one
+
+
+@pytest.mark.parametrize(("moves", "kept", "says"), [
+    ("e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1", 0, "In the short game you castled on move four, and there was nothing I would have stopped you for."),
+    ("e2e4 e7e5 g1f3 b8c6", 2, "In the short game your king was still in the middle at the end. Two moments from it will come back to you as positions."),
+    ("e2e4 e7e5 e1e2 b8c6 e2d3", 1, "One moment from the short game will come back to you as a position."),
+])
+async def test_she_has_watched_the_short_game(analyst, moves, kept, says):  # noqa: F811
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    lesson, s = Lesson(d.room), d.room.store
+    g = s.add("games", started=s.stamp(), foe="tomasz", foe_rating=830, you="white", moves=moves.split(), result="stopped", reason="after ten moves", lesson=lesson.id)
+    for i in range(kept):
+        m = s.add("mistakes", game=g, at=s.stamp(), source="game", fen=f"{i}", played="e2e4", idea="loose", kind="allowed")
+        s.add("cards", mistake=m, fen=f"{i}", idea="loose", answer="", due=s.stamp(), created=s.stamp())
+    assert lesson._in_the_game() == says
+
+
 async def test_the_plan_says_why_it_moves_on():
     s = Store(":memory:")
     s.add("lessons", number=2, started=s.stamp(days=-2), ended=s.stamp(days=-2), goal="fork", why="", takeaway="")
@@ -193,3 +222,38 @@ async def test_homework_that_was_not_done_is_said_plainly():
     assert homework.check(s, task).text == "The homework was three positions. None of them is solved yet."
     s.add("attempts", at=s.stamp(), source="theme", skill="fork", right=1)
     assert homework.check(s, task).text == "The homework was three positions, and you solved one."
+
+
+async def test_when_she_says_she_writes_it_down_she_does(analyst):  # noqa: F811
+    from luft.scenes import talk
+    from luft.tutor.listen import Heard
+
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await talk.reply(d.room.top, Heard("my brother always beats me at christmas and i want to win once", intent="goal"))
+    assert d.room.store.value("select text from notes where kind = 'goal'") == "my brother always beats me at christmas and i want to win once"
+
+
+async def test_she_does_not_claim_to_take_notes_when_she_does_not():
+    from luft.tutor.speak import Brief, Writer
+
+    w = Writer(None, seed=1)
+    for text, noted, fine in (("One win. I'll write that down.", True, True), ("One win. I'll write that down.", False, False), ("That goes into the notebook.", False, False), ("Winning once is a fair thing to want.", False, True)):
+        said, trouble = w._check(Brief(act="goal", job="", noted=noted), [{"say": text, "uses": []}], [])
+        assert bool(said) == fine, (text, trouble)
+
+
+async def test_after_a_miss_she_says_what_there_was_to_find(analyst):  # noqa: F811
+    """The first move was right, the second one lets the pawn through. What they want to know is where the rook was won."""
+    from luft.scenes.cards import Cards, Task
+
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await d.room.push(Cards(d.room, [Task("8/R3K2P/7r/8/4k3/8/8/8 b - - 10 73", "theme", "skewer")], inside=1, quick=True))
+    await d.quiet()
+    await d.move("e4d5")
+    assert "Your rook takes White's pawn on h7, check" in _said(d) and "f8" not in _said(d)
+    await d.room.push(Cards(d.room, [Task("6k1/2p2ppp/R1r2q2/1p6/3P4/1PP2N2/1P3PPP/6K1 w - - 0 23", "theme", "backrank")], inside=1, quick=True))
+    await d.quiet()
+    await d.move("f3h4")
+    assert "Your rook to a8, check." in _said(d) and "Your rook takes Black's queen on d8, mate." in _said(d)  # a mate is shown to its end

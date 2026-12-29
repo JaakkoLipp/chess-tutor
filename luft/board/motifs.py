@@ -250,7 +250,10 @@ def _pins(w: Walk) -> Iterator[Found]:
         held = _held_back(after, w.moves[ply].to_square, foe) if payoff is not None else []
         for pin in held:
             yield _found(w, 1.3, payoff, "pin", ply, pin.by, (pin.pinned, pin.king))
+        old = pins(w.boards[ply], foe)
         for pin in pins(after, foe):
+            if pin in old and not after.attacks_mask(w.moves[ply].to_square) & chess.BB_SQUARES[pin.pinned]:
+                continue  # it was there before and this move does nothing about it
             # The pinned piece itself falls, or gives itself up for the piece that pins it. If it takes that one and only falls
             # later, the pin was not what hurt.
             if pin not in held and exchange(after, pin.pinned, w.me) > 0 and (falls := w.falls(pin.pinned, ply)) is not None and not _frees_itself(w, pin, ply, falls):

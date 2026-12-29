@@ -59,6 +59,8 @@ def beyond_the_board(text: str, facts: list[str]) -> str | None:
     return None
 
 
+_NOTES = re.compile(r"\b(?:I|we)(?:'ll| will|'ve| have|'m| am| are|'re)? (?:\w+ ){0,2}(?:writ(?:e|ing|ten)|wrote|not(?:e|ed|ing)|jot\w*|put)\b[^.?!]*\b(?:down|page|list|notebook|that|it)\b|\bnotebook\b|\bon (?:my|the|your) (?:list|page)\b", re.I)
+
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["lines"],
     "properties": {"lines": {"type": "array", "items": {
@@ -98,6 +100,7 @@ class Brief:
     first: str = ""  # a line written by code that is said before the model's
     last: str = ""  # and one that is said after it
     recall: Memory | None = None  # the memory inside `first` or `last`
+    noted: bool = False  # what they said is being written down, so she may say that it is
     echo: bool = False  # it answers what they say about themselves, so their own words may come back in it
     need: tuple[str, str] = ("", "")  # a pattern that has to appear, and what to tell the model when it does not
 
@@ -212,6 +215,8 @@ class Writer:
                 problems.append(f'"{ahead}" is about a position that is not on the board yet; say only what the facts say about it, or ask')
             questions = 0 if b.ask is False or (b.steps and i < len(b.steps) - 1) else 1
             problems += style.check(text, seen, bool(b.praise), questions, b.words, given)
+            if not b.noted and (hit := _NOTES.search(text)):
+                problems.append(f'you are not writing anything down now; leave out "{hit.group(0)}"')
             if b.forbid[0] and (hit := re.search(b.forbid[0], text, re.I)):
                 problems.append(f'do not use "{hit.group(0)}": {b.forbid[1]}')
             if problems:

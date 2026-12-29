@@ -239,7 +239,7 @@ class Moment(Scene):
         piece, side = b.piece_type_at(m.from_square), 1 if b.turn else -1
         ahead = side * (chess.square_rank(m.to_square) - chess.square_rank(m.from_square))
         home = chess.square_rank(m.from_square) == (0 if b.turn else 7)
-        return ("ask_in_check" if b.is_check() else "ask_castles" if b.is_castling(m) else "ask_takes" if b.piece_type_at(m.to_square) else "ask_check" if b.gives_check(m) else "ask_queen" if piece == chess.QUEEN
+        return ("ask_promotes" if m.promotion else "ask_in_check" if b.is_check() else "ask_castles" if b.is_castling(m) else "ask_takes" if b.piece_type_at(m.to_square) else "ask_check" if b.gives_check(m) else "ask_queen" if piece == chess.QUEEN
                 else "ask_king" if piece == chess.KING else "ask_pawn" if piece == chess.PAWN else "ask_back" if ahead < 0 else "ask_out" if home and piece in (chess.KNIGHT, chess.BISHOP) else "ask_piece")
 
     # -- what they say ----------------------------------------------------------------------------------------------------

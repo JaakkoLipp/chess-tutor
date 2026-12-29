@@ -192,3 +192,25 @@ async def test_his_rook_on_d1_when_he_has_two(analyst):  # noqa: F811
     board.push_uci("d1h5")
     h = hearsay.weigh("i looked at his rook on d1 first", [board], Names(True, "Pekka", "he", "him", "his"))
     assert h.fact == "Pekka's rooks are on a8 and d8, not on d1."
+
+
+async def test_a_pin_that_was_there_before_is_not_the_idea(analyst):  # noqa: F811
+    """The rook on f8 has held the pawn on f6 all along. What this move does is hold the queen."""
+    from luft.board.facts import line_facts
+    from luft.board.judge import follow, judge
+    from luft.board.model import Names
+    from luft.board.motifs import find_idea
+
+    board = chess.Board("5r2/p7/5P1p/8/1P6/2r5/1k1Q1KP1/8 b - - 6 52")
+    v = await judge(analyst, board, chess.Move.from_uci("b2b3"))
+    line = await follow(analyst, board, v.best[0])
+    assert find_idea(board, line).targets == (chess.D2, chess.F2)
+    assert "queen on d2 may not leave the line" in line_facts(board, line, Names(chess.BLACK))[0].text
+
+
+async def test_a_pawn_that_has_become_a_queen_is_no_pawn(analyst):  # noqa: F811
+    from luft.tutor import compose
+
+    d = Desk(analyst)
+    await _talk_about(d, "8/P4pk1/K7/8/8/Pr6/8/8 w - - 3 51", "a7a8q", "i wanted a new queen", once=True)
+    assert d.room.top._character() == "ask_promotes" and not [t for t in compose.LINES["ask_promotes"] if "{square}" in t]

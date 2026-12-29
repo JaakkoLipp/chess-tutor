@@ -9,6 +9,7 @@ what they say about themselves.
 
 from __future__ import annotations
 
+import json
 import re
 
 import chess
@@ -32,8 +33,9 @@ _NO = re.compile(r"^\W*(?:(?:um+|uh+|hm+|well|oh|honestly)\W+)*(?:no(?:pe)?\b(?!
 _OWN = re.compile(r"\b(?:own|my|mine|first)\b", re.I)
 _NEW = re.compile(r"\b(?:new|second|other|fresh)\b", re.I)
 _WENT_WELL = re.compile(r"\b(?:help(?:ed|s)|work(?:ed|s)|better|managed|improv\w*|saved me)\b", re.I)
-_NOT_HERS = (r"\b(?:we|you)(?:'ll|'re going| will| can| could| should| are going)\b|\blet(?:'s| us)\b|\bI(?:'ll|'ve| will| have| had| once| used| remember| know| was)\b|\bme,? too\b|\bwith me\b|\bmy\b|\bmine\b|\b(?:start|begin|try|remember) (?:with|by|to|at)\b|\busually\b|\ba sign\b",
+_NOT_HERS = (r"\b(?:we|you)(?:'ll|'re going| will| can| could| should| are going)\b|\blet(?:'s| us)\b|\bI(?:'ll|'ve| will| have| had| once| used| remember| know| was)\b|\bme,? too\b|\bwith me\b|\bmy\b|\bmine\b|\bwhere (?:we|to|you) (?:start|begin)\b|\b(?:start|begin|try|remember) (?:with|by|to|at)\b|\busually\b|\ba sign\b",
              "only what you make of their words: no plan, no advice, no theory about them, and nothing about your own past")
+_IN_A_HURRY = "Does that happen when you are in a hurry, or when you have all the time in the world?"
 LOOK_AT = ("loose", "fork", "mate", "backrank", "pin", "skewer")  # what the first lesson tests
 
 
@@ -124,15 +126,22 @@ class Lesson(Scene):
     async def _take_up(self, heard: Heard, job: str) -> None:
         """An answer to what they have said about themselves. This is the one thing here that needs somebody who understands them."""
         await self.room.tell(Brief(act="taken_up", job=f"{job} Take it up in one short line, like somebody who has listened: say what you make of it, not what they said once more. No advice, no question, nothing about a position.",
-                                   heard=heard.text, echo=True, ask=False, words=16, lines=1, forbid=_NOT_HERS, fallback=compose.lines("noted")))
+                                   heard=heard.text, noted=True, echo=True, ask=False, words=16, lines=1, forbid=_NOT_HERS, fallback=compose.lines("noted")))
 
     # -- the course of it -------------------------------------------------------------------------------------------------
 
     async def enter(self) -> None:
         self.room.working_on = set(plan.materials(self.goal.skill)) if self.goal else set()
-        if self.first:
-            return await self._tell("lesson_hello", "Before I teach you anything I would like to know who is sitting here.", "What do you want from your chess?", ask=True)
-        await self._recap()
+        await (self._hello() if self.first else self._recap())
+
+    async def _hello(self) -> None:
+        """Two questions: what they want, and how they lose. What they have told her on the way in is not asked again."""
+        told = {r["kind"]: r["text"] for r in self.room.store.rows("select kind, text from notes where kind in ('goal', 'about') order by id")}
+        self.asked, self.told = int("goal" in told), next(iter(skills.all_named(told.get("about", ""))), None)
+        question = "What do you want from your chess?"
+        if "goal" in told:
+            question = "What you want, you have told me already. " + (_IN_A_HURRY if self.told else "When you lose a game, what does it usually look like?")
+        await self._tell("lesson_hello", "Before I teach you anything I would like to know who is sitting here.", question, ask=True)
 
     async def _recap(self) -> None:
         """Where we left off: the homework, and the sentence they took home. Every second time they are to remember it themselves."""
@@ -255,7 +264,26 @@ class Lesson(Scene):
                  else f"You told me about {plan.GOALS[self.told][0]}, and we will come to that. I would begin with {first}." if self.told
                  else f"We begin with {first}.{after}")
         self.stage = "ready"
-        await self._tell("what_i_saw", seen.text, _found(sum(found), len(found)), begin, "Does that sound like you?", ask=True, facts=(seen,))
+        await self._tell("what_i_saw", seen.text, _found(sum(found), len(found)), self._in_the_game(), begin, "Does that sound like you?", ask=True, facts=(seen,))
+
+    def _in_the_game(self) -> str:
+        """The short game: where their king ended up, and whether anything in it is worth another look."""
+        s = self.room.store
+        if not (g := s.row("select * from games where lesson = ? and moves != '[]' order by id desc limit 1", self.id)):
+            return ""
+        board, castled = chess.Board(), 0
+        for uci in json.loads(g["moves"]):
+            move = chess.Move.from_uci(uci)
+            castled = board.fullmove_number if board.turn == chess.WHITE and board.is_castling(move) else castled
+            board.push(move)
+        home = chess.square_name(board.king(chess.WHITE)) in ("d1", "e1")
+        king = f"In the short game you castled on move {number(castled)}" if castled else "In the short game your king was still in the middle at the end" if home else ""
+        back = s.value("select count(*) from cards c join mistakes m on m.id = c.mistake where m.game = ?", g["id"])
+        if back:
+            return f"{king + '. ' if king else ''}{_cap(number(back))} moment{'s' * (back > 1)} from {'it' if king else 'the short game'} will come back to you as {'positions' if back > 1 else 'a position'}."
+        if memory.moments(s, g["id"]):
+            return f"{king}." if king else ""
+        return f"{king}, and there was nothing I would have stopped you for." if king else "In the short game there was nothing I would have stopped you for."
 
     async def _home(self) -> None:
         """One small task, and goodbye."""
@@ -286,7 +314,7 @@ class Lesson(Scene):
                     return await talk.reply(self, heard)
                 if self.first and self.at == 4 and (agree := _agrees(text)) is not None:
                     await self._tell("agreed", self._line("sounds_right" if agree else "sounds_wrong"))
-                    if len(text.split()) >= 5:
+                    if len(_NO.sub("", _YES.sub("", text)).split()) >= 5:  # "yes, that sounds like me" is no news about them
                         memory.keep(self.room.store, "about", text, "first lesson")
                 await self._next()
             case _:
@@ -305,11 +333,11 @@ class Lesson(Scene):
         if self.first and self.asked == 1:
             memory.keep(s, "goal", heard.goal or text, "first lesson")
             await self._take_up(heard, "They have told you what they want from their chess.")
-            return await self._tell("first_talk", "And when you lose a game, what does it usually look like?", ask=True)
+            return await self._tell("first_talk", "You have told me how you lose, too. " + _IN_A_HURRY if self.told else "And when you lose a game, what does it usually look like?", ask=True)
         named = skills.all_named(text)
         if self.first:
             memory.keep(s, "about", text, "first lesson")
-            self.told = named[0] if named else None
+            self.told = named[0] if named else self.told
             await self._take_up(heard, "They have told you how they usually lose.")
             return await self._next()
         well = _WENT_WELL.search(text) and not _NO.search(text.replace("\u2019", "'"))

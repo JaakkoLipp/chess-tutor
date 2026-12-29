@@ -106,7 +106,8 @@ async def reply(scene: Scene, heard: Heard) -> None:
                 "They have asked you something. If the facts answer it, say so in your own words. If they do not, say in a few plain words that you do not know that one, without excuses.")
             await room.tell(Brief(act="answer", facts=facts, ask=None, words=48, lines=2, job=job, fallback=tuple(e.text for e in entries) or compose.lines("no_answer"), **base))
         case "goal":
-            await room.tell(Brief(act="goal", ask=None, words=26, job="They have told you what they want from their chess. You are writing it in your notebook. Take it seriously, in a few words.", fallback=compose.lines("goal"), **base))
+            memory.keep(room.store, "goal", heard.goal or heard.text.strip(), "said")  # she says that she writes it down, so she does
+            await room.tell(Brief(act="goal", noted=True, ask=None, words=26, job="They have told you what they want from their chess. You are writing it in your notebook. Take it seriously, in a few words.", fallback=compose.lines("goal"), **base))
         case "quiet":
             room.store.put("settings", room.store.get("settings", {}) | {"interrupts": "few"})
             await room.tell(Brief(act="quiet", job="", by_hand=True, fallback=compose.lines("quiet"), **base))

@@ -85,6 +85,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "What do you do once the king has answered?",
         "Check with the {piece}. How did you come to it?",
     ),
+    "ask_promotes": (
+        "The pawn is through. What did you expect {foe} to do then?",
+        "You promoted. What was the plan from there?",
+        "What comes after the promotion, as you see it?",
+        "A pawn at the end of its road. What were you thinking just then?",
+    ),
     "ask_pawn": (
         "Why that pawn, and why now?",
         "What does the pawn do for you on {square}?",
