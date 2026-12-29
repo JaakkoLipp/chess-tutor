@@ -50,6 +50,7 @@ ENTRIES = (
             "Two counts. First how many pieces of each side look at the square, then what they are worth. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one.",
             "Tell it like a story: this one takes, that one takes back, this one takes again. After each step ask who is ahead, because either side may stop there.",
             "Put the pieces in line, the cheapest first, and let them take in turn. Keep a running score in pawns. If your side is behind at the point where you have to stop, do not start.",
+            "Stay with one square. Who can take there, and what is each of them worth? Then play it through in your head with the cheapest first, until one side would rather not go on.",
           ), exact=True),
     Entry("counting", r"how (?:do|to|should) (?:i|you) count|attackers|defenders", "On a square where pieces will be traded, count the attackers and the defenders, and look at the values: who takes first, who takes back, who is left. With as many defenders as attackers a piece is usually safe, unless a cheap piece attacks an expensive one."),
     Entry("trade_or_not", r"\b(?:should|shall|good|bad|better|when|is it|do i|do you|does it|must)\b.*\b(?:trad|swap|exchang)\w*\b.*\b(?:ahead|winning|better|behind|losing|worse|(?:up|down) (?:a|an|material|in))\b", "When you are ahead, yes: the fewer pieces there are, the more your extra one counts. When you are behind, keep the pieces on.", ways=(
@@ -57,6 +58,8 @@ ENTRIES = (
             "Ahead, yes. Each trade makes your extra piece weigh more. Behind, no: you need something left to make trouble with.",
             "Imagine the board with everything traded but your extra piece. That is why you trade when you are ahead, and why you do not when it is the other side's.",
             "With more, trade. With less, keep things complicated. And when it is level, look for a trade that gets rid of your worst piece or their best one.",
+            "The side that has more wants an empty board, the side that has less wants a full one. So ahead, yes, and pieces rather than pawns.",
+            "It depends on who has the extra piece. If it is you, every fair trade brings you closer to an ending that nearly wins itself. If it is them, leave the pieces where they are.",
           ), exact=True),
     Entry("trade", r"\btrad(?:e|es|ing)\b|swap", "When you are ahead, yes: the fewer pieces there are, the more your extra one counts. It also helps when you are being attacked. When you are behind, or when you are the one who attacks, keep the pieces on."),
     Entry("ahead", r"\b(?:i'?m|i am|when|if|being)\b.{0,14}\b(?:ahead|winning|up a)\b|\bconvert\b|\b(?:won|winning) position\b|\bwith an extra (?:piece|pawn|queen|rook|knight|bishop)\b", "When you are ahead, nothing has to happen quickly. Look first at what the other side can still do to you, trade pieces when you can, and then bring a pawn to the other end."),
@@ -117,6 +120,8 @@ ENTRIES = (
             "Try the Italian. King's pawn, king's knight, king's bishop to c4, castle: four moves, and your king is safe and two pieces are out.",
             "One you do not have to learn by heart. Pawn to e4, knight to f3, bishop to c4, and castle: that is the Italian, and you will understand every move of it.",
             "Take the Italian. The pawn goes to e4, the knight to f3 looks at the middle, the bishop on c4 looks at f7, and then the king goes to safety.",
+            "Something simple, and the same one for a while: pawn to e4, knight to f3, bishop to c4, castle. That is the Italian, and soon you will know the middlegames that come out of it.",
+            "The Italian would suit you now. King's pawn, king's knight, bishop to c4, king into the corner. Play it ten times before you judge it.",
           ), exact=True),
     Entry("opening", r"\bopenings?\b|first moves|start the game", "In the opening put a pawn in the centre, bring out knights and bishops, castle, and connect the rooks. Move each piece once if you can, and leave the queen at home for a while."),
     Entry("center", r"cent(?:er|re)", "The centre is the four squares in the middle: d4, e4, d5 and e5. Pieces that stand there, or look at it, reach both sides of the board quickly."),
@@ -186,7 +191,9 @@ def find(text: str, limit: int = 2) -> list[Entry]:
     """What they ask about. When there is a question in it, the word has to be in the question: "What would he play... I'd grab
     the pawn, that's my level of strategy" does not ask what strategy is. "You said fork. What is that?" does."""
     low = text.lower().replace("’", "'")
-    asks = [s for s in re.split(r"(?<=[.?!\u2026])\s+", low) if _ASKS.search(s)]
-    if asks and not any(_REFERS.search(s) for s in asks):
-        low = " ".join(asks)
+    said = re.split(r"(?<=[.?!\u2026])\s+", low)
+    asks = [i for i, s in enumerate(said) if _ASKS.search(s)]
+    if asks:
+        points_back = max((i for i in asks if _REFERS.search(said[i])), default=None)
+        low = " ".join(said[i] for i in asks) if points_back is None else " ".join(said[: points_back + 1])  # what comes after the question is not what it is about
     return [e for e in ENTRIES if re.search(e.words, low)][:limit]

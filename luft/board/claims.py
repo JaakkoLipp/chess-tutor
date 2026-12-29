@@ -195,7 +195,7 @@ class _Judge:
         self.sayings: set[tuple[str, ...]] = set()  # the sentences of the facts, and the questions that go with them
         for fact in ctx.cited:
             self.facts.append((fact, self._stage(chess.Board(fact.fen)) if fact.fen else self.now))
-            for text in (fact.text, *fact.data.get("ask", ())):
+            for text in (fact.text, *fact.data.get("ask", ()), *fact.data.get("whole", ())):
                 self.sayings |= {spoken(s, self.names) for s in sentences(text)}
         starts = [self._start(fact) for fact, _ in self.facts]
         self._link()
@@ -235,7 +235,7 @@ class _Judge:
         """The moves a cited fact speaks of. Its proof may hold more than it says, so that is left alone."""
         for name, value in fact.data.items():
             at = stage
-            for move in moves_in(value) if name not in ("proof", "ask") else ():
+            for move in moves_in(value) if name not in ("proof", "ask", "whole") else ():
                 if not at or not at.board.piece_at(move.from_square) or not _to_move(at.board, at.board.color_at(move.from_square)).is_legal(move):
                     break
                 self.known.add((at.key, move))
@@ -512,7 +512,7 @@ class _Judge:
                 return f"the {kind} on {place} is {'yours' if real.color == self.you else self.names.owner(real.color)}, not {'yours' if t.colour == self.you else self.names.owner(t.colour)}"
             if real.piece_type in t.kinds:
                 return f"that is not true of {words.piece_at(b, square, self.names)}"
-            return f"on {place} stands {words.piece_at(b, square, self.names).removesuffix(' on ' + place)}, not a {kind}"
+            return f"{words.piece_at(b, square, self.names).removesuffix(' on ' + place)} is on {place}, not a {kind}"
         owner = "" if t.colour is None else "you have" if t.colour == self.you else f"{self.names.foe} has"
         if t.near or t.where != chess.BB_ALL:
             return f"there is no such {kind}"

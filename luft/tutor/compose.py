@@ -190,7 +190,6 @@ LINES: dict[str, tuple[str, ...]] = {
         "It is your move again.",
         "What would you play now?",
         "The pieces are back. Your move.",
-        "And what instead?",
         "This is where you had the choice. What would you play now?",
         "Choose again.",
         "This is the position before your move. What would you play?",
@@ -221,12 +220,13 @@ LINES: dict[str, tuple[str, ...]] = {
     "found": (
         "Yes.",
         "That is it.",
-        "Yes, that one.",
         "Right.",
         "You see it.",
-        "Yes, there it is.",
         "That is the one.",
-        "Exactly that.",
+        "Yes, that is it.",
+        "Right, that is it.",
+        "Yes, that is what {foe} plays.",
+        "And that is what {foe} plays.",
     ),
     "found_move": (  # their better move is the very one, and they have said themselves what it does
         "That is the move.",
@@ -265,7 +265,6 @@ LINES: dict[str, tuple[str, ...]] = {
         "Yes, that is right.",
         "Yes, that is the move.",
         "Right.",
-        "Yes, that one.",
         "Yes, {he} can.",
         "That is it, yes.",
     ),
@@ -344,7 +343,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "so_ignored_last_move": ("So {foe}'s last move went past you.", "You were busy with your own plan, then.", "So what {foe} had just done did not come up."),
     "so_relaxed_when_winning": ("So it looked won to you.", "You felt safe, then.", "So you were sure of it already."),
     "so_rushed_after_setback": ("So the moves before were still in your head.", "Part of you was still back there, then.", "Then you were still busy with what had gone wrong."),
-    "so_grabbed_material": ("So it was there, and you took it.", "You saw something to take, then.", "It was there for the taking, then."),
+    "so_grabbed_material": ("So it was there, and you took it.", "You saw something to take, then.", "It looked free, then."),
     "so_automatic_recapture": ("So taking back came by itself.", "The hand took back first, then.", "Taking back was the only thing on your mind, then."),
     "resume": (
         "Then we play on. We can talk about it later.",
@@ -657,6 +656,17 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is one of them.",
         "Your {piece} is in it. Something else is too.",
     ),
+    "half_first": (  # it is taken on the way, and what gets hit in the end are two others
+        "It does start with your {piece}.",
+        "Your {piece} is the first thing to go, yes.",
+        "Yes, the {piece} is where it begins.",
+    ),
+    "and_after": (
+        "What could come after that?",
+        "And what does {foe} have next?",
+        "What does that make possible?",
+        "What opens up once it is gone?",
+    ),
     "half_both": (
         "Your {first} and your {second}, yes. Those are the two.",
         "Yes, the {first} and the {second}.",
@@ -703,7 +713,7 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "half_later": (  # what comes first is another move; the piece they name takes only after it
         "The {piece} takes in the end, yes. What does {foe} play before that?",
-        "The {piece} is part of it. But something else comes first.",
+        "The {piece} is part of it. Which move comes before that one?",
         "Yes, the {piece}, but not at once. What happens first?",
         "It ends with the {piece}, that much is right. How does it begin?",
     ),
@@ -939,12 +949,12 @@ LINES: dict[str, tuple[str, ...]] = {
     "think_two": ("Name me two moves you like. What does each of them leave behind?", "Pick two moves and look for the answer {foe} has to each.", "Which two moves are you choosing between?"),
     # -- what was right about their idea (luft/board/credit.py), said before what is wrong with it
     "credit_checked": ("You were in check, and that had to be dealt with.", "It was check, so something had to happen.", "Yes, the check had to be answered.", "In check there is no waiting, that is true."),
-    "credit_hit": ("I can see why the {piece} did not want to stay where it was.", "Yes, the {piece} was under attack.", "Your {piece} was being attacked, you are right about that.", "Your {piece} had to do something, that is so."),
-    "credit_guards": ("It does look after your {target}.", "Your {target} has a protector now, that is so.", "The {target} is protected that way, yes.", "Yes, your {target} has company now."),
-    "credit_takes": ("You do get the {taken}.", "The {taken} is yours, yes.", "You get a {taken} out of it, that is so.", "Yes, you can take the {taken}.", "The {taken} comes off the board, that much works."),
-    "credit_check": ("It is check, yes.", "A check it is.", "You do give check with it.", "Yes, the king has to answer."),
-    "credit_check_only": ("It is check, yes.", "A check it is.", "You do give check with it."),
-    "credit_attacks": ("Your {piece} does hit the {target}.", "The {target} is under attack, that part is right.", "Yes, the {piece} attacks the {target} now.", "{foe}'s {target} is attacked, that is so.", "You do go after the {target} with it."),
+    "credit_hit": ("I can see why the {piece} did not want to stay where it was.", "Yes, the {piece} was under attack.", "Your {piece} was being attacked, you are right about that.", "The {piece} had to do something, yes."),
+    "credit_guards": ("It does look after your {target}.", "Your {target} has a protector now, yes.", "The {target} is protected that way, yes.", "Yes, your {target} has company now."),
+    "credit_takes": ("You do get the {taken}.", "The {taken} is yours, yes.", "Yes, you can take the {taken}.", "The {taken} comes off the board, that much works."),
+
+
+    "credit_attacks": ("Your {piece} does hit the {target}.", "The {target} is under attack, that part is right.", "Yes, the {piece} attacks the {target} now.", "{foe}'s {target} is attacked, yes.", "You do go after the {target} with it."),
     "credit_castles": (
         "You have castled, and that was worth thinking about.",
         "Castled, yes. That part is done.",
@@ -1159,7 +1169,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "split": (
         "Had you seen that before you moved?",
         "Did it cross your mind, or never?",
-        "Did you see that move before you played yours, or only now?",
+        "Did you see that move before you played yours?",
         "Was that move in your head at all?",
         "Did you look at that and think it was harmless, or did you not look?",
         "Did you know that was possible?",
@@ -1192,7 +1202,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "look_missed_far_piece": ("So you looked all the way to the end this time.", "!said|The first time you stopped at the pieces nearby.", "It is a long way off, but it counts all the same."),
     "look_answered_wrong_threat": ("!said|The first time you were busy with the wrong threat.", "So this time you looked for the real one.", "First find out which one really hurts. That is what you did."),
     "look_stopped_early": ("So you did not stop where it looked good.", "!said|One move more. That is all the first try needed.", "You kept looking although it already looked fine. That is the hard part."),
-    "look_assumed_reply": ("!said|The first time there was only the answer you wanted.", "So {he} was allowed a second answer.", "{Foe} does not have to play what you expect. This time you asked."),
+    "look_assumed_reply": ("!said|The first time there was only the answer you wanted.", "This time you asked what else {he} could play.", "{Foe} does not have to play what you expect. This time you asked."),
     "look_miscounted_exchange": ("Counted, and not guessed.", "Theirs and yours. That is how to count.", "So both sides were counted this time."),
     "look_lost_track_of_board": ("So you looked at the board, not at the picture in your head.", "This time you went and looked where they really stand.", "That is the cure for it: look at what is there now."),
     "look_missed_in_between": ("Nobody has to take back. This time you asked.", "So the recapture was a question this time, not a promise.", "!said|What {he} can do instead: that was the question you had not asked."),
@@ -1208,7 +1218,6 @@ LINES: dict[str, tuple[str, ...]] = {
     "look_rushed_after_setback": ("That look was about this move, not about the last one.", "So the old trouble stayed out of it this time."),
     "knows_it": (  # they say themselves what they did wrong the first time
         "And you found that out yourself.",
-        "You do not need me for that one.",
         "You know it yourself, then.",
         "That is honest, and it helps us both.",
         "Then I do not have to tell you.",
@@ -1256,9 +1265,9 @@ LINES: dict[str, tuple[str, ...]] = {
         "I did not have to say anything.",
     ),
     "alone_after_one": (
-        "One question was enough for that.",
-        "You needed one question, no more.",
-        "That took you one question.",
+        "I asked one question, and the rest was you.",
+        "You found it after one question.",
+        "One question, and you had it.",
     ),
     "seen_it_fail": (  # the second try is a move they have just asked about, and it was played out
         "That is the one we just played out.",
@@ -1271,16 +1280,16 @@ LINES: dict[str, tuple[str, ...]] = {
         "Play it on the board, and we will see.",
         "Try it out. Make the move you have in mind.",
     ),
-    "your_words": (  # what comes next is a finding they had made themselves, in their own words
-        "You put your finger on it yourself.",
-        "You told me yourself how it came about.",
-        "You knew how that happened before I did.",
-        "It was already in what you said at the start.",
-        "You gave me the reason yourself.",
-        "You were on to it yourself.",
-        "What went wrong, you have said already.",
-        "You had the reason before I had a question for it.",
-        "I only have to repeat what you said.",
+    "at_first": (  # what went wrong with the first move, when another one stands on the board. {about} begins with "you"
+        "With {move}, {about}",
+        "When you played {move}, {about}",
+        "The first time, {about}",
+        "Before that, with {move}, {about}",
+    ),
+    "about_first": (  # the same when it begins with something else
+        "About {move}: {about}",
+        "Back to {move} for a moment. {About}",
+        "And {move}? {About}",
     ),
     "second_time": (  # the same thinking error twice on one day, both in the notebook
         "That is the second time today: {about}",
@@ -1380,13 +1389,30 @@ LINES: dict[str, tuple[str, ...]] = {
         "The pieces are back. Look again.",
         "That was not it. Look once more.",
         "Not that one. What else is there?",
-        "Same position. Try another one.",
         "That is not it. What else do you see?",
         "There is another move in there.",
         "Something else, then.",
         "Look for what you have not looked at yet.",
         "~It is all still there. What were you not looking at?",
         "~Let me put that back. One more look at the whole board.",
+    ),
+    "look_again_loses": (
+        "That one costs you something.",
+        "Not that one: you would lose something.",
+        "That does not hold either.",
+        "You lose something with that one.",
+    ),
+    "look_again_check": (
+        "That gets you out of check, and nothing more.",
+        "That answers the check. Something else answers it better.",
+        "The check is dealt with that way. There is a better way, though.",
+        "You are out of check then, but you can have more than that.",
+    ),
+    "look_again_better": (
+        "You can do better than that.",
+        "There is a stronger move here.",
+        "That is not the most you can get here.",
+        "Something else does more for you.",
     ),
     "safe": (
         "That holds.",
@@ -1491,7 +1517,11 @@ LINES: dict[str, tuple[str, ...]] = {
     "this_first": ("This game first. If you have had enough of it, you can resign.", "One game at a time. This one is still going.", "After this one, gladly. It is still going.", "First we finish this game. Then I am all yours."),
     "harder_later": ("This one stays as it is. After it I would send you to {who}: {rating}.", "Not in the middle of a game. Next time take {who}, {rating}."),
     "easier_later": ("This one we play to the end. After it there is {who}, {rating}: a little gentler.", "Not in the middle of a game. Next time take {who}, {rating}."),
-    "work_on_it": ("Then that is what we work on. I can put a few positions about {what} on the board. Shall I?", "Good that you see it yourself. I have positions about exactly that: {what}. Shall we?"),
+    "work_on_it": (
+        "Then that is what we work on: {what}. Shall I set up a few positions?",
+        "Good that you see it yourself. I have positions for exactly that: {what}. Shall we?",
+        "That can be practised: {what}. Shall I put a few positions on the board?",
+    ),
     "watch_for_it": ("Then this game has a second purpose: {habit}", "Good that you know it. So, in this game: {habit}", "Then we watch for it, here and now: {habit}"),
     "cards_open": (
         "Your move, as in a game. Some of these have something in them, some have nothing. I am not saying which.",
@@ -1640,6 +1670,27 @@ LINES: dict[str, tuple[str, ...]] = {
     "in_a_row": ("After two in a row I would stop for the day. What happened in the last one?", "That is when a walk helps more than another game. How did the last one end?"),
     "stuck_where": ("What makes you think so: the number, or the games themselves?", "How do you notice it? In the rating, or at the board?", "Since when? And what were you doing differently before?"),
     "stuck_but": ("Your map says something else.", "I see that differently, and I can show you where."),
+    "same_as_then": (
+        "It went like that against {who} {when}, too. Shall we look at it again?",
+        "We have had that before, against {who} {when}. Shall I set it up?",
+        "That sounds like the game against {who} {when}. Do you want to see that moment again?",
+    ),
+    "that_was_in": (
+        "Was that against {who} {when}? Then we can look at the very move.",
+        "If that was in the game with {who} {when}, I can set it up. Shall I?",
+        "In the game against {who} {when}? We could look at it together.",
+    ),
+    "in_which_game": ("In which game was that?", "And what did you look at before you moved?", "What were you looking at instead?"),
+    "hint_for_what": (
+        "A hint for what? There is no position on the board. Shall I set one up?",
+        "For that I need a position in front of us. Shall we take one of yours?",
+        "There is nothing on the board to give a hint for. Shall we take a position?",
+    ),
+    "tip_of_yours": ("One, and it comes from your own games. {habit}", "The one that would have helped you most lately: {habit}"),
+    "tip": (
+        "One is enough. Before you let go of a piece, ask what the other side would play.",
+        "Look at the checks and the captures before every move, for both sides. That is where most games turn.",
+    ),
     "how_long": (
         "I do not know, and nobody else does either. A few games a week and one look back at each: that is what helps.",
         "Nobody can tell you that. It goes faster for people who look back at their own games.",
@@ -1648,8 +1699,8 @@ LINES: dict[str, tuple[str, ...]] = {
         "I do not promise numbers. But at this level most games are decided by pieces that somebody gives away, and seeing that can be learned.",
         "Nobody can promise you that. What stands in the way is mostly small: a piece left alone, a threat not seen. That can be learned.",
     ),
-    "why_unseen": ("I have not seen it yet, so I cannot tell you why. We could take a few positions about {what}, and then we find out. Shall we?", "I would have to see you do it first. Shall we take a few positions about {what}?"),
-    "work_on_that": ("I have positions about {what}. Shall we?", "Shall we take a few positions about {what}?"),
+    "why_unseen": ("I have not seen it yet, so I cannot tell you why. We could take a few positions and find out: {what}. Shall we?", "I would have to see you do it first. A few positions, then: {what}. Shall we?"),
+    "work_on_that": ("I have positions for exactly that: {what}. Shall we?", "There are positions that train just that: {what}. Shall we take a few?"),
     "which_mistake": ("Which one do you mean?", "Which mistake is it, in your own words?"),
     "most_often": ("In {n} of our talks it came down to the same thing.", "I have written down the same reason {n} times."),
     "learned": ("You tell me. What would you do differently if we set the pieces up again?", "What is the one thing you would tell yourself before the next game?"),
@@ -1738,21 +1789,21 @@ LINES: dict[str, tuple[str, ...]] = {
 
 # The plain word at the start of the first hint: that it fails, not why. All of them say the same thing.
 COST = (
-    "{Foe} has an answer to that.",
-    "{Foe} has something against your move.",
     "There is a catch, though.",
     "The move runs into something, though.",
     "That one costs you something, though.",
     "{Foe} can make you pay for that move.",
     "Something goes wrong after that move, though.",
-    "The move does not quite hold up.",
-    "{Foe} will like your move.",
+    "The move does not quite hold up, though.",
     "Your move lets {foe} in, though.",
     "The move does not work, though.",
     "There is a hole in that idea, though.",
     "Your move gives {foe} a chance, though.",
     "The trouble comes with {foe}'s answer.",
-    "{Foe} was hoping for something like that.",
+    "There is a problem with that move, though.",
+    "{Foe} has a good reply to that move, though.",
+    "That move can be punished, though.",
+    "The move has a weak side, though.",
     "~{Foe} has just sat up straight.",
 )
 MISSED = (
@@ -1956,12 +2007,12 @@ REDEEMED = (
 )
 MOMENTS = (
     "There {is_are} {n} to talk about.",
-    "{n} {is_are} worth another look.",
     "I would like to go back to {n}.",
     "There {is_are} {n} I would like to ask you about.",
     "We should look at {n}.",
     "I would like to show you {n}.",
-    "{n} {is_are} enough for today.",
+    "I have kept {n} for now.",
+    "There {is_are} {n} I did not want to interrupt you for.",
 )
 
 

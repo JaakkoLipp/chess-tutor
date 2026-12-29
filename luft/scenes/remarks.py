@@ -26,7 +26,7 @@ from luft.scenes import asked, recall
 from luft.scenes.base import arrow, ring
 from luft.store import memory
 from luft.tutor import glossary
-from luft.tutor.diagnosis import ERRORS
+from luft.tutor.diagnosis import AIMS, ERRORS, WITNESS
 from luft.tutor.listen import by_keywords
 
 if TYPE_CHECKING:
@@ -152,6 +152,37 @@ async def _lost(scene: Scene, m: re.Match, said: str) -> bool:
     if who := _RELATIVE.search(said):
         return await _line(scene, "lost_to", who=who[1].lower())
     return await _line(scene, "in_a_row" if _IN_A_ROW.search(said) else "lost_elsewhere")
+
+
+_HABIT = re.compile(r"\b(?:always|keep|kept|again|every time|all the time|usually|often|constantly|never|once more|tend to)\b", re.I)
+_TOO_GENERAL = {*AIMS, "unseen", "had_to", "fear"}  # they say too little about how somebody thought
+
+
+async def _confessed(scene: Scene, m: re.Match, said: str) -> bool:
+    """"I was only looking at my own attack." There is no board in front of her, but she has a memory: the last time it was the
+    same, or else the last game with something to look at, where it may have happened."""
+    s = scene.room.store
+    if lookup.QUESTION.search(said) or s.last_act() in FOLLOW:  # they are answering a question of hers, and that is another matter
+        return False
+    if (skill := skills.named(said)) and _HABIT.search(said):
+        return await asked.weakness(scene, skill, said)
+    kind = next((k for k in by_keywords(said).reasons if k not in _TOO_GENERAL), None)
+    error = max(WITNESS[kind], key=WITNESS[kind].get) if kind else ""
+    if row := s.row("select m.game, m.at, g.foe from mistakes m join games g on g.id = m.game where m.error = ? and m.sure = 1 and m.words <> '' order by m.id desc limit 1", error):
+        return await _offer(scene, asked.line(scene, "same_as_then", who=memory.foe_name(row["foe"], inside=True), when=memory.when(row["at"], s.now())), "start_review", game=row["game"])
+    if row := s.row("select id, foe, ended from games g where result in ('won', 'lost', 'drawn') and ended > ? and exists (select 1 from mistakes where game = g.id and told = 0) order by id desc limit 1", s.stamp(days=-4)):
+        return await _offer(scene, asked.line(scene, "that_was_in", who=memory.foe_name(row["foe"], inside=True), when=memory.when(row["ended"], s.now())), "start_review", game=row["id"])
+    return await _line(scene, "in_which_game")
+
+
+async def _hint_for_what(scene: Scene, m: re.Match, said: str) -> bool:
+    return await _offer(scene, asked.line(scene, "hint_for_what"), "start_cards")
+
+
+async def _tip(scene: Scene, m: re.Match, said: str) -> bool:
+    """The habit that would have helped most lately, when she has seen them play."""
+    row = scene.room.store.row("select text from notes where kind = 'habit' order by id desc limit 1")
+    return await _line(scene, "tip_of_yours", habit=row["text"]) if row else await _line(scene, "tip")
 
 
 async def _how_it_went(scene: Scene, m: re.Match, said: str) -> bool:
@@ -523,6 +554,10 @@ REMARKS: tuple[tuple[str | tuple[str, ...], re.Pattern, str | Answer], ...] = (
     (("lobby", "after"), _re(r"\b(?:can|could|will|do you think|am i able|is it possible)\b[^?]*\b(?:i|me)\b[^?]*\b(?:reach|get to|make it to|hit|become|be|get)\b[^?]*(?:\b\d{3,4}\b|\b(?:good|better)(?: at (?:this|it|chess))?\W*$|\ba (?:good|strong|decent|real) player\b|\bmaster\b|\bgrandmaster\b)"), "no_promises"),
     (("lobby", "after"), _re(r"\bwhy (?:do|did|am|can'?t|don'?t) i (?:always|keep|kept|never|constantly|every time|still|often|so often|ever)\b|\bwhy (?:do|am) i\b[^?]*\b(?:always|all the time|every time|again and again|so (?:often|bad|much))\b"), _why_always),
     (("lobby", "after"), _re(r"\bsame (?:old |stupid |dumb |kind of )?mistakes?\b[^?]*\?|\bwhy\b[^?]*\bsame (?:\w+ )?mistakes?\b|\bmost (?:common|often|frequent|typical) (?:mistake|error|blunder)s?\b|\bwhat (?:kind of |sort of )?(?:mistakes?|errors?|blunders?) do i\b"), _same_again),
+    (("lobby",), _re(r"\b(?:give|need|want|have|get|got|like|any)\b[^.?!]{0,16}\bhints?\b|^\W*(?:a )?hint\W*(?:please)?\W*$"), _hint_for_what),
+    (("lobby", "after"), _re(r"\b(?:give|need|want|have|got|any|some|a|one|best|good|your)\b[^.?!]{0,16}\b(?:tips?|advice)\b"), _tip),
+    (("lobby",), _re(r"\bi (?:was (?:only|just|too busy|mostly) (?:look|think|watch|star|focus)\w*|(?:just |simply |completely |totally |again )*(?:did not|didn'?t|never|forgot|missed|overlooked|blundered|hung|rushed|ignored|miscounted|miscalculated)\b"
+                     r"(?! (?:want|like|know|mean|think so|sleep|have time|understand|get it|get that)\b)|(?:moved|played) (?:way |far |much )?too (?:fast|quickly)|should have\b)"), _confessed),
     ("any", _re(r"\bwhat (?:did|have|do|can|should) (?:i|we) (?:just )?(?:learn(?:ed|t)?|take (?:away|with me|from))\b(?!.*\b(?:last|yesterday|week|month|before|earlier)\b)"), _learned),
     (("lobby", "after"), _re(r"\bi (?:do not|don'?t|never|can'?t) (?:really )?(?:like|enjoy|stand|want|do) (?:\w+ )?(?:puzzles?|exercises?|tactics)\b|\bi hate (?:\w+ )?(?:puzzles?|exercises?|tactics)\b|\b(?:puzzles?|exercises?) (?:are|is) (?:so |really )?(?:boring|stupid|annoying|not (?:my|for me))"), _rather_play),
     ("any", _re(r"^\W*(?:(?:ok|okay|great|good|nice|cool|perfect|right|oh|well|yes|ah)\W+)*(?:many )?(?:thanks|thank you|thx|cheers)(?:\W+(?:a lot|so much|very much|maren|again|anyway|then|for (?:that|this|(?:the|your|all the) \w+)|(?:that|this|it|you) (?:really |was |were |is )?(?:helped|helps|helpful|useful|good|great|nice|fun|a lot)(?: (?:a lot|me))?))*\W*$"), "aside_thanks"),

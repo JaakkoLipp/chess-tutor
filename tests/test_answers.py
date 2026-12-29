@@ -162,6 +162,10 @@ LEFT_ITS_POST = verdict("r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 
     (ALONG_THE_DIAGONAL, "Honestly I was just looking at the pieces right there where the fighting was. And yeah, apparently there's a bishop sitting way back on c1 that my eyes just skipped right over.", ("striker", chess.C1)),
     (ALONG_THE_DIAGONAL, "I looked right past that bishop on c1.", ("striker", chess.C1)),
     (ALONG_THE_DIAGONAL, "I had no idea his bishop on c1 mattered.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "I was doing my best impression of a calculator. Some bishop on c1 probably has opinions about that, but I couldn't tell you what they are.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "I'm a bit worried about that bishop on c1.", ("striker", chess.C1)),
+    (ALONG_THE_DIAGONAL, "I was just staring at his bishop on c1, like, what can I do to it next.", None),  # there it is they who want something
+    (ALONG_THE_DIAGONAL, "I was eyeing the bishop on c1.", None),
     (ALONG_THE_DIAGONAL, "The bishop on c1 can't do anything, I looked.", None),
     (ALONG_THE_DIAGONAL, "I wanted to attack the king with the knight.", None),
     (LEFT_ITS_POST, "I kind of forgot she was still guarding my knight on f6.", ("guard", chess.F6)),

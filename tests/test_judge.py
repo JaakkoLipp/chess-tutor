@@ -6,7 +6,7 @@ import chess
 import pytest
 import replay
 
-from luft.board.judge import follow, judge, label, plain, standing_threat
+from luft.board.judge import follow, judge, label, plain, saved, standing_threat
 from luft.board.model import MATE_GAIN, Line
 from luft.engine.stockfish import Analyst
 
@@ -63,6 +63,17 @@ async def test_taking_a_free_piece_comes_before_a_clever_detour():
     assert got.moves[0].uci() == "d1d5"
     worse = line("d1d5 e8e7 d5e5 e7d7 e5f6 d7c7", 0)
     assert await plain(Script(worse, worse, worse), board, detour) == detour  # not if it is worth much less
+
+
+async def test_an_attacked_piece_is_brought_to_safety():
+    """An engine may let the knight on d4 go for an attack of its own. Told like that, everybody asks: why don't I just move it?"""
+    b = chess.Board("r2qk1r1/ppp2p2/3pbn2/4p1B1/3nPP2/3P4/PPP5/R2QKBR1 w Qq - 1 15")
+    lets_go = Line(tuple(map(chess.Move.from_uci, "c2c3 c7c6 c3d4 d8b6 g1g2 f6h7".split())), 60)
+    async with Analyst(slots=1, nodes=NODES) as a:
+        told = await saved(a, b, lets_go)
+        assert told.moves[0] == lets_go.moves[0] and told.moves[1].from_square == chess.D4 and len(told.moves) > 4
+        takes_back = Line(tuple(map(chess.Move.from_uci, "g5f6 d8f6 g1g8 e8e7 g8a8".split())), 60)
+        assert await saved(a, b, takes_back) == takes_back  # to take back is what anybody would do
 
 
 async def test_an_illegal_move_is_an_error():

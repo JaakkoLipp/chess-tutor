@@ -89,7 +89,6 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "now|Which captures are there for {H}, and which of them could {V} not answer?",
         "now lost|Be {foe} for a moment. What do you take?",
         "now lost|What is {foe} attacking at the moment, piece by piece?",
-        "now lost played|What does {foe} like about your move?",
         "now lost played|Your move is on the board. What does {foe} take?",
         "now lost|It is {foe}'s turn. Which of your pieces would you worry about?",
         "now lost|If {foe} could take only one thing, what should it be?",
@@ -111,7 +110,6 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "!alone|Which of {Vs} pieces is protected, but perhaps not well enough?",
         "!alone|If {H} starts taking, who is ahead when the taking stops?",
         "several|Where on the board is something attacked by more than one piece?",
-        "now lost|Look at your own pieces as if you wanted to take one. Which one do you take?",
         "!lost|Which capture did you look at before you chose, and which one not?",
     ),
     "fork": (
@@ -247,8 +245,6 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
         "Which of {Hs} pieces can reach {sq}?",
         "line|Look from {sq} along the row, the file and the diagonals. Which of {Hs} pieces do you meet?",
         "held|What protects {it} at the moment, and what could {H} do about that?",
-        "Who of {foe}'s has a way to {sq}?",
-        "Look at {it} from {foe}'s chair. What could take it?",
         "line|Which lines lead to {sq}, and who stands on them?",
         "Which of {Hs} pieces look at {it}?",
         "now|Suppose it gets taken on {sq}. What could {V} recapture with?",
@@ -325,6 +321,83 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# Step 2 in one breath. A person does not announce the piece and then ask about it ("The piece I mean is your rook. Who can
+# reach it?"), they ask about the piece. Where the sentence in front says more than which piece it is, it stays (pin, mate).
+ONE_BREATH: dict[str, tuple[str, ...]] = {
+    "loose": (
+        "Which of {Hs} pieces can reach {it}?",
+        "now line|Which lines lead to {it}, and who stands on them?",
+        "now line|Follow the open lines from {it}. Which of {Hs} pieces do you meet?",
+        "now !alone|If {it} is taken, what could {V} take back with?",
+        "now !alone|How many pieces protect {it}, and how many could take it?",
+        "now !alone cheaper|Something worth less than {it} can take it. What could that be?",
+        "now !alone outnumbered|Count for {it}: how many attack it, and how many protect it?",
+        "now alone bare|Nothing protects {it}. Which of {Hs} pieces can make use of that?",
+        "held|What protects {it} at the moment, and what could {H} do about that?",
+        "now lost|What could {foe} take {it} with?",
+        "now lost|Go through {foe}'s pieces one by one. Which of them can take {it}?",
+        "now lost|{It} can be taken. By what?",
+        "now lost|What does {it} have to be afraid of?",
+        "now !lost|{It} can be taken. With what?",
+        "now !lost|Go through your own pieces one by one. Which of them can take {it}?",
+        "now !lost|How would you get at {it}?",
+        "!now|What could happen to {it} two or three moves from now?",
+        "!now|What could {H} do first, so that {it} can be taken after it?",
+        "!now|What would have to change before {H} can take {it}?",
+        "!now !bare|Who looks after {it}, and for how long?",
+    ),
+    "fork": (
+        "two|From which square could {them} be attacked at the same time?",
+        "two|What kind of piece could attack {them} with one move?",
+        "two|Where would one of {Hs} pieces have to stand to hit {them} together?",
+        "two now|Which of {Hs} pieces can go to a square from where it attacks {them}?",
+        "two !now|Which of {Hs} pieces could attack {them} after one move to prepare it?",
+        "two king check|When {Vs} king is in check, who looks after {other}?",
+        "!two|From which square could {them} all be attacked at the same time?",
+        "!two|What kind of piece could attack {them} with one move?",
+        "!two|Where would one of {Hs} pieces have to stand to hit {them} together?",
+        "!two|Which of {Hs} pieces can go to a square from where it attacks {them}?",
+    ),
+    "skewer": (
+        "!now|From which side could a line run through {them}?",
+        "!now|Which of {Hs} pieces could attack {them} along one line?",
+        "!now|Where could {them} end up on one line?",
+        "!now|If {them} stood on one line, which would be in front?",
+    ),
+    "discovered": (
+        "Which line leads to {them}, and what stands on it now?",
+        "Which of {Hs} pieces would hit {them} if the one in front of it stepped aside?",
+        "What has to step aside before {them} can be attacked along a line?",
+        "Which of {Hs} pieces looks towards {them}, with another one in the way?",
+    ),
+    "trapped": (
+        "Where could {it} go if it were attacked?",
+        "Which of the squares around {it} are safe?",
+        "What could {H} attack {it} with?",
+        "What would have to move to give {it} a way out?",
+        "Which squares does {it} still have?",
+    ),
+    "defender": (
+        "Which of {Vs} pieces protects {it}?",
+        "What happens to {it} if its protector is gone?",
+        "taken|Can the protector of {it} be taken?",
+        "!taken|What could make the protector of {it} leave its post?",
+        "Who else could look after {it}?",
+    ),
+    "promotion": (
+        "Who gets to the last row first {area}?",
+        "How many moves does it take to make a new queen {area}?",
+        "What could {V} put in the way {area}?",
+        "Is there a pawn {area} that is hard to stop?",
+    ),
+    "quiet": (
+        "What is there to do {area}?",
+        "Which of your pieces would you like to have {area}?",
+        "What could you have done {area} instead?",
+        "Where {area} could one of your pieces do more?",
+    ),
+}
+
 # "What do you mean, no protector?" The word they ask about, in one plain sentence.
 MEANS: tuple[tuple[str, str], ...] = (
     (r"protect\w*|guard\w*|defend\w*|cover\w*|alone", "A piece is protected when you could take back if somebody took it."),
@@ -350,10 +423,12 @@ WHO: tuple[str, ...] = (
     "!now|It starts with {doer}.",
     "!now|{Doer} begins.",
 )
-# The square was already named, so naming the piece too would give the whole move away.
+# The square was already named, so naming the piece too would give the whole move away. Where it comes from can be said.
 WHO_HIDDEN: tuple[str, ...] = (
-    "one_taker|Exactly one of {Hs} pieces can take on {sq}.",
-    "one_taker|Only one of {Hs} pieces can take on {sq}.",
+    "one_taker far|It comes from far away, along the {way}.",
+    "one_taker !far !beside !leaps|It comes along the {way}, and not from far away.",
+    "one_taker leaps|It does not come in a straight line.",
+    "one_taker beside|It stands right next to {sq}.",
     "!one_taker|{N_takers} of {Hs} pieces can take on {sq}.",
 )
 WHO_ASK: tuple[str, ...] = (
@@ -362,21 +437,42 @@ WHO_ASK: tuple[str, ...] = (
     "What does {doer} attack from each square it can go to?",
     "Where would {doer} do the most damage?",
     "Try {doer} on every square it can reach. Where does it hurt?",
-    "Where is the best square for {doer}, seen from {foe}'s chair?",
     "!lost|If you moved {doer} first, what would {foe} have to do?",
     "lost|Which move with {doer} would you like least?",
     "!lost|Which move with {doer} would {foe} like least?",
 )
 WHO_HIDDEN_ASK: tuple[str, ...] = (
+    "one_taker|Which of {Hs} pieces is that?",
+    "one_taker|Which piece is it?",
+    "one_taker|What could that be?",
+    "one_taker|Do you see it?",
     "!one_taker|Which ones are they?",
-    "one_taker|Do you see which one?",
-    "one_taker|Which piece is that?",
-    "far|Look from {sq} along the {way}. Who is at the other end?",
-    "!far|Who stands close enough to take on {sq}?",
-    "one_taker|Which one is it?",
-    "!one_taker|Name every piece of {Hs} that sees {sq}. Which one would you use?",
-    "What happens on {sq}, move by move?",
-    "check|Which capture on {sq} is check as well?",
+    "!one_taker|Which one would you use?",
+    "!one_taker|Does it matter which of them goes first?",
+    "!one_taker|Can you name them?",
+)
+WHO_HIDDEN_BREATH: tuple[str, ...] = (
+    "one_taker far|It comes from far away, along the {way}. Which of {Hs} pieces is that?",
+    "one_taker far|Look from {sq} along the {way}. Who is at the other end?",
+    "one_taker far|The {way} through {sq} is open. Who stands at the end of it?",
+    "one_taker far|Nothing close to {sq} does it. What stands further away on the same {way}?",
+    "one_taker !far !beside !leaps|Look along the {way} from {sq}. Which of {Hs} pieces do you meet?",
+    "one_taker !far !beside !leaps|It comes along the {way}, and not from far away. Which of {Hs} pieces is that?",
+    "one_taker !far !beside !leaps|The {way} through {sq} is the one to look at. Who stands on it?",
+    "one_taker !far !beside !leaps|It is on the same {way} as {sq}, two squares away. What is it?",
+    "one_taker leaps|It does not come in a straight line. Which of {Hs} pieces is that?",
+    "one_taker leaps|Rows, files and diagonals do not help you here. What else gets to {sq}?",
+    "one_taker leaps|Leave the lines aside. What reaches {sq} without one?",
+    "one_taker leaps|It is not on a line with {sq}, and it gets there all the same. Which piece can do that?",
+    "one_taker beside|It stands right next to {sq}. Which of {Hs} pieces is that?",
+    "one_taker beside|You do not have to look far. What stands on a square beside {sq}?",
+    "one_taker beside|Look at the squares around {sq}. Who stands there and can take?",
+    "one_taker beside|It has only one step to go to {sq}. Which piece is that?",
+    "!one_taker|{N_takers} of {Hs} pieces can take on {sq}. Which ones are they?",
+    "!one_taker|{N_takers} of {Hs} pieces can take on {sq}. Does it matter which of them goes first?",
+    "!one_taker|Name every piece of {Hs} that can take on {sq}. Which one would you use?",
+    "!one_taker|There is more than one way to take on {sq}. How many do you see?",
+    "!one_taker check|One of the captures on {sq} is check as well. Which one?",
 )
 WHO_QUIET: tuple[str, ...] = ("It was a move with {better_piece}.", "{Better_piece} could have done more.", "I was thinking of {better_piece}.", "The piece for it was {better_piece}.", "The better move belonged to {better_piece}.", "Look at {better_piece}.")
 WHO_QUIET_ASK: tuple[str, ...] = (

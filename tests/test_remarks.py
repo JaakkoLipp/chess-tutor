@@ -1,6 +1,8 @@
 """Small talk: what people say between the moves, and what Maren has to say to it at once."""
 # ruff: noqa: F811
 
+import json
+
 import chess
 import pytest
 from test_room import Desk, analyst  # noqa: F401
@@ -200,3 +202,42 @@ async def test_no_small_talk_about_a_game_that_belongs_to_a_lesson(analyst):
     d = await _at(analyst, "playing")
     d.room.top.lesson, d.room.top.result = True, "won"
     assert not remarks._place(d.room.top) and not await remarks.answer(d.room.top, "gg")
+
+
+@pytest.mark.parametrize("text", ["can you give me a hint, please?", "hint", "i need a hint"])
+async def test_a_hint_with_nothing_on_the_board(analyst, text):
+    d = await _at(analyst, "lobby")
+    await d.say(text)
+    assert d.acts[-1] == "offer" and d.last.endswith("?")
+    await d.say("yes")
+    assert d.room.top.name in ("cards", "lobby")  # without games there may be nothing to set up
+
+
+async def test_a_tip_comes_from_their_own_games_when_there_are_any(analyst):
+    d = await _at(analyst, "lobby")
+    await d.say("any tips?")
+    assert d.acts[-1] == "tip"
+    habit = "Before a rook leaves the back rank, ask who guards it."
+    d.room.store.add("notes", at=d.room.store.stamp(), kind="habit", text=habit, source="mistake 1")
+    await d.say("give me some advice")
+    assert d.acts[-1] == "tip_of_yours" and habit in d.last
+
+
+async def test_what_they_confess_leads_to_the_game_it_was_in(analyst):
+    """"I was only looking at my own attack": no question, and yet it wants more than a nod."""
+    d = await _at(analyst, "lobby")
+    await d.say("i was only looking at my own attack, and i did not see the bishop")
+    assert d.acts[-1] == "in_which_game"  # no game is known yet
+    s = d.room.store
+    id = s.add("games", started=s.stamp(days=-1), ended=s.stamp(days=-1), foe="rosa", foe_rating=740, you="white", moves=json.dumps(LONG), curve="[]", result="lost")
+    s.add("mistakes", game=id, at=s.stamp(days=-1), source="game", ply=20, fen=_board(LONG[:20]).fen(), played="f3d1", better="f3f6", kind="mistake", win_before=60, win_after=40, told=0)
+    await d.say("i didn't see his knight")
+    assert d.acts[-1] == "offer" and "Rosa" in d.last and "yesterday" in d.last
+    await d.say("yes")
+    assert d.room.top.name in ("review", "moment")
+
+
+async def test_a_habit_they_name_is_worked_on(analyst):
+    d = await _at(analyst, "lobby")
+    await d.say("i always forget to look at his move")
+    assert d.acts[-1] == "weakness" and "what the other side wants" in d.last

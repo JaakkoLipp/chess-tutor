@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import chess
 
 from luft.board import hints, words
-from luft.board.facts import line_facts, mistake_facts, point
+from luft.board.facts import aloud, line_facts, mistake_facts, point
 from luft.board.judge import follow, judge
 from luft.board.model import Fact, Line, Names, Verdict
 from luft.board.motifs import find_idea
@@ -335,7 +335,7 @@ class Cards(Scene):
         fact = next((f for f in self.facts if f.reveals == self.level), None)
         if not fact:
             return self._pick(compose.LINES[f"calm_{self.level}"])
-        return self._pick(fact.data["ask"]) if self.level == 1 else f"{fact.text} {self._pick(fact.data['ask'])}"
+        return self._pick(fact.data["ask"] if self.level == 1 else aloud(fact))
 
     def answer_to_it(self) -> Fact | None:
         return self.slipped[1] if self.slipped and not self.done else None
@@ -347,7 +347,7 @@ class Cards(Scene):
         known, secret = ladder(self.facts, self.level)
         fact = next((f for f in known if f.reveals == self.level), None)
         if fact:
-            text = self._pick(fact.data["ask"]) if self.level == 1 else f"{fact.text} {self._pick(fact.data['ask'])}"
+            text = self._pick(fact.data["ask"] if self.level == 1 else aloud(fact))
         else:  # nothing to find here. The first hint does not say so: in a game nobody would
             text = self._pick(compose.LINES[f"calm_{self.level}"])
         await self.room.tell(Brief(act=f"hint{self.level}", job="", by_hand=True, facts=(fact,) if fact else (), known=known, secret=secret, names=self.names, now=self.board, before=self.board, fallback=(text,)),

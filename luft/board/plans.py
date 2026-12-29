@@ -169,7 +169,7 @@ def _chased(look: _Look) -> Iterator[Reason]:
             (f"After this move {n.foe} can attack one of your pieces, and you have to spend a move on it.", f"It is about {it}.", who),
             (("Which of your pieces stands where something smaller could attack it?", "Which of your pieces would have to run if it were attacked?", f"What could {n.foe} attack with the next move?",
               f"Which move would help {n.foe} and bother you at the same time?", "Which of your pieces stands far in front?"),
-             (f"What could attack {it}, and from where?", f"Who could come out and attack {it} at the same time?", f"Where would {it} go if it were attacked?", f"Is {it} standing well there?"),
+             (f"What could attack {it}, and from where?", f"Who could come out and attack {it} at the same time?", f"Where would {it} go if it were attacked?", f"Is {it} well placed?"),
              look.ask_doer()),
             why=(f"It attacks {it}" if by == to else f"It opens the line from {words.piece_at(b, by, n)} to {it}") + ", so you have to spend a move on it" + (f", and {n.foe} has brought out a piece at the same time." if brings else "."),
             rings=(s,), arrows=((by, s),),
@@ -217,7 +217,7 @@ def _king_moves(look: _Look) -> Iterator[Reason]:
     who, who_proof = look.starts
     steps = look.then.piece_type_at(look.line[1].from_square) == chess.KING
     ask = ((f"Which checks does {n.foe} have?", "How safe is your king where it stands?", f"What would {n.foe} play with two moves in a row?", "Where would your king go after a check?"),
-           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can give check?", "What could you put in between, and would it hold?", "Where could your king go after that?"), look.ask_doer())
+           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can give check?", "What could you put in between, and would it hold?", "If there is a check, where does your king go?"), look.ask_doer())
     about = ("It is about your king.", [_on(look.after, king)])
     if steps and look.after.has_castling_rights(look.you):
         forced, side = _only_king(look.then), chess.COLOR_NAMES[look.you]
@@ -265,7 +265,7 @@ def _free_road_foe(look: _Look) -> Iterator[Reason]:
     who, who_proof = look.starts
     yield Reason(
         "their_free_pawn", 0.9, (f"Something small of {n.owner(look.foe)} has a free road.", f"It is about {look.doer}.", who),
-        ((f"What does {n.foe} have that could become more than it is?", "Who has the shortest way to the last row?", "What could still be done to hold it up?", "Which of your pieces is close enough to stop it?"),
+        (("Where is the road to the last row open?", "Who has the shortest way to the last row?", "What could still be done to hold it up?", "Which of your pieces is close enough to stop it?"),
          (f"What stands in front of {look.doer}?", f"How many steps does {look.doer} need?", "Which of your pieces can get in front of it, and how fast?", "Can your king still catch it?"), look.ask_doer()),
         why=f"None of your pawns can stop it, and it has {words.number(left)} step{'s' if left > 1 else ''} to go.",
         proof=([["after", [m.uci()], "passed", chess.square_name(m.to_square)]], [_on(look.after, m.from_square)], who_proof), why_proof=[["passed", chess.square_name(m.to_square)], ["steps", chess.square_name(m.to_square), left]])
@@ -479,7 +479,7 @@ def _free_road(look: _Look) -> Iterator[Reason]:
     it = look.mine(look.before, m.from_square)
     yield Reason(
         "free_pawn", 1.1, ("Something small of yours has a free road, and this move leaves it standing.", f"It is about {it}.", was),
-        (("What do you have that could become more than it is?", "Who has the shortest way to the last row?", f"What does {n.foe} have to stop at all costs?", "Which of your pieces gets stronger with every step?"),
+        (("Where is the road to the last row open?", "Who has the shortest way to the last row?", f"What does {n.foe} have to stop at all costs?", "Which of your pieces gets stronger with every step?"),
          (f"What stands in the way of {it}?", f"How many steps does {it} need?", f"Which of {n.owner(look.foe)} pieces can still stop it?", f"What happens if {it} just walks?"), look.ask_mine()),
         better=f"None of {n.owner(look.foe)} pawns can stop it, and it has {words.number(left)} step{'s' if left > 1 else ''} to go." if left else "", rings=(m.from_square,),
         proof=([["passed", chess.square_name(m.from_square)]], [_on(look.before, m.from_square)], was_proof), better_proof=[["passed", chess.square_name(m.to_square)], ["steps", chess.square_name(m.to_square), left]], here=False)

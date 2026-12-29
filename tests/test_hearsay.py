@@ -27,7 +27,7 @@ NAMES = Names(chess.WHITE, "Tomasz", "he", "him", "his")
     ("nothing can take my bishop", False, "Somebody can: Tomasz's queen takes e5, check."),
     ("i mean nobody can take it right", False, "Somebody can: Tomasz's queen takes e5, check."),
     ("his king can't move", False, "It can: Tomasz's king to d8."),
-    ("the knight on e5 is hanging", False, "On e5 stands your bishop, not a knight."),
+    ("the knight on e5 is hanging", False, "Your bishop is on e5, not a knight."),
     ("my queen protects the bishop on e5", False, "Your queen on a4 does not defend your bishop on e5."),
     ("oh. the knight on a5 comes and takes my queen, doesn't it", False, "There is no knight on a5."),
     ("his bishop on f1 looks at my king", False, "The bishop on f1 is yours."),
@@ -86,14 +86,14 @@ def test_doubt_means_silence(text):
 def test_the_square_may_come_first():
     b = chess.Board("r1bq1rk1/ppp1bpp1/3p3p/4n2n/4P2Q/1B3N2/PPPP1PPP/RNB1K2R b KQ - 3 10")
     h = weigh("her knight on e5 takes my f3 pawn", [b], Names(chess.WHITE, "Rosa", "she", "her", "her"))
-    assert h and not h.true and h.fact == "On f3 stands your knight, not a pawn."
+    assert h and not h.true and h.fact == "Your knight is on f3, not a pawn."
 
 
 @pytest.mark.parametrize("text", ["Oh wait, the knight on a7... no, the knight can just take my queen on b5, can't it?", "Oh, right, the knight on a7 was actually a pawn, my bad."])
 def test_what_they_put_right_themselves_needs_no_correction(text):
     b = chess.Board("r1bqk1nr/ppp4p/5p2/1Qbpp3/3n1P2/6PB/PPPP3P/RNB1K1NR b KQkq - 5 9")
     names = Names(chess.WHITE, "Rosa", "she", "her", "her")
-    assert weigh("the knight on a7 can take my queen", [b], names).fact == "On a7 stands Rosa's pawn, not a knight."
+    assert weigh("the knight on a7 can take my queen", [b], names).fact == "Rosa's pawn is on a7, not a knight."
     assert not (h := weigh(text, [b], names)) or h.true
 
 
@@ -161,3 +161,52 @@ def test_what_he_may_leave_undone_is_no_claim_about_the_board(text):
 def test_nothing_looks_at_it_means_nothing_attacks_it(text):
     h = weigh(text, [FAR_ROOK], PEKKA)
     assert h and not h.true and h.fact == "Your rook on h7 is attacked by Pekka's rook on c7."
+
+
+QUINN = chess.Board("rnbqkbnr/ppp1pppp/8/3p4/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2")
+AFTER_QUINN = QUINN.copy()
+AFTER_QUINN.push_uci("g8f6")
+
+
+@pytest.mark.parametrize("text, fact", [
+    ("The pawn takes my knight on f6.", "None of Tomasz's pawns can take on f6."),
+    ("the pawn on e4 takes my knight on f6", "The pawn on e4 cannot take on f6."),
+    ("his bishop can just take my knight on f6", "None of Tomasz's bishops can take on f6."),
+    ("his queen takes my queen", "Tomasz's queen cannot take on d8."),
+    ("the pawn on e4 takes my pawn on d5", None),  # it can
+    ("then the pawn takes my knight on f6", None),  # a move later, perhaps
+    ("if he pushes, the pawn takes my knight", None),
+    ("his pawn takes my pawn", None),  # which one?
+])
+def test_a_capture_that_cannot_happen(text, fact):
+    h = weigh(text, [AFTER_QUINN, QUINN], Names(chess.BLACK, "Tomasz", "he", "him", "his"))
+    assert (h.fact if h and h.reach else None) == fact
+
+
+UMAR = "r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9"
+
+
+@pytest.mark.parametrize("said,fact", [
+    ("His king's just sitting there on g8 and I've got the queen right there.", "Rosa's king is on e8, not on g8."),  # it could castle there, but they speak of now
+    ("My queen to h5 would be check. His king is on g8.", "Rosa's king is on e8, not on g8."),
+    ("their knight is still sitting on c6", "Rosa's knights are on b8 and h6, not on c6."),
+    ("His king's just sitting there on e8.", ""),
+    ("his king could be on g8 in one move", ""),
+])
+def test_where_a_piece_is_said_to_sit(said, fact):
+    h = weigh(said, [chess.Board(UMAR)], Names(chess.WHITE, "Rosa"))
+    assert (h.fact if h and not h.true else "") in (fact, "Rosa's knight is on h6, not on c6."), h
+
+
+@pytest.mark.parametrize("said,fact", [
+    ("Isn't there just the plain knight check, or am I missing something obvious again?", "Kwame has no check with a knight."),
+    ("he has a queen check", ""),
+    ("if he had a knight check i would see it", ""),
+    ("my bishop check looked good", "You have no check with a bishop."),
+])
+def test_a_check_that_nobody_has(said, fact):
+    b = chess.Board("rnb1kb1r/p2pp1pp/2p5/qp4B1/8/1P1P1Q2/P1P2PPP/RN2K1NR w KQkq - 1 9")
+    after = b.copy()
+    after.push_uci("b1c3")
+    h = weigh(said, [after, b], Names(chess.WHITE, "Kwame"))
+    assert (h.fact if h and not h.true else "") == fact, h

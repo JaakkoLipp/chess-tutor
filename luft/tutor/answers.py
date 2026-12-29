@@ -208,6 +208,11 @@ _UNSEEN = re.compile(r"\b(?:did(?:n'?t| not) (?:even |really |actually )?(?:noti
                      r"missed|forg[eo]t(?:ten)?|overlooked|escaped me|lost sight of|slipped (?:past|by|my)|was(?:n'?t| not) (?:really |even )?(?:looking at|thinking (?:of|about)|aware of)|blanked on|"
                      r"(?:skipp?(?:ed|s)?|skimmed|glanced|looked|glossed) (?:right |straight |clean |just )*(?:over|past|through)(?! (?:the|my) (?:whole |entire )?(?:board|position|moves?)\b)|"
                      r"(?:did(?:n'?t| not)|never) (?:even |really )?(?:clock|catch|cross(?:ed)? my mind|occur(?:red)? to me|enter(?:ed)? my (?:mind|head))|(?:not|n'?t|off) (?:even )?(?:on )?my radar|had no idea|(?:was|am|been) blind to|ignored)\b", re.I)
+# "Some bishop on c1 probably has opinions about that", "I'm a bit worried about her knight": they feel where it comes from.
+# "I was staring at his bishop" is something else: there they are the ones who want something.
+_THEIR_ONE = rf"(?:(?:his|her|their|that(?! the\b)|some|\w+'s) (?:\w+ )?{_KIND}(?: on [a-h][1-8])?|(?:the |a )?{_KIND} on [a-h][1-8])"
+_HUNCH = re.compile(rf"\b{_THEIR_ONE}(?:'s| is| was)? (?:\w+ ){{0,3}}?(?:opinions?|(?:some|any)thing to say|a (?:word|say) (?:in|about|to)|watching|eyeing|lurking|staring at (?:me|my)|pointing (?:at|my way)|aiming|dangerous|trouble|a problem|"
+                    rf"(?:might|may|could|can) (?:\w+ )?(?:be a problem|do something|come|reach|hit|strike|get (?:me|there|to)))\b|\b(?:worried about|nervous about|afraid of|scared of|not (?:so |too |really |quite )?sure about|unsure about|wary of) {_THEIR_ONE}", re.I)
 _GUARDED = re.compile(r"\b(?:guard|protect|defend|cover|hold|keep|look(?:ing)? after|watch|shield)\w*\b", re.I)
 
 
@@ -216,8 +221,8 @@ _IT = re.compile(rf"{_UNSEEN.pattern}\W+(?:it|him|her|that|that one|this one)\b|
 
 
 def noticed(v: Verdict, text: str) -> tuple[str, chess.Square] | None:
-    """Nobody has asked them about the answer yet, and they say themselves that they had not seen the piece that strikes
-    ("striker"), or that the piece they moved had been guarding the one that falls ("guard"). And the square it stands on."""
+    """Nobody has asked them about the answer yet, and they say themselves that they had not seen the piece that strikes, or that
+    it worries them ("striker"), or that the piece they moved had been guarding the one that falls ("guard"). And its square."""
     board, blow = scene(v)
     if v.kind == "missed" or blow is None:
         return None
@@ -234,6 +239,9 @@ def noticed(v: Verdict, text: str) -> tuple[str, chess.Square] | None:
                     return "guard", blow.to_square
             elif got.striker:
                 return "striker", blow.from_square
+    for clause in said:
+        if _HUNCH.search(clause) and parts(v, clause).striker:
+            return "striker", blow.from_square
     return None
 
 
@@ -318,7 +326,8 @@ def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names, known: bool
 
 
 ASKS_BACK = re.compile(r"\brecapture\b|\btakes? back\b", re.I)  # her question was what they could take back with
-_NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing\b(?! (?:jumps|comes to|i can see))|none\b|no ?body\b|no one\b|no piece\b|no\W*$|not (?:a|one) (?:piece|thing)\b)|\b(?:i (?:can'?t|cannot|couldn'?t)(?= (?:take|recapture|get|do|win)\b|\W*$)|i have nothing\b|nothing (?:can|of mine|left)\b)", re.I)
+_NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing\b(?!(?:'s| is)? (?:really )?(?:jump\w*|com(?:es|ing) to|i can see|(?:stand|stick|spring|leap)\w* (?:out|to)|obvious))|none\b|no ?body\b|no one\b|no piece\b|no\W*$|not (?:a|one) (?:piece|thing)\b)|\b(?:i (?:can'?t|cannot|couldn'?t)(?= (?:take|recapture|get|do|win)\b|\W*$)|i have nothing\b|nothing (?:can|of mine|left)\b)", re.I)
+_NOT_MINE = re.compile(r"\b(?:he|she|they)(?:'s| has|'ve| have)(?: got)? (?:something|somebody|some piece)\b[^.?!,]*", re.I)  # "he's got something that just takes it"
 _SOMETHING = re.compile(r"\b(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))\b", re.I)
 
 
@@ -363,6 +372,7 @@ def takes_back(v: Verdict, text: str, asked: bool = False, shown: bool = False) 
     if m:
         rest = text[: m.start()] + _before_i(m) + text[m.end():]
     if asked and kind is None:
+        text = _NOT_MINE.sub("", re.sub(rf"\b{chess.square_name(blow.to_square)} (?:is|was|has) (?:just )?my (?:own )?\w+", "", text, flags=re.I))  # "b6 is my pawn" says what is taken, and not what takes back
         kind, nothing = _their_own(v, board, blow, text), bool(_NOTHING.search(text))
         if kind is None and not (m or nothing or _SOMETHING.search(text)):
             return None

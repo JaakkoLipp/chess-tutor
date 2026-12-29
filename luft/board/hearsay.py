@@ -49,6 +49,11 @@ _TAKEN_BACK = re.compile(r"^\W*(?:(?:oh|um+|uh+|wait|hang on|hold on|sorry|actua
 _BACK_TO_FRONT = re.compile(r"\b((?:my|your|his|her|their|the|that|this|\w+'s) )([a-h][1-8])[- ](king|queen|rook|bishop|knight|pawn)\b", re.I)  # "my f3 pawn"
 _WHERE = re.compile(r"(?:\b(my|your|his|her|their|the|that|this|\w+'s) )?\b(king|queen|rook|bishop|knight|pawn) (?:on|at) ([a-h][1-8])\b", re.I)
 
+# "His king's just sitting there on g8": said of now, so it is no slip of somebody who is a move ahead.
+_SITS = re.compile(r"\b(king|queen|rook|bishop|knight|pawn)(?:'s| is| sits| stands)(?: (?:just|still|only|now|right|sitting|standing|stuck|there|over|out|up|alone|already|also|always|parked|hiding|waiting|all))* (on|at) ([a-h][1-8])\b", re.I)
+
+_AND = re.compile(r",?\s+(?:and|but|so|while|because)\s+", re.I)
+
 
 @dataclass(frozen=True)
 class Hearsay:
@@ -63,6 +68,7 @@ class Hearsay:
     ghost: tuple[chess.PieceType, chess.Square | None] | None = None  # the piece they see that is not there, and where they see it
     not_theirs: tuple[chess.PieceType, chess.Square] | None = None  # the piece they take for one of their own, or for one of the other side's
     whole: bool = False  # it is about all their pieces, or none of them
+    reach: bool = False  # a piece takes something in their words, and on the board it cannot get there
 
 
 def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = "") -> Hearsay | None:
@@ -90,11 +96,15 @@ def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str
                 said = f"{aim[1]} attacks {aim[2]}"
             said = _NOBODY_LOOKS.sub(r"\1 attacks ", said)
             said = _WITH_NOBODY.sub(r"nothing protects \1", said)
-            if ghost := (None if _LATER.search(_COULD_TAKE.sub("can", said)) else _ghost(said, boards, names)) or _gone(said, boards, names) or _never_pinned(said, boards, names):
+            sits = next((c for c in _AND.split(said) if _SITS.search(c) and not _LATER.search(c)), "")  # "his king's sitting on g8 and I've got my queen there": the first half is about now
+            if ghost := (_ghost(sits, boards, names) if sits else None if _LATER.search(_COULD_TAKE.sub("can", said)) else _ghost(said, boards, names)) or _gone(said, boards, names) or _never_pinned(said, boards, names):
                 yield replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
                 continue
             if same := _same_side(said, boards, names):
                 yield replace(same, asked=same.asked or raw.rstrip().endswith("?"))
+                continue
+            if far := _out_of_reach(said, boards, names) or _no_such_check(said, boards, names):
+                yield replace(far, asked=raw.rstrip().endswith("?"))
                 continue
             if len(said.split()) < 3 or _NOT_NOW.search(said):
                 continue
@@ -162,11 +172,15 @@ def ahead(boards: Sequence[chess.Board], mentions: Sequence) -> list[chess.Board
 
 def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
     """A piece they see that is not there. If one could get there with a single move, they may be a move ahead, and she is silent."""
+    sits = {m.group(3).lower() for m in _SITS.finditer(said)}
+    said = _SITS.sub(r"\1 \2 \3", said)
     for m in _WHERE.finditer(said):
         whose, kind, square = (m.group(1) or "the").lower(), chess.PIECE_NAMES.index(m.group(2).lower()), chess.parse_square(m.group(3).lower())
         colour = names.you if whose == "my" else None if whose in ("the", "that", "this", "your") else not names.you
         there = [b.piece_at(square) for b in boards]
-        if any(p and p.piece_type == kind and colour in (None, p.color) for p in there) or any(_can_get(b, side, kind, square) for b in boards for side in chess.COLORS if colour in (None, side)):
+        if any(p and p.piece_type == kind and colour in (None, p.color) for p in there):
+            continue
+        if m.group(3).lower() not in sits and any(_can_get(b, side, kind, square) for b in boards for side in chess.COLORS if colour in (None, side)):
             continue
         p, piece, on, meant, other = there[0], chess.piece_name(kind), chess.square_name(square), "", None
         if p and re.search(rf"^\W*(?:was|were|is|are|'s|it's)\b(?: \w+)? (?:an?|my|your|his|her|their) (?:\w+ )?{chess.piece_name(p.piece_type)}\b", said[m.end():], re.I):
@@ -181,7 +195,7 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
         elif p.piece_type == kind:
             fact, other = f"The {piece} on {on} is {'yours' if p.color == names.you else names.foe + chr(39) + 's'}.", (kind, square)
         else:
-            fact = f"On {on} stands {'your' if p.color == names.you else names.foe + chr(39) + 's'} {chess.piece_name(p.piece_type)}, not a {piece}."
+            fact = f"{'Your' if p.color == names.you else names.foe + chr(39) + 's'} {chess.piece_name(p.piece_type)} is on {on}, not a {piece}."
             if colour in (None, p.color):
                 meant = said.replace(m.group(0), re.sub(rf"\b{m.group(2)}\b", chess.piece_name(p.piece_type), m.group(0)))
         return Hearsay(_sentence(said), False, fact, bool(_ASKS.match(said)), colour == names.you, colour != names.you, boards[0], meant, None if other else (kind, square), other)
@@ -267,6 +281,46 @@ def _same_side(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsa
         fact = f"The {m.group(2).lower()} on {square} is {'yours' if mine else names.foe + chr(39) + 's'}. {names.foe + chr(39) + 's' if mine else 'Yours'} is on {real}."
         meant = said[: m.start(3)] + real + said[m.end(3):]
     return Hearsay(_sentence(said), False, fact, bool(_ASKS.match(said)), mine, not mine, board, meant)
+
+
+_KIND = r"(king|queen|rook|bishop|knight|pawn)"
+_THEY_TAKE = re.compile(rf"^(?:(?:the|that|his|her|their|\w+'s) )?{_KIND}(?: (?:on|at|from) ([a-h][1-8]))? (?:(?:just|simply|now|can|could|even|also) )*(?:takes?|captures?|grabs?|snaps? up|eats?|wins?) my {_KIND}(?: (?:on|at) ([a-h][1-8]))?$", re.I)
+
+
+def _out_of_reach(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
+    """"The pawn takes my knight on f6." No pawn of the other side can get to f6. Only when it is wrong in every position."""
+    if _IF.search(said) or not (m := _THEY_TAKE.match(said)) or not boards:
+        return None
+    kind, hit = chess.PIECE_NAMES.index(m[1].lower()), chess.PIECE_NAMES.index(m[3].lower())
+    board, foe = boards[0], not names.you
+    targets = [s for s in board.pieces(hit, names.you) if not m[4] or chess.square_name(s) == m[4].lower()]
+    takers = [s for s in board.pieces(kind, foe) if not m[2] or chess.square_name(s) == m[2].lower()]
+    if len(targets) != 1 or not takers or any(b.piece_type_at(targets[0]) == hit and set(b.attackers(foe, targets[0])) & set(b.pieces(kind, foe)) for b in boards):
+        return None
+    whose, square = names.foe + chr(39) + "s", chess.square_name(targets[0])
+    who = f"The {m[1].lower()} on {m[2].lower()} cannot" if m[2] else f"None of {whose} {m[1].lower()}s can" if len(takers) > 1 else f"{whose} {m[1].lower()} cannot"
+    return Hearsay(_sentence(said), False, f"{who} take on {square}.", False, False, True, board, reach=True)
+
+
+_CHECK_BY = re.compile(r"\b(?:(my|his|her|their|\w+'s) )?(?:\w+ )?(queen|rook|bishop|knight|pawn) checks?\b", re.I)
+
+
+def _no_such_check(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
+    """"Isn't there just the plain knight check?" Can a knight give check here at all?"""
+    if not (m := _CHECK_BY.search(said)) or _IF.search(said):
+        return None
+    whose, kind = (m.group(1) or "").lower(), chess.PIECE_NAMES.index(m.group(2).lower())
+    if whose.endswith("'s") and whose[:-2] != names.foe.lower().removeprefix("the "):
+        return None
+    for b in boards:
+        for side in (names.you,) if whose == "my" else (not names.you,) if whose else chess.COLORS:
+            turned = b.copy(stack=False)
+            turned.turn = side
+            if not turned.was_into_check() and any(turned.piece_type_at(x.from_square) == kind and turned.gives_check(x) for x in turned.legal_moves):
+                return None
+    piece = m.group(2).lower()
+    fact = f"You have no check with a {piece}." if whose == "my" else f"{names.foe} has no check with a {piece}."
+    return Hearsay(_sentence(said), False, fact, False, whose == "my", whose != "my", boards[0], reach=True)
 
 
 def _can_get(board: chess.Board, side: chess.Color, kind: chess.PieceType, square: chess.Square) -> bool:

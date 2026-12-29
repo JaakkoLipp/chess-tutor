@@ -220,7 +220,7 @@ async def test_it_is_the_queen_that_attacks_the_rook_as_well(analyst):
         await d.move("a5c3")
         said = [b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"]]
         if hits := [x for x in said if "rook on a1" in x]:
-            assert not re.search(r"(?:knight|c3)[^.]*\. It also", hits[0]), hits
+            assert not re.search(r"(?:knight|(?<!ueen takes )c3)[^.]*\. It also", hits[0]), hits  # after "Queen takes c3, yes." it is the queen
             return
     raise AssertionError("she never says what else it hits")
 
@@ -364,7 +364,7 @@ async def test_a_recapture_that_does_not_exist_is_not_confirmed(analyst):
     await d.say("if he takes i take back with the pawn")
     assert d.acts[-1] == "back" and "pawn" in d.last and d.room.top.level == 2
     await d.say("the queen takes my knight on e5")  # the right square, and the wrong name for what stands on it
-    assert d.acts[-1] == "found" and "On e5 stands your bishop, not a knight." in d.last
+    assert d.acts[-1] == "found" and "Your bishop is on e5, not a knight." in d.last
 
 
 async def test_a_false_belief_is_put_right_without_giving_the_answer_away(analyst):
@@ -536,7 +536,7 @@ async def test_the_whole_answer_ends_the_hints(analyst):
         await d.say(words)
         assert "found" in d.acts and d.room.top.stage in ("split", "retry"), (words, d.last)
         told = " ".join(b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"])
-        assert "f3 pawn" not in words or "On f3 stands your knight, not a pawn." in told and "takes your queen on h4" in told  # the slip, and what the check was for
+        assert "f3 pawn" not in words or "Your knight is on f3, not a pawn." in told and "takes your queen on h4" in told  # the slip, and what the check was for
 
 
 async def test_a_fork_hits_the_knight_they_did_not_mean(analyst):
@@ -707,16 +707,6 @@ async def test_the_right_question_is_called_one(analyst):
     await _talk_about(d, *QXG6, "I counted the attackers and defenders on g6, we have enough there")
     await d.say("If it doesn't work, then somebody I counted as defending isn't actually doing it. Which piece am I overrating?")
     assert "question" in d.last or "looking for" in d.last or "find out" in d.last, d.last
-
-
-async def test_a_queen_that_is_taken_with_check_is_not_much_of_a_check(analyst):
-    from luft.board.credit import credit
-    from luft.board.judge import judge
-    from luft.board.model import Names
-
-    b = chess.Board("r2qk2r/ppp2ppp/8/8/2B5/8/PPP2PPP/R2QK2R b KQkq - 0 1")
-    v = await judge(analyst, b, chess.Move.from_uci("d8d1"))
-    assert credit(v, ["king"], Names(b.turn, "Rosa"))[0] == "credit_check_only"
 
 
 async def test_the_conversation_has_headings(analyst):

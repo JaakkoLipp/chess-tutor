@@ -77,6 +77,42 @@ async def plain(analyst, board: chess.Board, line: Line, nodes: int | None = Non
     return line
 
 
+async def saved(analyst, board: chess.Board, line: Line, nodes: int | None = None) -> Line:
+    """The same line, but the side that is hit does what anybody would do: it brings the attacked piece to safety.
+
+    Counting far ahead, an engine sometimes lets a piece go without a word. Told like that, the first question would be "why
+    don't I just move it?" So the line shows it, when what comes then can be explained as well. Nothing that is said gets
+    better for them by that: the engine's own choice was the lesser evil.
+    """
+    found = explanations(board, line)
+    ply = found[0].idea.ply if found else 0
+    if line.mate is not None or not ply or ply % 2 or found[0].idea.id != "loose" or len(line.moves) <= ply:
+        return line
+    here = board.copy(stack=False)
+    for move in line.moves[: ply - 1]:
+        here.push(move)
+    square, lets_go, left = line.moves[ply].to_square, line.moves[ply - 1], here.copy(stack=False)
+    left.push(lets_go)
+    if here.is_capture(lets_go) or here.gives_check(lets_go):
+        return line  # they take or give check first, as anybody would
+    if here.is_check() or here.color_at(square) != here.turn or left.piece_at(square) != here.piece_at(square) or VALUE[here.piece_type_at(square)] < A_PIECE:
+        return line
+    ways = tuple(m for m in here.legal_moves if _safe_after(here, m, square))
+    if not ways:
+        return line  # it was lost in any case
+    best = await follow(analyst, here, (await analyst.lines(here, 1, nodes, only=ways))[0], nodes)
+    told = Line((*line.moves[: ply - 1], *best.moves), None if best.cp is None else -best.cp, None if best.mate is None else -best.mate)
+    then = explanations(board, told)
+    return told if then and then[0].idea.gain >= 2 else line
+
+
+def _safe_after(board: chess.Board, move: chess.Move, square: chess.Square) -> bool:
+    """Does this move see to it that the piece on `square` is not simply taken?"""
+    after = board.copy(stack=False)
+    after.push(move)
+    return exchange(after, move.to_square if move.from_square == square else square, after.turn) < 2
+
+
 async def _play(analyst, board: chess.Board, move: chess.Move, nodes: int | None) -> tuple[Line, Line]:
     """The best answer to `move`, and the line that starts with `move`, scored for the side that plays it."""
     after = board.copy(stack=False)
@@ -116,7 +152,7 @@ async def judge(analyst, board: chess.Board, move: chess.Move, nodes: int | None
     if name in ("best", "good"):
         idea = find_idea(after, reply)
     else:
-        reply = await plain(analyst, after, await follow(analyst, after, reply, nodes), nodes)
+        reply = await saved(analyst, after, await plain(analyst, after, await follow(analyst, after, reply, nodes), nodes), nodes)
         best[0] = await follow(analyst, board, best[0], nodes)
         idea = find_idea(after, reply)
         mate = best[0].mate

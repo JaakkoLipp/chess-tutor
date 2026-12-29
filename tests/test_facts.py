@@ -160,6 +160,12 @@ def holds(fact: Fact, claim: list) -> bool:
             return chess.Move(board.king(side), sq[0]) in turned.legal_moves
         case "takers":
             return args[1] == len({m.from_square for m in board.legal_moves if m.to_square == sq[0]})
+        case "from_where":
+            move, way, how = chess.Move.from_uci(args[0]), args[1], args[2]
+            files, ranks = (abs(f(move.from_square) - f(move.to_square)) for f in (chess.square_file, chess.square_rank))
+            leaps, apart = board.piece_type_at(move.from_square) == chess.KNIGHT, max(files, ranks)
+            straight = {"row": ranks == 0, "file": files == 0, "diagonal": files == ranks}[way]
+            return move in board.legal_moves and ("leaps" in how) == leaps and (leaps or straight and ("beside" in how) == (apart == 1) and ("far" in how) == (apart > 2))
         case "trapped":
             return all(board.is_attacked_by(not board.turn, m.to_square) for m in board.legal_moves if m.from_square == sq[0])
         case "count":
@@ -417,13 +423,13 @@ def test_hints_do_not_give_the_move_away(ladders):
         for f in facts:
             if not 1 <= f.reveals <= 3:
                 continue
-            for text in (f.text, *f.data["ask"]):
+            for text in (f.text, *f.data["ask"], *(f.data.get("whole") or ())):
                 context = (v.board.fen(), v.move.uci(), f.reveals, text)
                 if f.reveals == 1:  # nothing is named, except what their own move went for
                     assert not re.search(r"\b[a-h][1-8]\b", text), context
                     named = set(re.findall(r"\b(pawn|knight|bishop|rook|queen)s?\b", text))
                     assert named <= (hit if v.idea.id == "quiet" else {"queen"} if v.idea.id == "promotion" else set()), context
-            said += f" {f.text}" + "".join(f" {q}" for q in f.data["ask"])
+            said += f" {f.text}" + "".join(f" {q}" for q in (*f.data["ask"], *(f.data.get("whole") or ())))
         names_piece = re.search(rf"{re.escape(doer)} {piece}\b", said, re.I)
         assert not (names_piece and chess.square_name(answer.to_square) in said), (v.board.fen(), v.move.uci(), said)
         better = v.best[0].moves[0]
@@ -440,6 +446,9 @@ def test_every_step_comes_with_good_questions(ladders):
                 ask = f.data["ask"]
                 assert len(ask) >= 4 and len(set(ask)) == len(ask), (v.idea.id, f.reveals, ask)
                 assert all(well_formed(q) and q.endswith("?") for q in ask), ask
+                whole = f.data.get("whole") or []
+                assert not whole or len(set(whole)) == len(whole) and (len(whole) >= 4 or v.plain), (v.idea.id, f.reveals, whole)
+                assert all(well_formed(q) and q.endswith("?") for q in whole), whole
 
 
 def test_most_quiet_mistakes_have_a_plain_reason(ladders):

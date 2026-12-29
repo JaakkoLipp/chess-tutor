@@ -55,7 +55,7 @@ def _told_moves(fact: Fact, now: chess.Board | None) -> Iterator[tuple[chess.Boa
         return
     for name, value in fact.data.items():
         board = start.copy(stack=False)
-        for move in moves_in(value) if name not in ("proof", "ask") else ():
+        for move in moves_in(value) if name not in ("proof", "ask", "whole") else ():
             if not board.is_legal(move):
                 break
             yield board.copy(stack=False), move
@@ -89,7 +89,7 @@ def given_away(text: str, names: Names, now: chess.Board | None, before: chess.B
     """The sentences that tell too much, each with the reason. What a cited fact or the last move has shown is not secret."""
     if not secret:
         return []
-    told = [t for f in cited for t in (f.text, *f.data.get("ask", ()))]
+    told = [t for f in cited for t in (f.text, *f.data.get("ask", ()), *f.data.get("whole", ()))]
     repeats = {spoken(s, names) for t in told for s in sentences(t)}
     openly = " ".join(plain(t, names) for t in told)
     open_squares = {chess.parse_square(q) for q in SQUARE.findall(openly)} | {s for f in cited for s in (*f.squares, *(x for pair in f.arrows for x in pair))}

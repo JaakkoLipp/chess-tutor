@@ -14,6 +14,7 @@ STOCK = re.compile(
     r"|\bwell (?:done|played|spotted)\b|\b(?:exactly|absolutely|certainly|definitely|precisely|perfect|totally)\b[,.!]"
     r"|\blet'?s (?:take a|have a|dive|explore|break|unpack|dig|walk through|see if|look at)\b|\btake a (?:closer|deep|moment|step|second|breath)\b"
     r"|^\s*(?:remember|okay|ok|alright|all right|ah|oh|hmm|indeed|sure|of course|i see|got it)\b[,.!]"
+    r"|\btell me more\b|\b(?:it|that) happens\b|\beasy to (?:miss|forget|overlook)\b"
     r"|\bfair enough\b|\bdon'?t worry\b|\bno worries\b|\bkeep (?:it )?up\b|\byou'?ve got this\b|\bhappens to (?:everyone|all of us|the best)\b|\bwe'?ve all been there\b"
     r"|\bhere'?s the (?:thing|key|catch)\b|\bthe key (?:here )?is\b|\bkeep in mind\b|\bit'?s important to\b|\bat the end of the day\b|\bthink about it\b"
     r"|\bthat'?s (?:a )?(?:great|good|okay|ok|fine|understandable|perfectly)\b|\bi (?:understand|appreciate|hear you|love|like) (?:that|how|your|the|you)\b|\bi hear you\b"

@@ -157,7 +157,9 @@ class Story:
             out["taken"] = move.to_square == i.targets[0]
         takers = self.takers()
         out["one_taker"] = len(takers) == 1
-        out["far"] = bool(chess.between(first.from_square, first.to_square)) and chess.square_distance(first.from_square, first.to_square) > 2
+        out["leaps"] = start.piece_type_at(first.from_square) == chess.KNIGHT
+        out["beside"] = chess.square_distance(first.from_square, first.to_square) == 1
+        out["far"] = not out["leaps"] and chess.square_distance(first.from_square, first.to_square) > 2
         return {k for k, v in out.items() if v}
 
     def takers(self) -> set[chess.Square]:
@@ -176,7 +178,7 @@ class Story:
             "H": "you" if self.hunter == n.you else n.foe, "has": "have" if self.hunter == n.you or n.foe == "they" else "has", "V": "you" if foe == n.you else n.foe, "Hs": theirs, "Vs": his,
             "a_move": "one enemy move" if self.lost else "one of your moves", "a_piece": "one enemy piece" if self.lost else "one of your pieces",
             "one": f"one of {his} pieces", "another": f"another of {his} pieces", "foe": n.foe, "he": n.he, "him": n.him, "his": n.his,
-            "it": main, "them": words.join(said), "sq": _name(hit[-1] if self.idea.id == "defender" else hit[0]) if hit else _name(b),
+            "it": main, "them": words.join(said), "other": next((x for s, x in zip(hit[:3], said, strict=True) if s != king), main), "sq": _name(hit[-1] if self.idea.id == "defender" else hit[0]) if hit else _name(b),
             "doer": words.piece_at(start, a, n), "king": _name(king), "n_squares": "one square" if steps == 1 else f"{words.number(steps)} squares",
             "n_takers": words.number(len(self.takers())), "area": "" if self.idea.id == "quiet" else _area(self.idea.by if self.idea.by is not None else b),
             "way": "diagonal" if chess.square_file(a) != chess.square_file(b) and chess.square_rank(a) != chess.square_rank(b) else
@@ -223,6 +225,21 @@ def _shorter(question: str, said: str) -> str:
     return _cap(_NAMED.sub(lambda m: f"that {m[1]}" if m[0].lower() in once else m[0], question))
 
 
+def aloud(fact: Fact) -> list[str]:
+    """Every way to say a hint from step 2 on. A question that names the piece itself needs no sentence in front of it that
+    announces the piece."""
+    return fact.data.get("whole") or [f"{fact.text} {q}" for q in fact.data["ask"]]
+
+
+_ANNOUNCES = re.compile(r"^(?:It is about|It starts with|It was a move with) ")
+
+
+def _on_its_own(questions: list[str], said: str) -> list[str]:
+    """Those of the questions that name what the sentence in front of them only announces."""
+    names = [m[0].lower() for m in _NAMED.finditer(said)] or [m[0].lower() for m in re.finditer(r"\b(?:your|[A-Z][\w-]*'s) king\b", said)]
+    return [q for q in questions if names and all(n in q.lower() for n in names)] if _ANNOUNCES.match(said) else []
+
+
 def _hints(s: Story) -> list[Fact]:
     """The first three steps. None of them, nor all of them together, may give the move away."""
     i, w, flags, fen = s.idea, s.words(), s.flags(), s.start.fen()
@@ -242,15 +259,17 @@ def _hints(s: Story) -> list[Fact]:
         rings = [s.start.king(not s.hunter)]
     danger = told(hints.DANGER[i.id], "2")
     out.append(Fact("danger", "danger", danger, 2, fen, tuple(rings), tone=tone,
-                    data={"idea": i.id, "ask": ask(hints.DANGER_ASK[i.id], "2", danger), "proof": _danger_proof(s, flags, rings)}))
+                    data={"idea": i.id, "ask": ask(hints.DANGER_ASK[i.id], "2", danger), "whole": ask(hints.ONE_BREATH.get(i.id, ()), "2"), "proof": _danger_proof(s, flags, rings)}))
     first = s.moves[0]
     if first.to_square in rings and i.id != "quiet":
+        w = w | {"sq": _name(first.to_square)}
         out.append(Fact("who", "piece", told(hints.WHO_HIDDEN, "3"), 3, fen, (first.to_square,), tone=tone,
-                        data={"idea": i.id, "ask": _ask(hints.WHO_HIDDEN_ASK, flags, w | {"sq": _name(first.to_square)}, fen), "proof": [["takers", _name(first.to_square), len(s.takers())]]}))
+                        data={"idea": i.id, "ask": _ask(hints.WHO_HIDDEN_ASK, flags, w, fen), "whole": _ask(hints.WHO_HIDDEN_BREATH, flags, w, fen),
+                              "proof": [["takers", _name(first.to_square), len(s.takers())], ["from_where", first.uci(), w["way"], [k for k in ("far", "beside", "leaps") if k in flags]]]}))
     else:
         who = told(hints.WHO, "3")
         out.append(Fact("who", "piece", who, 3, fen, (first.from_square,), tone="idea",
-                        data={"idea": i.id, "ask": ask(hints.WHO_ASK, "3", who), "proof": [_on(s.start, first.from_square), ["legal", first.uci()]]}))
+                        data={"idea": i.id, "ask": ask(hints.WHO_ASK, "3", who), "whole": ask(hints.WHO_ASK, "3") if "now" in flags else [], "proof": [_on(s.start, first.from_square), ["legal", first.uci()]]}))
     return out
 
 
@@ -812,8 +831,10 @@ def _plain_hints(v: Verdict, plain: plans.Reason, story: Story) -> list[Fact]:
     """No tactic, but a plain reason: the first three steps come from luft/board/plans.py."""
     fen = _after(v.board, v.move).fen() if plain.here else v.board.fen()
     rings = ((), plain.rings, () if plain.id == "which_takes" else (story.moves[0].from_square,))
+    asks = [_ask(plain.ask[i], set(), {}, fen) for i in range(3)]
     return [Fact(id_, kind, plain.says[i], i + 1, fen, rings[i], tone="idea", data={
-                "idea": "quiet", "plain": plain.id, "gain": 0, "ask": [_shorter(q, plain.says[i]) for q in _ask(plain.ask[i], set(), {}, fen)], "proof": [["worse", v.win_before, v.win_after], *plain.proof[i]]})
+                "idea": "quiet", "plain": plain.id, "gain": 0, "ask": [_shorter(q, plain.says[i]) for q in asks[i]], "whole": _on_its_own(asks[i], plain.says[i]) if i else [],
+                "proof": [["worse", v.win_before, v.win_after], *plain.proof[i]]})
             for i, (id_, kind) in enumerate((("idea", "idea"), ("danger", "danger"), ("who", "piece")))]
 
 
@@ -831,9 +852,9 @@ def _quiet_hints(v: Verdict, names: Names, story: Story) -> list[Fact]:
             "idea": "quiet", "gain": 0, "ask": _ask(hints.IDEA_ASK["quiet"], flags, w, fen),
             "proof": [["worse", v.win_before, v.win_after], *([["after", [m.uci() for m in story.moves], "even", fen]] if "even" in flags else [])]}),
         Fact("danger", "danger", hints.fill(hints.pick(list(hints.DANGER["quiet"]), fen)[0], w), 2, before, data={
-            "idea": "quiet", "ask": _ask(hints.DANGER_ASK["quiet"], flags, w, fen), "proof": [["legal", move.uci()], _in_area(move.to_square)]}),
+            "idea": "quiet", "ask": _ask(hints.DANGER_ASK["quiet"], flags, w, fen), "whole": _ask(hints.ONE_BREATH["quiet"], flags, w, fen), "proof": [["legal", move.uci()], _in_area(move.to_square)]}),
         Fact("who", "piece", who, 3, before, (move.from_square,), data={
-            "idea": "quiet", "ask": _ask(hints.WHO_QUIET_ASK, flags, w, fen, who), "proof": [_on(v.board, move.from_square), ["legal", move.uci()]]}),
+            "idea": "quiet", "ask": _ask(hints.WHO_QUIET_ASK, flags, w, fen, who), "whole": _ask(hints.WHO_QUIET_ASK, flags, w, fen), "proof": [_on(v.board, move.from_square), ["legal", move.uci()]]}),
     ]
 
 

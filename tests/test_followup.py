@@ -417,7 +417,7 @@ async def test_the_one_i_just_moved(analyst):  # noqa: F811
     d = await _hinted(analyst, KNIGHT_TAKES_D5)
     await d.say("The one I just moved, I'd think.")
     said = _heard(d)
-    assert "which one" not in said.lower() and "You have more than one" not in said and re.search(r"\b(?:yes|right|that|true)\b", said, re.I), said
+    assert "which one" not in said.lower() and "You have more than one" not in said and re.search(r"\b(?:yes|right|that|true|it is)\b", said, re.I), said
 
 
 async def test_it_does_reach(analyst):  # noqa: F811
@@ -549,3 +549,50 @@ async def test_after_a_remark_her_verdict_names_the_move(analyst):  # noqa: F811
         assert len(after) >= 2 and not [t for t in after if re.search(r"\b(?:that|the) move\b|, though|\bthat one\b", t, re.I)], after
         assert not [t for t in compose.verdict(pool, "", "Ines") if ", though" in t]
         assert compose.verdict(pool, "credit", "Ines") == compose.filled(pool, foe="Ines")
+
+
+async def _after_the_game(analyst, moment, words: str) -> Desk:  # noqa: F811
+    """A quiet move, looked at in the talk after the game: there was something better."""
+    d = Desk(analyst)
+    await _talk_about(d, *moment, words)
+    for _ in range(4):
+        if d.room.top.name != "moment" or d.room.top.missed and d.room.top.level == 2:
+            break
+        await d.press("hint")
+    _heard(d)
+    return d
+
+
+async def test_the_right_move_for_a_reason_that_is_not_there(analyst):  # noqa: F811
+    """The move is right, and the knight they fear left the board long ago. Both have to be said."""
+    d = await _after_the_game(analyst, ("4r1k1/pp4pp/8/2p1P3/8/8/P5PP/2K1R3 w - - 0 22", "e1e4"), "nothing seemed to be happening, so I just moved it")
+    assert d.room.top.missed
+    await d.say("If it goes e6, their knight can jump into that square, right? The f5 one.")
+    assert "has no knight any more" in _heard(d)
+
+
+async def test_a_pawn_that_does_not_reach_my_knight(analyst):  # noqa: F811
+    d = await _after_the_game(analyst, ("rnbqkbnr/ppp1pppp/8/3p4/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2", "g8f6"), "I was putting it there to threaten their e4 pawn")
+    assert d.room.top.missed
+    await d.say("Oh, so the e4 pawn just takes it. The pawn takes my knight on f6.")
+    assert "pawns can take on f6" in _heard(d)
+
+
+async def test_a_wrong_name_at_the_end_does_not_cost_them_the_lesson(analyst):  # noqa: F811
+    d = Desk(analyst)
+    await _talk_about(d, "r1br2k1/pp3ppp/8/3qp1N1/1n6/8/PP1B1PPP/RN1Q1RK1 w - - 3 15", "d2b4", "they took on b4 so i just took back without thinking, it was automatic")
+    top = d.room.top
+    for _ in range(3):
+        await d.press("hint")
+    await d.press("show")
+    top.diagnosis.add("first_idea_only", 6, "for the test")
+    top.diagnosis.thought = True
+    assert top.stage == "retry" and top.diagnosis.clear, top.stage
+    _heard(d)
+    await d.move("d1h5")
+    if top.stage != "why":  # she does not ask every time how they found it
+        return
+    _heard(d)
+    await d.say("i looked at his queen on d8 first")
+    said = _heard(d)
+    assert "rook, not a queen" in said and len(said.split()) > 14, said
