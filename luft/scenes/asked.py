@@ -270,7 +270,7 @@ _BETTER = re.compile(r"\bbetter\b|\bimprov\w*|\bprogress\b|\bhow am i\b|\bstrong
 async def progress(scene: Scene, text: str) -> None:
     """Questions about the student. Every number and every quote comes from the store, so code says it."""
     s = scene.room.store
-    facts, memories = _plan(s), []
+    facts, memories = needs_work(s), []
     if WHO_NEXT.search(text):
         level = s.get("rating", 800)
         due = homework.owed(s)
@@ -285,11 +285,11 @@ async def progress(scene: Scene, text: str) -> None:
     elif _BETTER.search(text):
         facts = _map(s) + facts
         memories = [m for m in (_last_game(s),) if m] if not facts else []
-    said = [_told(m) for m in memories] or [f.text for f in facts][:2]
+    said = [told(m) for m in memories] or [f.text for f in facts][:2]
     await say(scene, "progress", " ".join(said) or line(scene, "know_nothing_yet"), tuple(facts))
 
 
-def _told(m: memory.Memory) -> str:
+def told(m: memory.Memory) -> str:
     """Their own words, with the day on which they said them."""
     if m.kind not in ("goal", "takeaway", "about"):
         return m.text
@@ -297,11 +297,17 @@ def _told(m: memory.Memory) -> str:
     return f"{day} you {'said what you are after' if m.kind == 'goal' else 'wrote' if m.kind == 'takeaway' else 'told me'}: \"{m.data['quote'].rstrip('.')}\"."
 
 
-def _plan(s) -> list[Fact]:
+def needs_work(s) -> list[Fact]:
+    """What costs them most at the moment, as soon as there is anything to go by."""
     if not s.value("select count(*) from mistakes") and not s.value("select count(*) from attempts"):
         return []
     goal = plan.next_goal(s)
     return [Fact("plan", "memory", f"What needs work most is {goal.what}. {goal.why.text}", 0, data=goal.why.data)]
+
+
+def free(scene: Scene) -> bool:
+    """Nothing is going on that a wish would break off."""
+    return scene.name == "lobby" or scene.name == "review" and (scene.over or not scene.moments) or scene.name == "game" and bool(scene.result) and not scene.lesson or scene.name == "cards" and not scene.inside and scene.at >= len(scene.tasks)
 
 
 def gone_up(s) -> Fact | None:
@@ -320,9 +326,9 @@ def _map(s) -> list[Fact]:
 
 def tally(scene: Scene, game: int) -> Fact | None:
     """How many of their moves gave nothing away: a number that can be looked up."""
-    g = scene.room.store.row("select start_fen, moves, curve from games where id = ?", game)
+    g = scene.room.store.row("select start_fen, moves, curve, you from games where id = ?", game)
     curve, whites = json.loads(g["curve"]), today.start(g).turn
-    own = [i for i in range(len(json.loads(g["moves"]))) if (i % 2 == 0) == (whites == scene.names.you) and i + 1 < len(curve) and None not in (curve[i], curve[i + 1])]
+    own = [i for i in range(len(json.loads(g["moves"]))) if (i % 2 == 0) == (whites == (g["you"] == "white")) and i + 1 < len(curve) and None not in (curve[i], curve[i + 1])]
     good = sum(curve[i] - curve[i + 1] < 5 for i in own)
     text = line(scene, "tally", good=words.number(good) if good else "none", all=words.number(len(own))) if own else ""
     return Fact("tally", "count", text, 0, data={"good": good, "all": len(own)}) if own else None

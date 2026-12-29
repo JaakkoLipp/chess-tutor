@@ -22,7 +22,7 @@ from luft.board.model import Fact
 from luft.board.motifs import exchange
 from luft.lessons import cards, level, plan, skills, today
 from luft.opponents.roster import EVERYONE
-from luft.scenes import asked
+from luft.scenes import asked, recall
 from luft.scenes.base import arrow, ring
 from luft.store import memory
 from luft.tutor import glossary
@@ -147,6 +147,8 @@ async def _lost(scene: Scene, m: re.Match, said: str) -> bool:
         row = s.row("select id, foe from games where result = 'lost' and lesson is null and moves <> '[]' and (? is null or foe = ?) and ended > ? order by id desc limit 1", foe, foe, s.stamp(days=-3))
         if row:
             return await _offer(scene, asked.line(scene, "lost_here", who=memory.foe_name(row["foe"], inside=True)), "start_review", game=row["id"])
+        if foe:
+            return await recall.lost_to(scene, foe)
     if who := _RELATIVE.search(said):
         return await _line(scene, "lost_to", who=who[1].lower())
     return await _line(scene, "in_a_row" if _IN_A_ROW.search(said) else "lost_elsewhere")
@@ -184,6 +186,9 @@ async def _same_again(scene: Scene, m: re.Match, said: str) -> bool:
     """"Why do I keep making the same mistake?" The thinking error that was behind most of them, if there is one."""
     row = scene.room.store.row("select error, count(*) as n from mistakes where words <> '' and sure = 1 and error is not null group by error order by n desc limit 1")
     if not row or row["n"] < 2 or row["error"] not in ERRORS:
+        if work := asked.needs_work(scene.room.store):
+            await asked.say(scene, "progress", work[0].text, tuple(work))
+            return True
         return await _line(scene, "which_mistake")
     e = ERRORS[row["error"]]
     about = next((t for t in e["about_you"] if "|" not in t and "{" not in t), "")
@@ -240,6 +245,14 @@ async def _who_is(scene: Scene, m: re.Match, said: str) -> bool:
         await asked.say(scene, "answer", text)
         return True
     return await _offer(scene, f"{text} {asked.line(scene, 'a_game_with')}", "start_game", opponent=foe.id)
+
+
+async def _nobody(scene: Scene, m: re.Match, said: str) -> bool:
+    """"Can I play Magnus?" """
+    if next(g for g in m.groups() if g).lower() in _NOBODY:
+        return False
+    foe = today.near(scene.room.rating)
+    return await _offer(scene, asked.line(scene, "nobody_like_that", who=foe.name, rating=str(foe.rating)), "start_game", opponent=foe.id)
 
 
 # -- the game that is going on ---------------------------------------------------------------------------------------------------
@@ -480,6 +493,7 @@ _ATTACK = _re(r"\battack\w*|\bmate\b|\bgo(?:ing)? (?:for|after)\b|\bking\b")
 _SHOULD = _re(r"\bi (?:really )?(?:should|could|might)(?:'ve| have| of|a)\b(?! (?:not|never))|\bwhy didn'?t i\b|\b(?:if only|i wish) i(?:'d| had)\b")
 _TAKE = _re(rf"\b(?:tak(?:e|en|ing)|took|captur\w*|grab\w*|won|snatch\w*|eaten) {_THE}(?:(?:free|loose|hanging|other) )?(?P<what>queen|rook|bishop|knight|horse|pawn)\b")
 _NO_NAMES = {"sorry", "stupid", "tired", "good", "fine", "ready", "back", "here", "done", "white", "black", "winning", "losing", "bored", "new", "not", "a", "an", "the", "it", "that", "this", "you", "me", "later", "when", "if", "crazy", "old"}
+_NOBODY = set("chess now again white black him her them this that someone somebody anybody anyone you me more faster slower better well game games today tonight first next one blitz bullet rapid online opening openings computer computers engine human humans people friends friend alone here something it slow fast too another real rated longer shorter lesson".split())
 _NOD = _re(r"^\W*(?:(?:ok|okay|k|right|alright|all right|fine|i see|got it|sure|cool|mhm|mm+|hm+|nice|great|good|yes|yeah|yep|aha|oh|let'?s go|here we go|i'?m back|back)\W*)+$")
 _PIECE = _re(r"\b(queen|rook|bishop|knight|horse|pawn)s?\b")
 _RATING = _re(r"\bmy (?:\w+ ){0,2}(?:rating|elo) (?:is|was|on [\w.]+ (?:is|was))(?: \w+){0,2}? (\d{3,4})\b|\bi(?:'m| am)(?: (?:about|around|at|like|only|just|roughly|maybe|rated|an?|currently|something))* (\d{3,4})\b(?! ?(?:years|minutes|games|times|percent|%))"
@@ -508,7 +522,7 @@ REMARKS: tuple[tuple[str | tuple[str, ...], re.Pattern, str | Answer], ...] = (
     (("lobby", "after"), _re(r"\bhow long\b[^?]*\b(?:until|till|before|to (?:get|become|reach)|does it take|will it take)\b|\bwhen will i (?:be|get|become|reach)\b"), "how_long"),
     (("lobby", "after"), _re(r"\b(?:can|could|will|do you think|am i able|is it possible)\b[^?]*\b(?:i|me)\b[^?]*\b(?:reach|get to|make it to|hit|become|be|get)\b[^?]*(?:\b\d{3,4}\b|\b(?:good|better)(?: at (?:this|it|chess))?\W*$|\ba (?:good|strong|decent|real) player\b|\bmaster\b|\bgrandmaster\b)"), "no_promises"),
     (("lobby", "after"), _re(r"\bwhy (?:do|did|am|can'?t|don'?t) i (?:always|keep|kept|never|constantly|every time|still|often|so often|ever)\b|\bwhy (?:do|am) i\b[^?]*\b(?:always|all the time|every time|again and again|so (?:often|bad|much))\b"), _why_always),
-    (("lobby", "after"), _re(r"\bsame (?:old |stupid |dumb |kind of )?mistakes?\b[^?]*\?|\bwhy\b[^?]*\bsame (?:\w+ )?mistakes?\b"), _same_again),
+    (("lobby", "after"), _re(r"\bsame (?:old |stupid |dumb |kind of )?mistakes?\b[^?]*\?|\bwhy\b[^?]*\bsame (?:\w+ )?mistakes?\b|\bmost (?:common|often|frequent|typical) (?:mistake|error|blunder)s?\b|\bwhat (?:kind of |sort of )?(?:mistakes?|errors?|blunders?) do i\b"), _same_again),
     ("any", _re(r"\bwhat (?:did|have|do|can|should) (?:i|we) (?:just )?(?:learn(?:ed|t)?|take (?:away|with me|from))\b(?!.*\b(?:last|yesterday|week|month|before|earlier)\b)"), _learned),
     (("lobby", "after"), _re(r"\bi (?:do not|don'?t|never|can'?t) (?:really )?(?:like|enjoy|stand|want|do) (?:\w+ )?(?:puzzles?|exercises?|tactics)\b|\bi hate (?:\w+ )?(?:puzzles?|exercises?|tactics)\b|\b(?:puzzles?|exercises?) (?:are|is) (?:so |really )?(?:boring|stupid|annoying|not (?:my|for me))"), _rather_play),
     ("any", _re(r"^\W*(?:(?:ok|okay|great|good|nice|cool|perfect|right|oh|well|yes|ah)\W+)*(?:many )?(?:thanks|thank you|thx|cheers)(?:\W+(?:a lot|so much|very much|maren|again|anyway|then|for (?:that|this|(?:the|your|all the) \w+)|(?:that|this|it|you) (?:really |was |were |is )?(?:helped|helps|helpful|useful|good|great|nice|fun|a lot)(?: (?:a lot|me))?))*\W*$"), "aside_thanks"),
@@ -521,6 +535,7 @@ REMARKS: tuple[tuple[str | tuple[str, ...], re.Pattern, str | Answer], ...] = (
     ("any", _re(r"\btell (?:me|us) (?:a|another|one more|some) (?:\w+ )?jokes?\b|\bknow (?:any|a|some) (?:good )?(?:\w+ )?jokes?\b|\bmake me laugh\b"), "joke"),
     (("lobby", "after"), _re(r"\bplay (?:a game )?(?:against|with) you\b|\byou (?:and me|play (?:against )?me|against me)\b|\b(?:can|could|will|would|do) you (?:want to )?play (?:against |with )?me\b|\bcan (?:i|we) play you\b|^\W*do you (?:also |still |ever )?play\b|\bbeat you\b"), _play_her),
     ("any", _re(r"\b(?:who|what)(?:'s| is| kind of player is) (?:the )?([a-z]+)\W*$|\btell me (?:something |more )?about (?:the )?([a-z]+)\W*$"), _who_is),
+    (("lobby", "after"), _re(r"\b(?:can|could|may|let) (?:i|me|us|we) (?:play|face|fight|challenge)(?: against)? (?:the )?([a-z]{3,})\W*$|\bi(?:'d| would)? (?:want|wanna|like|love) to (?:play|face|fight|challenge)(?: against)? (?:the )?([a-z]{3,})\W*$"), _nobody),
     ("any", _re(r"^\W*(?:are you (?:still )?(?:there|here|listening|awake)|(?:can|do) you hear me|you there|hello\W+anybody there)\W*$"), "i_am_here"),
     ("any", _re(r"\bbrb\b|\b(?:i'?ll be |be )?right back\b|\bback in a (?:minute|moment|second|bit)\b|\b(?:get|getting|need|make|grab) (?:a |some |myself (?:a |some )?)?(?:coffee|tea|water|drink|snack)\b|\bphone(?:'s| is) ringing\b"), "be_right_back"),
     ("any", _re(rf"\bchess is {_VERY}(?:hard|difficult|complicated|complex|tough)\b|\bthis game is {_VERY}(?:hard|difficult|complicated)\b"), "chess_is_hard"),

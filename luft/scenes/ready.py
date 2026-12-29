@@ -13,7 +13,7 @@ from luft.board import hearsay, lookup, words
 from luft.board.leaks import given_away
 from luft.lessons import cards, homework, level, plan, skills, today
 from luft.opponents.roster import EVERYONE, REGULARS
-from luft.scenes import asked, remarks, talk
+from luft.scenes import asked, recall, remarks, talk
 from luft.scenes.base import arrow, ring
 from luft.tutor import glossary
 
@@ -30,7 +30,7 @@ async def at_once(scene: Scene, text: str) -> bool:
         return True
     if offer and _NO.match(said):
         return await _say(scene, "as_you_like")
-    for step in (_voice, _herself, _wish, _look, _rule, remarks.answer):
+    for step in (_voice, _herself, recall.answer, _wish, _look, _rule, remarks.answer):
         if await step(scene, said):
             return True
     return False
@@ -94,6 +94,8 @@ _AGAIN = _re(r"\b(?:say|ask) (?:that|it|this) (?:again|once more|one more time)\
 _LANGUAGE = _re(r"\b(?:speak|talk|understand|know|answer|reply)\b[^.?!]*\b(?:finnish|swedish|norwegian|danish|german|french|spanish|italian|portuguese|dutch|russian|polish|estonian|chinese|japanese|suomea|suomeksi|(?:an)?other languages?|my language)\b|\bpuhutko\b|\bsuomeksi\b")
 _CAN_DO = _re(r"\bwhat (?:can|could) (?:you|i|we) (?:do|help|ask|say)\b(?: (?:here|you|to you|with|for me))*\W*$|\bhow does (?:this|it) work\W*$|\bhow can you help\b|\bwhat (?:are you for|do you do)\W*$")
 _DELETE = _re(r"\b(?:delete|erase|wipe|reset|forget|remove)\b[^.?!]*\b(?:my (?:data|account|history|games|progress)|everything|all (?:my|of|you)|about me)\b")
+_DELETE_GAME = _re(r"\b(?:delete|erase|remove|throw away|forget)\b[^.?!]*\b(?:last|this|that|the|a) (?:\w+ )?(?:game|match)\b")
+_THEIR_PACE = _re(r"\b(?:faster|quicker|slower) (?:opponents?|players?)\b|\b(?:make|can|could|tell|let)\b[^.?!]*\b(?:him|her|them|he|she|they|opponents?|players?)\b[^.?!]*\b(?:play|move|think|answer|be)\b[^.?!]*\b(?:faster|slower|quicker)\b")
 _NIGHT = _re(r"\bgood ?night\b|\b(?:to|in) bed\b|\bsleep\b")
 _BYE = _re(r"^\W*(?:(?:ok(?:ay)?|well|right|thanks|thank you|alright|so)[\s,.!]+)*(?:good ?bye|bye(?:[- ]bye)?|good ?night|see (?:you|ya)(?: (?:later|soon|tomorrow|next time|then|around))?|(?:i )?(?:gotta|got to|have to|need to|must) (?:go|leave|stop|sleep)(?: (?:now|to bed|to sleep))?|that(?:'s| is) (?:it|all|enough) for (?:today|now|me)|i(?:'m| am) (?:off|done for today|going to (?:bed|sleep)))\b[^?]{0,30}$")
 _RATED = _re(r"\bmy (?:current |actual |real |estimated )?(?:rating|elo|level|strength)\b(?! (?:goal|should|to be))|\bhow (?:strong|good) am i\b|\bwhat (?:rating|elo|level) (?:am|do|have) i\b|\brating (?:am|do) i\b")
@@ -115,8 +117,12 @@ async def _herself(scene: Scene, said: str) -> bool:
         return await _say(scene, "english_only")
     if _CAN_DO.search(said):
         return await _say(scene, "can_do_here" if scene.name == "lobby" else "can_do", "can_do")
+    if _DELETE_GAME.search(said):
+        return await _say(scene, "keeps_games")
     if _DELETE.search(said):
         return await _say(scene, "delete_me")
+    if _THEIR_PACE.search(said):
+        return await _say(scene, "their_pace")
     if _RATED.search(said) and lookup.QUESTION.search(said) and scene.name not in ("moment", "cards"):
         lv = level.read(s)
         return await (_say(scene, "your_level", rating=str(round(lv.rating, -1)), give=str(max(10, round(lv.give, -1)))) if lv.moves >= 10 else _say(scene, "level_unknown"))
@@ -140,6 +146,7 @@ def _last_words(scene: Scene) -> str:
 # -- wishes ------------------------------------------------------------------------------------------------------------------
 
 _WANTS = r"(?:let's|lets|let us|can (?:i|we)|could (?:i|we)|may (?:i|we)|shall we|i(?:'d| would) (?:like|love|rather)|i (?:want|wanna|feel like|need)|give me|show me|start|begin|set up|time for|ready for|how about|what about|i(?:'m| am) (?:ready|up) (?:for|to)|do you have|have you got|(?:some|any|another|more|one more))"
+_REFUSES = _re(r"\b(?:i|we)(?: would|'d)? (?:really |just |also )*(?:do not|don'?t|dont|never|rather not) (?:really )?(?:want|wanna|like|feel like|enjoy|need|do|play)\b|\b(?:sick|tired) of\b|\bno (?:more )?(?:puzzles?|positions?|homework|lessons?|exercises?)\b|\bnot (?:another|again|the|a) (?:puzzle|lesson|game|homework|exercise)\b")
 _GAME = _re(rf"\b{_WANTS}\b[^.?!]*\b(?:game|match|rematch|round)\b|\b{_WANTS}\b[^.?!]*\bplay(?: (?:now|chess|something|some chess|again|somebody|someone|a bit|a little))?\W*$|^\W*(?:just )?play(?: (?:now|chess|again))?\W*$|^\W*(?:a |new |another |next )*game(?: please)?\W*$")
 _NOT_A_GAME = _re(r"\bplay(?:ed|ing)? (?:better|well|worse|good|like|faster|slower|more|less|without)\b|\bplayed\b|\bgoal\b|\b(?:last|this|that|my|our|old|previous) games?\b|\bin (?:a|my|the|every|each) games?\b|\bwithout\b|\b(?:look|review|analy[sz]e|go through|go over|talk)\b")
 _AGAINST = _re(r"\b(?:play|against|versus|vs|face|challenge|fight|beat|rematch|game|try|take on)\b")
@@ -157,11 +164,6 @@ _TROUBLE = _re(r"\bi (?:always |often |just |really |still )*(?:keep|always|ofte
                r"|\bi'm (?:so |really |very )?(?:bad|terrible|awful|weak|poor) (?:at|with|in)\b[^?]*$|\bmy (?:biggest |main |worst )?(?:problem|weakness|trouble) is\b[^?]*$")
 _OPPONENT = _re(r"\b(?:opponents?|players?|games?|somebody|someone|anyone|one|make (?:it|this)|he|she|they|it's|it is|want|give|like)\b")
 
-def _free(scene: Scene) -> bool:
-    """Nothing is going on that a wish would break off."""
-    return scene.name == "lobby" or scene.name == "review" and (scene.over or not scene.moments) or scene.name == "game" and bool(scene.result) and not scene.lesson or scene.name == "cards" and not scene.inside and scene.at >= len(scene.tasks)
-
-
 def _person(said: str) -> str | None:
     low = said.lower()
     return next((p.id for p in EVERYONE.values() if re.search(rf"\b{re.escape(p.name.lower().removeprefix('the '))}\b", low)), None)
@@ -170,13 +172,15 @@ def _person(said: str) -> str | None:
 async def _wish(scene: Scene, said: str) -> bool:
     room, s = scene.room, scene.room.store
     foe = _person(said)
+    if _REFUSES.search(said):
+        return asked.free(scene) and await _not_that(scene, said, foe)
     wants_game = foe and _AGAINST.search(said) and not _ASKS_ABOUT.search(said) or _GAME.search(said) and not _NOT_A_GAME.search(said) and not _ASKS_ABOUT.search(said)
     step = 1 if _HARDER.search(said) else -1 if _EASIER.search(said) else 0
     if scene.name in ("lobby", "review", "game") and (weak := _TROUBLE.search(said)) and (skill := skills.named(weak[0])):
-        return await asked.weakness(scene, skill, said, playing=scene.name == "game" and not _free(scene))
-    if scene.name == "review" and not _free(scene) and not wants_game:
+        return await asked.weakness(scene, skill, said, playing=scene.name == "game" and not asked.free(scene))
+    if scene.name == "review" and not asked.free(scene) and not wants_game:
         return False
-    if scene.name != "review" and not _free(scene):
+    if scene.name != "review" and not asked.free(scene):
         if scene.name != "game" or scene.lesson:
             return False
         if step and _OPPONENT.search(said) and not _ASKS_ABOUT.search(said):
@@ -207,6 +211,23 @@ async def _wish(scene: Scene, said: str) -> bool:
         await asked.say(scene, "offer", f"{asked.line(scene, 'bored')} {first['say']}" if bored else first["say"])
         return True
     return False
+
+
+async def _not_that(scene: Scene, said: str, foe: str | None) -> bool:
+    """"I don't want to do the homework." Then something else."""
+    room = scene.room
+    if foe and _AGAINST.search(said):
+        p = min((p for p in REGULARS if p.id != foe), key=lambda p: abs(p.rating - room.rating))
+        kind, act, args = "somebody_else", "start_game", {"opponent": p.id}
+    elif re.search(r"\b(?:puzzles?|positions?|exercises?|homework|tactics|lessons?|learn\w*|stud\w+|practi[cs]e)\b", said, re.I):
+        p = today.near(room.rating)
+        kind, act, args = "rather_play", "start_game", {"opponent": p.id}
+    elif re.search(r"\b(?:games?|play)\b", said, re.I):
+        p, kind, act, args = None, "rather_solve", "start_cards", _which_positions(room.store, "")
+    else:
+        return False
+    room.offer = act, args
+    return await _say(scene, kind, "offer", **({"who": p.name, "rating": str(p.rating)} if p else {}))
 
 
 def _which_positions(s, said: str) -> dict:
