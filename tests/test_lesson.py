@@ -117,7 +117,40 @@ async def test_the_plan_says_why_it_moves_on():
         s.add("attempts", at=s.stamp(), source="theme", skill="fork", right=right)
     assert plan.rests(s, "pin") == ""  # four are too few to say so
     s.add("attempts", at=s.stamp(), source="theme", skill="fork", right=1)
-    assert "Of the last five positions of that kind you got four at the first try" in plan.rests(s, "pin") and plan.rests(s, "fork") == ""
+    assert "In positions you see it by now, four of the last five, so that can rest." in plan.rests(s, "pin") and plan.rests(s, "fork") == ""
+    _lost_by(s, "fork")
+    assert plan.rests(s, "pin") == ""  # in a game it still costs them something
+
+
+def _lost_by(s: Store, idea: str, family: str = "missed_threat", **when) -> None:
+    at = s.stamp(**(when or {"hours": -3}))
+    g = s.add("games", started=at, ended=at, foe="rosa", foe_rating=800, you="white", moves=["e2e4"], result="lost", reason="checkmate")
+    s.add("mistakes", game=g, at=at, source="game", fen="", played="e2e4", idea=idea, kind="allowed", family=family, win_before=60, win_after=30, pieces='[["bishop", "c4"], ["rook", "a1"]]', ms=2300)
+
+
+async def test_a_reason_is_something_that_can_be_looked_up():
+    s = Store(":memory:")
+    _lost_by(s, "loose", hours=-30)
+    _lost_by(s, "loose")
+    assert plan.reason(s, "loose").text == "In two of your last two games it cost you something."
+    assert "against Rosa: " in plan.last_time(s, "loose", random.Random(1)) and "bishop on c4" in plan.last_time(s, "loose", random.Random(1))
+    for right in (1, 1, 0, 1, 1):
+        s.add("attempts", at=s.stamp(), source="theme", skill="loose", right=right)
+    assert plan.reason(s, "loose").text == "In positions you see it by now, four of the last five. In your games not yet: it cost you something in two of the last two."
+    _lost_by(s, "loose", family="rushed_move")
+    assert "the move took you two seconds, and " in plan.last_time(s, "patience", random.Random(1))
+    assert plan.last_time(s, "endgame", random.Random(1)) == ""
+
+
+async def test_what_happened_before_the_lesson_about_it_weighs_less():
+    s = Store(":memory:")
+    _lost_by(s, "loose", days=-3)
+    before = plan.scores(s)["loose"]
+    s.add("lessons", number=2, started=s.stamp(days=-2), ended=s.stamp(days=-2), goal="loose", why="", takeaway="")
+    s.add("lessons", number=3, started=s.stamp(days=-1), ended=s.stamp(days=-1), goal="pin", why="", takeaway="")
+    assert plan.scores(s)["loose"] < before
+    _lost_by(s, "loose")
+    assert plan.scores(s)["loose"] > before  # it has happened again since
 
 
 async def test_what_they_say_about_themselves_counts_for_the_plan():

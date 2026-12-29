@@ -7,10 +7,12 @@ moves on when the student has improved.
 from __future__ import annotations
 
 import json
+import random
 from dataclasses import dataclass
 
 from luft.board.model import Fact
 from luft.lessons import skills
+from luft.store import memory
 from luft.store.db import Store
 from luft.store.memory import number
 
@@ -42,22 +44,23 @@ class Goal:
     again: bool  # the same goal as last time
 
 
-def _cost(store: Store, games: int = 8) -> dict[str, set[int]]:
-    """Which skills have cost the student something in their latest games, and in which games."""
-    out: dict[str, set[int]] = {}
-    for m in store.rows("select idea, family, game from mistakes where kind = 'allowed' and game in (select id from games where result is not null order by id desc limit ?)", games):
+def _cost(store: Store, games: int = 8) -> dict[str, dict[int, dict]]:
+    """Which skills have cost the student something in their latest games: by skill and game, the last mistake of that kind."""
+    out: dict[str, dict[int, dict]] = {}
+    for m in store.rows("select m.*, g.foe, g.started from mistakes m join games g on g.id = m.game where m.kind = 'allowed' and g.id in (select id from games where result is not null order by id desc limit ?) order by m.id", games):
         for key in {m["idea"], m["family"]}:
             if (skill := skills.of(key or "")) in GOALS:
-                out.setdefault(skill, set()).add(m["game"])
+                out.setdefault(skill, {})[m["game"]] = m
     return out
 
 
 def scores(store: Store, wish: list[str] = ()) -> dict[str, float]:
     level, cost = store.get("rating", 800), _cost(store)
+    worked_on = {r["goal"]: r["at"] for r in store.rows("select goal, max(ended) as at from lessons where ended is not null and number > 1 group by goal")}
     out = {}
     for s in skills.everything(store):
         behind = max(-2.0, min(4.0, (level - s.rating) / 100)) * s.sure
-        out[s.id] = behind + 1.3 * len(cost.get(s.id, ()))
+        out[s.id] = behind + sum(1.3 if m["started"] > worked_on.get(s.id, "") else 0.5 for m in cost.get(s.id, {}).values())  # a game from before the lesson about it says less
     for skill in {k for r in store.rows("select text from notes where kind in ('goal', 'about') and at > ?", store.stamp(days=-14)) for k in skills.all_named(r["text"])}:
         out[skill] += 0.7  # what they bring up themselves counts, too
     for skill in wish:  # and most of all what they have said a moment ago
@@ -80,10 +83,13 @@ def next_goal(store: Store, wish: list[str] = ()) -> Goal:
 def reason(store: Store, skill: str) -> Fact:
     """Why this goal? A number that can be looked up."""
     played = store.value("select count(*) from (select id from games where result is not null order by id desc limit 8)")
-    cost = _cost(store).get(skill, set())
-    if len(cost) >= 1 and played >= 2:
-        return Fact("why", "memory", f"In {number(len(cost))} of your last {number(played)} games it cost you something.", 0, data={"games": sorted(cost), "of": played})
+    cost = _cost(store).get(skill, {})
     tried = store.rows("select right from attempts where skill = ? order by id desc limit 10", skill)
+    if cost and played >= 2:
+        text = f"In {number(len(cost))} of your last {number(played)} games it cost you something."
+        if _sits(tried):
+            text = f"In positions you see it by now, {_share(tried)}. In your games not yet: it cost you something in {number(len(cost))} of the last {number(played)}."
+        return Fact("why", "memory", text, 0, data={"games": sorted(cost), "of": played})
     if (wrong := sum(not r["right"] for r in tried)) >= 1:
         return Fact("why", "memory", f"Of the last {number(len(tried))} positions of this kind you got {number(wrong)} wrong at the first try." if len(tried) > 1 else "The last position of this kind went wrong at the first try.", 0, data={"tried": len(tried), "wrong": wrong})
     if not tried and not played:
@@ -95,10 +101,28 @@ def rests(store: Store, now: str) -> str:
     """The plan moves on. Which subject can rest, and what makes her think so? Empty when nothing shows it."""
     last = store.value("select goal from lessons where goal is not null and ended is not null and number > 1 order by id desc limit 1")
     tried = store.rows("select right from attempts where skill = ? order by id desc limit 10", last) if last and last != now else []
-    right = sum(r["right"] for r in tried)
-    if len(tried) < 5 or right < 0.7 * len(tried):
+    if not _sits(tried) or last in _cost(store, 4):
         return ""
-    return f"Last time it was {GOALS[last][0]}. Of the last {number(len(tried))} positions of that kind you got {'every one' if right == len(tried) else number(right)} at the first try, so that can rest."
+    return f"Last time it was {GOALS[last][0]}. In positions you see it by now, {_share(tried)}, so that can rest."
+
+
+def _sits(tried: list[dict]) -> bool:
+    return len(tried) >= 5 and sum(r["right"] for r in tried) >= 0.7 * len(tried)
+
+
+def _share(tried: list[dict]) -> str:
+    right = sum(r["right"] for r in tried)
+    return f"{'all' if right == len(tried) else number(right)} of the last {number(len(tried))}"
+
+
+def last_time(store: Store, skill: str, rng: random.Random) -> str:
+    """The latest moment in which it cost them something. Empty when there is none."""
+    if not (cost := _cost(store).get(skill)):
+        return ""
+    m = cost[max(cost)]
+    seconds = round((m["ms"] or 0) / 1000)
+    quick = f"the move took you {number(seconds)} second{'s' * (seconds > 1)}, and " if skill == "patience" and 1 <= seconds <= 8 else ""
+    return f"The last time was {memory.when(m['at'], store.now())}, against {memory.foe_name(m['foe'], inside=True)}: {quick}{rng.choice(memory.happened(m['idea'], json.loads(m['pieces'])))}."
 
 
 def materials(skill: str) -> tuple[str, ...]:

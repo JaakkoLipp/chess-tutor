@@ -120,7 +120,7 @@ async def forget_moment(id: int, request: Request) -> dict:
 async def lessons(request: Request) -> dict:
     """The next lesson and the ones that were."""
     s = _room(request).store
-    past = [{"number": r["number"], "when": memory.when(r["started"], s.now()), "goal": plan.GOALS[r["goal"]][0] if r["goal"] else None, "why": r["why"], "takeaway": r["takeaway"], "own_words": bool(r["own_words"]),
+    past = [{"number": r["number"], "when": memory.when(r["started"], s.now()), "goal": "getting to know each other" if r["number"] == 1 else plan.GOALS[r["goal"]][0] if r["goal"] else None, "why": r["why"], "takeaway": r["takeaway"], "own_words": bool(r["own_words"]),
              "homework": s.row("select text, target, done, checked is not null as checked from homework where lesson = ?", r["id"]), "steps": json.loads(r["steps"])}
             for r in s.rows("select * from lessons where ended is not null order by id desc")]
     if not past:

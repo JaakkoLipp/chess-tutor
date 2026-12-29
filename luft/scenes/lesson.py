@@ -173,7 +173,8 @@ class Lesson(Scene):
         rests = "" if first or named or g.again else plan.rests(s, g.skill)
         why = "" if g.why.kind == "general" and (first or named) else g.why.text  # when they have brought it up themselves, that is the reason
         subject = self._line("today_same" if named else "today_again" if g.again else "today", what=g.what)
-        await self._tell("goal", first, rests, f"{subject} {why}".strip(), self._line("lesson_choose" if self.stage == "choose" else "lesson_ready"), ask=True, facts=(g.why,))
+        example = plan.last_time(s, g.skill, self.room.rng) if g.why.kind == "memory" and not rests else ""
+        await self._tell("goal", first, rests, f"{subject} {why}".strip(), example, self._line("lesson_choose" if self.stage == "choose" else "lesson_ready"), ask=True, facts=(g.why,))
 
     def _score(self) -> str:
         right, n = sum(r["right"] for r in self.results), len(self.results)

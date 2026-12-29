@@ -450,8 +450,10 @@
     --portrait: clamp(110px, 54cqh, 250px);
   }
   .quiet .now {
-    text-align: center;
     text-wrap: balance;
+  }
+  .quiet > :global(.rings) {
+    mask-image: linear-gradient(transparent calc(var(--pad) + var(--strip) - 8px), #000 calc(var(--pad) + var(--strip) + 70px)); /* the head of the lesson stands in clear air */
   }
   .quiet .answer :global(.choices[data-count='1']) {
     justify-content: center;

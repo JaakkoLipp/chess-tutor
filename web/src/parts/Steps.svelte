@@ -95,6 +95,7 @@
       column-gap: 14px;
     }
     ol {
+      grid-row: span 2;
       height: auto;
     }
     li {
