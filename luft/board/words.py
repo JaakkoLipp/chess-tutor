@@ -420,6 +420,15 @@ def invented(text: str, boards: list[chess.Board], you: chess.Color) -> bool:
     return any(not any(p.squares for p in same) for same in zip(*seen, strict=True))
 
 
+def nowhere(text: str, boards: Iterable[chess.Board], you: chess.Color) -> str:
+    """"Maybe the knight on c2?" There is none, on any of these boards. That as a sentence, or nothing."""
+    boards = list(boards)
+    for p in read_pieces(text, boards[0], you):
+        if chess.popcount(p.where) == 1 and not any(b.pieces_mask(p.kind, c) & p.where for b in boards for c in chess.COLORS):
+            return f"There is no {chess.piece_name(p.kind)} on {chess.square_name(chess.lsb(p.where))}."
+    return ""
+
+
 _NOT_THERE_YET = re.compile(r"\b(?:was|were|stood|had|left|before|earlier|gone|used to|from)\b", re.I)
 
 
@@ -494,6 +503,7 @@ class _Want:
     target: chess.Bitboard = chess.BB_ALL
     takes: bool = False
     victim: chess.PieceType | None = None
+    it: chess.PieceType | None = None  # "takes it": the piece they had spoken of before
     check: bool = False
     castle: str = ""  # "kingside", "queenside" or "any"
     crown: chess.PieceType = chess.QUEEN
@@ -607,7 +617,8 @@ class _Reader:
         i += 1
         if self.at(i) in ("back", "again"):
             want, i = replace(want, back=True), i + 1
-        if self.at(i) in ("it", "that", "him", "this"):
+        it = self.at(i) in ("it", "that", "him", "this")
+        if it:
             i += 1
         if self.at(i) == "back":
             want, i = replace(want, back=True), i + 1
@@ -622,6 +633,8 @@ class _Reader:
             want, i = replace(want, target=chess.BB_SQUARES[chess.parse_square(m[0])]), i + 1
         else:
             want = replace(want, vague=True)
+            if it and (last := self._last_named(want.first, self._opposite(want.whose))):  # "... that hits my knight. Maybe he just takes it with the bishop."
+                want = replace(want, it=last)
         if self.at(i) == "en passant":
             i += 1
         want = self._tail(i, replace(want, last=max(i, want.first + 1)))
@@ -630,6 +643,17 @@ class _Reader:
             i, mover = noun
             want = self._tail(i, replace(want, kind=mover.kind, source=mover.where, whose=want.whose or mover.whose, last=i))
         return want
+
+    def _last_named(self, end: int, whose: str) -> chess.PieceType | None:
+        """The last piece of this side that was named before word `end`: that is what "it" stands for."""
+        out, i = None, max(0, end - 24)
+        while whose and i < end:
+            if (noun := _noun(self.words, i, self.foe)) and noun[0] <= end:
+                i = noun[0]
+                out = noun[1].kind if noun[1].whose == whose else out
+            else:
+                i += 1
+        return out
 
     def _piece_first(self, i: int) -> _Want | None:
         """'my knight takes e5', 'queen h5', 'the b1 knight goes to d2'."""
@@ -724,7 +748,7 @@ def _fits(board: chess.Board, move: chess.Move, want: _Want) -> bool:
     victim = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
     if want.takes and victim is None or want.push and victim:
         return False
-    return want.victim is None or want.victim == victim
+    return want.victim in (None, victim) and want.it in (None, victim)
 
 
 def _moves(board: chess.Board, want: _Want) -> tuple[chess.Move, ...]:

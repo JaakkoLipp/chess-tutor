@@ -319,6 +319,19 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# "What do you mean, no protector?" The word they ask about, in one plain sentence.
+MEANS: tuple[tuple[str, str], ...] = (
+    (r"protect\w*|guard\w*|defend\w*|cover\w*|alone", "A piece is protected when you could take back if somebody took it."),
+    (r"cost\w*|for free|nothing", "A capture costs nothing when nobody can take back."),
+    (r"two (?:things|pieces)|both|same time|at once|two places", "One piece can attack two others with the same move. Then you may only have time to save one of them."),
+    (r"in between|in the way", "In between means on a square between the piece that attacks and the piece that is attacked."),
+    (r"lur\w+|busy|busier|a job", "A piece that protects something is not free to go where it likes. When it has to leave, what it protected stands alone."),
+    (r"back rank|last row|step forward", "The back rank is the row where your pieces started. A king there needs a way out if a rook or queen comes to that row."),
+    (r"pinned|\bpin\b", "A piece is pinned when something more valuable stands behind it on the same line."),
+    (r"taking stops|taking is over|takes back|exchange", "One side takes, the other takes back, and so on. When nobody wants to go on, count what each side has lost."),
+    (r"check\w*", "A check is a move that attacks the king. It has to be answered at once."),
+)
+
 # ---------------------------------------------------------------- step 3: who does it, or the question that finds it
 
 WHO: tuple[str, ...] = (

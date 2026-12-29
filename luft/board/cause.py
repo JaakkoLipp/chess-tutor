@@ -14,7 +14,7 @@ from luft.board.words import say
 
 _SLIDERS = (chess.BISHOP, chess.ROOK, chess.QUEEN)
 
-# {mover}: the piece the student moved. {striker}: the one that hits. {victim}: what it takes on {land}. {last}: the opponent's move before that.
+# {mover}: the piece the student moved. {striker}: the one that hits. {victim}: what it takes on {land}. {second}: what it hits from there. {last}: the opponent's move before that.
 SAYS: dict[str, tuple[str, ...]] = {
     "left": (
         "Your {mover} had been protecting your {victim} on {land}.",
@@ -34,6 +34,12 @@ SAYS: dict[str, tuple[str, ...]] = {
         "Until that move, your {mover} was standing in between.",
         "Your {mover} on {start} had been blocking that line.",
         "That line was closed as long as your {mover} stood on {start}.",
+    ),
+    "opened_to": (
+        "Your {mover} on {start} had been shielding your {second}.",
+        "From {start} your {mover} had been shielding your {second}.",
+        "Until that move, your {mover} was standing between {land} and your {second}.",
+        "The way from {land} to your {second} was closed as long as your {mover} stood on {start}.",
     ),
     "into": (
         "{Foe}'s {striker} was already looking at {land} before you went there.",
@@ -95,6 +101,10 @@ def cause(board: chess.Board, move: chess.Move, blow: chess.Move, targets: tuple
         return None
     if striker in _SLIDERS and chess.between(by, land) & chess.BB_SQUARES[start]:
         return found("opened", ("between", name(by), name(start), name(land)))
+    for t in targets if striker in _SLIDERS and len(targets) == 2 else ():  # from there it hits two things, and to one of them the way was closed
+        if t not in (land, to) and after.piece_type_at(t) not in (None, chess.KING) and chess.between(land, t) & chess.BB_SQUARES[start] and not chess.between(land, t) & after.occupied:
+            words["second"] = chess.piece_name(after.piece_type_at(t))
+            return found("opened_to", ("between", name(land), name(start), name(t)))
     if land == to:
         if land not in board.attacks(by):
             return None

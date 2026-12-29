@@ -228,6 +228,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is the one.",
         "Exactly that.",
     ),
+    "found_move": (  # their better move is the very one, and they have said themselves what it does
+        "That is the move.",
+        "That is the one I had in mind.",
+        "That is the move I meant.",
+        "Yes, that is the move I was waiting for.",
+    ),
     # They have named the move, or shown it: then the nod can name it, too.
     "found_takes": (
         "Yes, the {piece}.",
@@ -666,7 +672,14 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is the question, yes.",
         "That is what we are looking for.",
         "Good question. Let us find out.",
-        "Exactly that is worth finding out.",
+        "That is just what I would like you to find out.",
+    ),
+    "answered_it": ("You have answered it already.", "That was the question, and you have answered it.", "You are past that one. You have told me."),
+    "half_later": (  # what comes first is another move; the piece they name takes only after it
+        "The {piece} takes in the end, yes. What does {foe} play before that?",
+        "The {piece} is part of it. But something else comes first.",
+        "Yes, the {piece}, but not at once. What happens first?",
+        "It ends with the {piece}, that much is right. How does it begin?",
     ),
     "no_push": (
         "No pawn move this time.",
@@ -1149,19 +1162,19 @@ LINES: dict[str, tuple[str, ...]] = {
     "look_relaxed_when_winning": ("So you looked, although you were ahead.", "Ahead or not, {he} still gets a move. This time you asked about it."),
     "look_rushed_after_setback": ("That look was about this move, not about the last one.", "So the old trouble stayed out of it this time."),
     "knows_it": (  # they say themselves what they did wrong the first time
-        "Then you know what to do differently.",
-        "Good that you say so.",
+        "And you found that out yourself.",
+        "You do not need me for that one.",
         "You know it yourself, then.",
-        "That is an honest answer, and the useful kind.",
+        "That is honest, and it helps us both.",
         "Then I do not have to tell you.",
         "Good. Then the next one will be easier to see.",
         "That is what I would have said.",
         "You saw that without me.",
     ),
     "looked": (  # they have looked at the right side of the board, and it is not clear what had gone wrong the first time
-        "That is the question to ask every time.",
-        "Ask that before every move, not only after a bad one.",
-        "Keep asking that.",
+        "That is worth doing every time.",
+        "Do that before every move, not only after a bad one.",
+        "Keep doing that.",
         "Then the second move came from a look, not from a wish.",
         "That look is all it takes. It fits into five seconds.",
     ),
@@ -1807,6 +1820,14 @@ def pick(options, recent: list[str], rng) -> str:
 def _bare(text: str) -> str:
     """The same sentence about Rosa and about Tomasz is the same sentence."""
     return style.nameless(text)
+
+
+_SAME_WORD = (r"\bshow", r"\blook", r"\btalk", r"\bback\b", r"\bask\b", r"\bminutes\b")
+
+
+def shall_we(before: str, them: str) -> tuple[str, ...]:
+    """The question behind it, and not with the same word again: 'I would like to show you one moment. Shall I show you?'"""
+    return tuple(q for q in lines("shall_we", them=them) if not any(re.search(w, before) and re.search(w, q) for w in _SAME_WORD))
 
 
 def moments(n: int, number: str, recent: list[str], rng) -> str:

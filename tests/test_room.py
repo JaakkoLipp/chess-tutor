@@ -296,7 +296,7 @@ async def test_she_does_not_claim_an_empty_notebook_after_a_talk(analyst):
 
 async def test_the_truth_may_come_out_at_the_end(analyst):
     """At first they only say what they wanted. When they explain the better move, they say what had slipped their mind."""
-    from luft.tutor import compose
+    from luft.tutor import compose, spoken
 
     d = Desk(analyst)
     await d.room.push(Lobby(d.room))
@@ -313,7 +313,7 @@ async def test_the_truth_may_come_out_at_the_end(analyst):
     assert talk.stage == "why"
     await d.say("my queen was still guarding the knight on f6 the first time, and i forgot that")
     assert talk.diagnosis.error == "moved_the_guard" and any("still guarding" in quote for _, _, quote in talk.diagnosis.why)
-    assert d.last in compose.lines("knows_it")  # they have said it themselves
+    assert d.last in {spoken.spoken(x) for x in compose.lines("knows_it")}  # they have said it themselves
 
 
 async def test_a_lesson_that_is_broken_off_does_not_swallow_the_homework(analyst):
@@ -553,7 +553,7 @@ async def test_a_guess_gets_a_word_before_the_next_hint(analyst):
     n = len(d.got)
     await d.say("Hmm, I'm not seeing anything scary yet. Is he hitting back with a pawn or something?")
     beats = [b["text"] for m in d.got[n:] if m["t"] == "tutor" for b in m["beats"]]
-    assert "pawn" in beats[0] and any(x in beats[0] for x in ("Not with", "not a", "isn't what", "isn't a")) and len(beats) == 2, beats
+    assert "pawn" in beats[0] and any(x in beats[0] for x in ("Not with", "not a", "isn't what", "isn't a", "None of")) and len(beats) == 2, beats
 
     d = Desk(analyst)
     await _talk_about(d, "1kr2b1r/pp1q4/3p4/P2PpN1p/1P3p2/3Q1P2/6PP/R4RK1 b - - 0 23", "b7b6", "just moved it")
@@ -705,7 +705,7 @@ async def test_the_right_question_is_called_one(analyst):
     d = Desk(analyst)
     await _talk_about(d, *QXG6, "I counted the attackers and defenders on g6, we have enough there")
     await d.say("If it doesn't work, then somebody I counted as defending isn't actually doing it. Which piece am I overrating?")
-    assert "question" in d.last or "looking for" in d.last or "finding out" in d.last, d.last
+    assert "question" in d.last or "looking for" in d.last or "find out" in d.last, d.last
 
 
 async def test_a_queen_that_is_taken_with_check_is_not_much_of_a_check(analyst):

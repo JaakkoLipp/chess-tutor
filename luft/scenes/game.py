@@ -346,7 +346,8 @@ class Game(Scene):
         elif not early and (told := tale.lines(self.curve, result)):
             text += f" {self.room.pick(told)}"
         if self.notes:
-            text += f" {compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)}\n{self.room.pick(compose.lines('shall_we', them='it' if one else 'them'))}"
+            count = compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)
+            text += f" {count}\n{self.room.pick(compose.shall_we(count, 'it' if one else 'them'))}"
         elif not early:  # who stopped in a level position has heard enough
             told = s.value("select count(*) from mistakes where game = ? and told = 1", self.id)
             text += f" {self.room.pick(compose.lines('talked' if told else 'no_notes'))}"

@@ -2,6 +2,7 @@
 
 import pytest
 
+from luft.tutor import listen
 from luft.tutor.listen import Heard, _by_keywords, lasting, second_look
 
 
@@ -94,3 +95,10 @@ def test_whose_recapture_it_was():
     assert "in_between" in h.reasons and "took_back" not in h.reasons
     for text in ("They took on f4 so I took back, it was automatic.", "I figured I'd just take back."):
         assert "took_back" in second_look(Heard(text, "explains", {"took_back": text.rstrip(".")})).reasons
+
+
+def test_i_already_knew_what_i_would_do_is_an_expectation():
+    """"I already knew what I was gonna do after that" is no line that stopped early: the answer was settled before the opponent had moved."""
+    for text in ("I already knew what I was gonna do after that.", "I already knew what I would play.", "I'd already know what to do."):
+        assert listen._SURE.search(text), text
+    assert not listen._SURE.search("I already knew what the queen was doing.")

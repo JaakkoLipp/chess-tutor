@@ -330,7 +330,7 @@ ABOUT: dict[str, tuple[str, ...]] = {
     "moved_the_guard": ("What was the {piece} doing on its old square?", "Did the {piece} have a job where it came from?", "What had the {piece} been looking after until then?"),
     "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?", "Why do you think {foe} had played that last move?"),
     "relaxed_when_winning": ("How did the game feel to you just before that move?", "How did you think you were standing?", "How sure of the game were you at that point?"),
-    "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?", "Had you put the last few moves out of your mind when you played this one?"),
+    "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?", "Were you still thinking about something that had happened before?"),
     "grabbed_material": ("What did you look at before you took the {taken}?", "What did you think when you saw that {taken} standing there?", "Was there a reason for {foe} to leave that {taken} there?"),
     "automatic_recapture": ("What did you look at before you took back?", "{foe} had just taken something. What went through your head then?", "Was there anything else to choose from, or only taking back?"),
 }

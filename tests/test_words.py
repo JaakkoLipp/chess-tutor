@@ -152,3 +152,12 @@ def test_a_pawn_that_is_pushed_takes_nothing():
     b = chess.Board("rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2")
     you = words.Names(chess.WHITE, "Tomasz", "he", "him", "his")
     assert [m.uci() for m in words.moves_in("maybe push the pawn in the middle", [b], you)[0].own_moves] == ["e4e5"]
+
+
+def test_it_is_what_they_have_just_named():
+    """"... that hits my knight. Maybe he just takes it with the bishop." The bishop can only take the pawn on g2, and that is not what they mean."""
+    b = chess.Board("b6r/p2kbB1p/1p1p1nNB/4p3/8/3P4/PP3PPP/2R3K1 b - - 1 17")
+    names = Names(chess.WHITE, "Tomasz", "he", "him", "his")
+    assert not words.moves_in("I don't see what he's got that hits my knight. Maybe he just takes it with the bishop.", (b,), names)
+    assert [m.uci() for x in words.moves_in("Maybe he just takes it with the bishop.", (b,), names) for m in x.own_moves] == ["a8g2"]  # nothing named: the only one there is
+    assert [m.uci() for x in words.moves_in("My knight is on g6, he takes it with the pawn.", (b,), names) for m in x.own_moves] == ["h7g6"]

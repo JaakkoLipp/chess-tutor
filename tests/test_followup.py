@@ -214,3 +214,108 @@ async def test_a_pawn_that_has_become_a_queen_is_no_pawn(analyst):  # noqa: F811
     d = Desk(analyst)
     await _talk_about(d, "8/P4pk1/K7/8/8/Pr6/8/8 w - - 3 51", "a7a8q", "i wanted a new queen", once=True)
     assert d.room.top._character() == "ask_promotes" and not [t for t in compose.LINES["ask_promotes"] if "{square}" in t]
+
+
+QUEEN_TO_H4 = ("r1bq1rk1/ppp1bpp1/3p3p/4n2n/4PQ2/1B3N2/PPPP1PPP/RNB1K2R w KQ - 2 10", "f4h4")
+NOTHING_FALLS = ("r2k1b1r/ppp1pppp/4b3/8/2P2B2/2N2N2/PP2KPPP/n4B1R w - - 0 12", "g2g3")
+
+
+async def test_a_pawn_that_is_gone_takes_nothing(analyst):  # noqa: F811
+    """"His pawn's gone, so I don't see what he's got. Maybe he just trades the bishop for it?" No yes to the pawn, and the bishop does not get there."""
+    d = await _hinted(analyst, KNIGHT_ON_G6, 2)
+    await d.say("I mean, his pawn's gone, so I don't see what he's got. Maybe he just trades the bishop for it?")
+    said = _heard(d)
+    assert "bishops can take on g6" in said and "awn" not in said, said
+    d = await _hinted(analyst, KNIGHT_ON_G6, 2)
+    await d.say("After the pawn goes, I don't really see what he's got that hits my knight. I figured maybe he just takes it with the bishop.")
+    said = _heard(d)
+    assert "bishops can take on g6" in said and "g2" not in said, said
+    await d.say("oh, the other pawn. his h pawn takes my knight")
+    assert d.room.top.stage in ("retry", "split")
+
+
+async def test_what_does_she_mean(analyst):  # noqa: F811
+    """"What do you mean no protector?" gets the word explained, and the question again."""
+    d = await _hinted(analyst, QUEEN_TO_H4)
+    level = d.room.top.level
+    await d.say("What do you mean no protector? Everything back there looks fine to me. My pawns are all covered by each other.")
+    said = _heard(d)
+    assert said.startswith("A piece is protected when") and said.endswith("?") and d.room.top.level == level, said
+
+
+async def test_the_piece_that_takes_in_the_end(analyst):  # noqa: F811
+    """The knight begins with a check, and the bishop takes the queen after that. Who sees the bishop has seen a good part of it."""
+    d = await _hinted(analyst, QUEEN_TO_H4, 2)
+    await d.say("Well my pawns cover each other. Maybe you mean the bishop's got a clear shot at something? I'm not seeing it.")
+    said = _heard(d)
+    assert "bishop" in said and said.endswith("?") and d.room.top.stage == "hint" and d.room.top.level == 2, said
+    await d.say("the bishop still, I don't see what else")
+    assert d.room.top.level == 3
+    await d.say("the knight takes on f3, and that's check")
+    assert d.room.top.stage in ("retry", "split")
+
+
+async def test_what_came_before_is_no_threat(analyst):  # noqa: F811
+    """"They took on g5 so I just took back" tells how it came about. It is not the move she asks for."""
+    d = Desk(analyst)
+    await _talk_about(d, *BUSY_PAWN, "They took on g5 so I just took back, didn't really look at anything else.", once=True)
+    said = _heard(d)
+    assert "h3 protects" not in said and "g5" not in said.split("?")[-2], said
+
+
+async def test_my_own_knight_guards_it(analyst):  # noqa: F811
+    """"Oh, the knight covers it? So I'm fine to leave it there then?" is about their own knight. "Not with a knight" answers nothing."""
+    d = await _hinted(analyst, BUSY_PAWN)
+    await d.say("Oh, the knight covers it? I honestly just assumed it was hanging. So I'm fine to leave it there then?")
+    said = _heard(d).lower()
+    assert "a knight" not in said, said
+
+
+async def test_there_is_no_such_knight(analyst):  # noqa: F811
+    """"Which of your pieces could be placed better?" "Maybe the knight on c2." There is none; a yes to it would be a lie."""
+    d = await _hinted(analyst, NOTHING_FALLS, 2)
+    top = d.room.top
+    assert top.missed and top.view().board.fen() == NOTHING_FALLS[0]  # it is about a better move of their own, so it is their turn
+    await d.say("Oh! Maybe the knight on c2. It go to the middle, there it look better.")
+    assert "There's no knight on c2." in _heard(d) and top.stage == "hint"
+    best = top.v.best[0].moves[0]
+    await d.move(best.uci())
+    assert top.solved
+
+
+async def test_the_line_to_the_rook_had_been_closed(analyst):  # noqa: F811
+    """The queen takes on e5 with check and hits the rook in the corner. The pawn on g7 had stood in between."""
+    d = await _hinted(analyst, PAWN_TO_G6, 3)
+    how = d.room.top._fact("cause")
+    assert how.data["cause"] == "opened_to" and all("rook" in w for w in how.data["ways"]), how
+
+
+async def test_she_does_not_offer_to_show_what_she_would_like_to_show():
+    from luft.tutor import compose
+
+    for count in ("I would like to show you one moment.", "We should look at one moment.", "There is one moment to talk about.", "I would like to go back to one moment."):
+        asks = compose.shall_we(count, "it")
+        assert len(asks) >= 5 and not any(w in count and w in q for q in asks for w in ("show", "look", "talk", "back")), count
+
+
+async def test_asked_again_after_they_have_answered(analyst):  # noqa: F811
+    """They answer and ask in the same breath what the question was. She does not ask it a second time."""
+    d = Desk(analyst)
+    await _talk_about(d, *PAWN_TO_G6, "I wanted to chase the queen away, I didn't look what she could take. Sorry, what was the question again?", once=True)
+    said = _heard(d)
+    assert "What was the idea" not in said and said.rstrip().endswith("?"), said
+
+
+async def test_the_right_move_in_the_talk_after_the_game(analyst):  # noqa: F811
+    """They have said what the move does, and then it is the very one. A bare "Yes." is too little for that, and saying it all again is too much."""
+    from luft.tutor import compose, spoken
+
+    d = await _hinted(analyst, PAWN_TO_G6, 3)
+    top = d.room.top
+    await d.say("her queen takes on e5, that's check, and my rook on h8 hangs as well")
+    while top.stage in ("split", "why"):
+        await d.say("I never saw it")
+    assert top.stage == "retry", top.stage
+    _heard(d)
+    await d.move(top.v.best[0].moves[0].uci())
+    assert top.solved and _heard(d).strip() not in {spoken.spoken(x) for x in compose.LINES["found"]}
