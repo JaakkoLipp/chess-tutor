@@ -799,7 +799,8 @@ async def test_enough_questions(analyst):  # noqa: F811
     assert "takes your pawn on b6" in said and "?" not in said, said
     d = await _hinted(analyst, B6_AND_THEN, 1)
     await d.say("Stop asking questions and get to the point")
-    assert d.room.top.level == 2 and any(spoken(t) in _heard(d) for t in compose.lines("show_soon")) or "show" in d.last
+    said = _heard(d)
+    assert d.room.top.level == 2 and any(spoken(t) in said for t in compose.lines("show_soon")), said
 
 
 async def test_why_does_that_matter_gets_a_reason_from_the_board(analyst):  # noqa: F811
