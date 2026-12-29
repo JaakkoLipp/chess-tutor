@@ -190,7 +190,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "What would you play now?",
         "The pieces are back. Your move.",
         "And what instead?",
-        "This is where you chose. What would you play now?",
+        "This is where you had the choice. What would you play now?",
         "Choose again.",
         "This is the position before your move. What would you play?",
         "Another try. What is it going to be?",
@@ -268,6 +268,13 @@ LINES: dict[str, tuple[str, ...]] = {
         "Yes, that one.",
         "Yes, {he} can.",
         "That is it, yes.",
+    ),
+    "no_gain": ("You do not win anything there, though.", "It does not win you a piece, though.", "That is not a gain for you, though.", "The gain is not yours, though."),
+    "found_theirs": (  # "my queen goes to a8", and it is the other side's queen that does it
+        "{Foe}'s {piece}, yes.",
+        "Yes, {foe}'s {piece}.",
+        "It is {foe}'s {piece} that does it, yes.",
+        "Yes, and it is {foe}'s {piece}, not yours.",
     ),
     "found_guess": (  # "maybe her knight?"
         "Yes, the {piece}.",
@@ -350,18 +357,18 @@ LINES: dict[str, tuple[str, ...]] = {
         "{That}, and it does not hurt you. Keep looking.",
         "{He} could do that, and you would be fine. There is something else.",
         "If {he} plays that, nothing happens to you. What else could {he} do?",
-        "{That,} does not hurt you. Look for a move that does.",
+        "{That}: that does not hurt you. Look for a move that does.",
         "{That}, and nothing comes of it. There is another move.",
-        "{That,} is nothing to be afraid of. What else is there?",
+        "{That}: nothing to be afraid of. What else is there?",
         "~{That}, and you are still standing. Look for one that knocks you over.",
         "~You would sleep well after that one. Look for the other.",
     ),
     "harmless_first": (  # the reply they had expected, before she has said that anything is wrong with their move
-        "{That,} does not hurt you. Something else does.",
+        "{That}: that one does not hurt you. Something else does.",
         "If {he} plays that, you are fine. {He} has a better one.",
         "You are ready for that one, then. {Foe} has a move you are not ready for.",
         "That one you survive. {He} has something better, though.",
-        "{That,} would suit you. What if {he} does not play it?",
+        "{That}: that would suit you. What if {he} does not play it?",
         "That is the answer you hoped for. Look for one you would not like.",
     ),
     "harmless_because": (
@@ -373,9 +380,9 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "weaker": (
         "{That}, and you would not like it. But {he} has something stronger.",
-        "{That,} is a good move for {him}. There is a better one.",
-        "{That,} would cost you something. {He} has a move that costs you more.",
-        "{That,} hurts, but there is a move that hurts more.",
+        "{That}: a good move for {him}, and there is a better one.",
+        "{That}: that would cost you something. {He} has a move that costs you more.",
+        "{That}: that hurts, but there is a move that hurts more.",
         "{He} could play that, but {he} can do better still.",
         "~That one stings. There is another one that bites.",
     ),
@@ -454,7 +461,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "What did you ask yourself this time?",
         "What does this move have that the first one had not?",
         "What did you look at before you let go of the piece?",
-        "~If a friend were about to play the first move, what would you tell them to check?",
+        "~If a friend wanted to play {move} there, what would you tell them to check?",
         "~Was it a look, a question or a hunch?",
     ),
     "kept": (
@@ -675,6 +682,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is just what I would like you to find out.",
     ),
     "answered_it": ("You have answered it already.", "That was the question, and you have answered it.", "You are past that one. You have told me."),
+    "it_does": (  # they have the right piece, and believe that it does not get there
+        "Look at that {piece} once more. It gets further than you think.",
+        "It does reach, that {piece}. Follow it.",
+        "Are you sure about the {piece}? Go through its squares again.",
+        "Do not give up on the {piece} yet. Where can it go?",
+    ),
     "half_later": (  # what comes first is another move; the piece they name takes only after it
         "The {piece} takes in the end, yes. What does {foe} play before that?",
         "The {piece} is part of it. But something else comes first.",
@@ -1227,6 +1240,9 @@ LINES: dict[str, tuple[str, ...]] = {
         "It was already in what you said at the start.",
         "You gave me the reason yourself.",
         "You were on to it yourself.",
+        "What went wrong, you have said already.",
+        "You had the reason before I had a question for it.",
+        "I only have to repeat what you said.",
     ),
     "second_time": (  # the same thinking error twice on one day, both in the notebook
         "That is the second time today: {about}",
@@ -1568,22 +1584,21 @@ LINES: dict[str, tuple[str, ...]] = {
 # The plain word at the start of the first hint: that it fails, not why. All of them say the same thing.
 COST = (
     "{Foe} has an answer to that.",
-    "{Foe} has something against that move.",
+    "{Foe} has something against your move.",
     "There is a catch, though.",
     "The move runs into something, though.",
     "That one costs you something, though.",
     "{Foe} can make you pay for it.",
     "Something goes wrong after it, though.",
     "The move does not quite hold up.",
-    "{Foe} will like that move.",
-    "That move lets {foe} in, though.",
+    "{Foe} will like your move.",
+    "Your move lets {foe} in, though.",
     "The move does not work, though.",
     "There is a hole in it, though.",
     "It gives {foe} a chance, though.",
     "The trouble comes with {foe}'s answer.",
     "{Foe} was hoping for something like that.",
     "~{Foe} has just sat up straight.",
-    "~I would have coughed at that one.",
 )
 MISSED = (
     "You had something better than that.",
@@ -1692,12 +1707,12 @@ SAME_WAY = {
     "before": (
         "{When}, against {foe}, it was there before your move, too: {foe}'s {striker} could already take your {victim} on {land}.",
         "Same as {when}. {Foe}'s {striker} could already take your {victim} on {land}, and you played something else.",
-        "You had one like that {when}. {Foe}'s {striker} could take your {victim} on {land}, before your move and after it.",
+        "You had one like that {when}. {Foe}'s {striker} could take your {victim} on {land} already before you moved.",
     ),
     "before_square": (  # nothing stood where the blow landed
         "{When}, against {foe}, it was there before your move, too: {foe}'s {striker} could already go to {land}.",
         "Same as {when}. {Foe}'s {striker} could already go to {land}, and you played something else.",
-        "You had one like that {when}. {Foe}'s {striker} could go to {land}, before your move and after it.",
+        "You had one like that {when}. {Foe}'s {striker} could go to {land} already before you moved.",
     ),
 }
 ABOUT_FIRST = ("One more thing about {first}.", "{First} was not the first of its kind.", "Before we go on, a word about {first}.", "About {first}, one thing.")
@@ -1705,25 +1720,25 @@ ABOUT_FIRST = ("One more thing about {first}.", "{First} was not the first of it
 # She has just said what the thinking was: then it is clear what "that" is.
 ECHO = (
     "It was like that {when}, against {foe}, too. \"{Words}\", you said.",
-    "I have heard that before. {When}, after {foe}: \"{words}\".",
+    "I have heard that before. {When}, against {foe}: \"{words}\".",
     "Same as {when}, against {foe}. Your words then: \"{words}\".",
     "The same thing happened {when}, against {foe}. \"{Words}\", you told me.",
     "Remember {foe}, {when}? \"{Words}\", you said.",
-    "You told me about one like that {when}, after {foe}: \"{words}\".",
+    "You told me about one like that {when}, against {foe}: \"{words}\".",
     "{When}, against {foe}, it was no different. You said: \"{words}\".",
-    "~We are building a collection. {When}, after {foe}: \"{words}\".",
+    "~We are building a collection. {When}, against {foe}: \"{words}\".",
 )
 ECHO_LATE = (
     "Behind {first} was the same thought as {when}, against {foe}: \"{words}\".",
-    "The thought behind {first} is one I know. {When}, after {foe}: \"{words}\".",
+    "The thought behind {first} is one I know. {When}, against {foe}: \"{words}\".",
     "One thing about {first}. {When}, against {foe}, you told me: \"{words}\". It fits here, too.",
     "{First} came from the same place as a move against {foe}, {when}. \"{Words}\", you said.",
     "I had to think of {foe}, {when}. \"{Words}\", you told me then. {First} was the same again.",
-    "{When}, against {foe}, you told me: \"{words}\". That could stand under {first}, too.",
+    "{When}, against {foe}, you told me: \"{words}\". It was no different with {first}.",
     "Do you remember {foe}, {when}? \"{Words}\", you said. And now {first}.",
     "What was behind {first} we have had before. {When}, against {foe}: \"{words}\".",
     "It was the same with {first} as with a move {when}, against {foe}. You said then: \"{words}\".",
-    "\"{Words}\", you said {when}, after {foe}. Put {first} next to that.",
+    "\"{Words}\", you said {when}, against {foe}. Put {first} next to that.",
 )
 # The word at the end of "why not this move?".
 THAT_IS_WHY = (

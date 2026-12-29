@@ -169,7 +169,7 @@ def _chased(look: _Look) -> Iterator[Reason]:
             (f"After this move {n.foe} can attack one of your pieces, and you have to spend a move on it.", f"It is about {it}.", who),
             (("Which of your pieces stands where something smaller could attack it?", "Which of your pieces would have to run if it were attacked?", f"What could {n.foe} attack with the next move?",
               f"Which move would help {n.foe} and bother you at the same time?", "Which of your pieces stands far in front?"),
-             (f"What could attack {it}, and from where?", f"Who could come out and attack {it} at the same time?", f"Where would {it} go if it were attacked?", f"Is {it} standing well, or only far in front?"),
+             (f"What could attack {it}, and from where?", f"Who could come out and attack {it} at the same time?", f"Where would {it} go if it were attacked?", f"Is {it} standing well there?"),
              look.ask_doer()),
             why=(f"It attacks {it}" if by == to else f"It opens the line from {words.piece_at(b, by, n)} to {it}") + ", so you have to spend a move on it" + (f", and {n.foe} has brought out a piece at the same time." if brings else "."),
             rings=(s,), arrows=((by, s),),
@@ -351,7 +351,7 @@ def _busy(look: _Look) -> Iterator[Reason]:
         it, brings = words.piece_at(b, s, n), m.from_square in at_home(look.before, look.you)
         hit = ["attacks", chess.square_name(m.to_square), chess.square_name(s)]
         one = Step(f"You had a move that {n.foe} would have had to answer.", *ask, [["after", [m.uci()], *hit]])
-        two = Step(f"It is about {it}.", (f"What could attack {it}?", f"Is {it} standing well, or only far in front?", f"Where could {it} go if you attacked it?", f"Which of your pieces is smaller than {it} and close by?"), [_on(look.before, s)])
+        two = Step(f"It is about {it}.", (f"What could attack {it}?", f"What does {it} do there, and who looks after it?", f"Where could {it} go if you attacked it?", f"Which of your pieces is smaller than {it} and close by?"), [_on(look.before, s)])
         if look.aims:
             one, two = _from_their_aim(look, s, two)
         yield Reason("their_piece", 1.15 if brings else 1.0, (one.says, two.says, was), (one.asks, two.asks, look.ask_mine()),
@@ -387,9 +387,9 @@ def _way_there(look: _Look, s: chess.Square, it: str) -> Step:
         return Step(f"A {name} can do it.", (f"Which {name} could get at {it}?", f"From which squares does a {name} attack {it}?", f"Where would a {name} have to stand to attack {it}?", f"Go through your moves with a {name}. Which of them touches {it}?"),
                     [*proof, ["after", [m.uci()], "piece", at[0], b.piece_at(to).symbol()]])
     if chess.square_file(to) != chess.square_file(s) and chess.square_rank(to) != chess.square_rank(s):
-        return Step(f"One can get at {it} along a diagonal.", ("Which of your pieces moves along diagonals, and where would it have to go?", f"Which diagonals lead to {it}?", f"Look along the diagonals, away from {it}. Which square there could you use?", f"From which corner of the board is {it} easy to reach?"), [*proof, ["same_diagonal", *at]])
+        return Step(f"There was a way to get at {it} along a diagonal.", ("Which of your pieces moves along diagonals, and where would it have to go?", f"Which diagonals lead to {it}?", f"Look along the diagonals, away from {it}. Which square there could you use?", f"From which corner of the board is {it} easy to reach?"), [*proof, ["same_diagonal", *at]])
     along, same = (f"the {chess.FILE_NAMES[chess.square_file(s)]}-file", "same_file") if chess.square_file(to) == chess.square_file(s) else ("the row it stands on", "same_rank")
-    return Step(f"One can get at {it} along {along}.", (f"Which of your pieces could use {along}?", f"Which of your pieces could get to {along} in one move?", f"Look along {along}, away from {it}. Which square there could you use?", f"What stands between {it} and the ends of {along}?"), [*proof, [same, *at]])
+    return Step(f"There was a way to get at {it} along {along}.", (f"Which of your pieces could use {along}?", f"Which of your pieces could get to {along} in one move?", f"Look along {along}, away from {it}. Which square there could you use?", f"What stands between {it} and the ends of {along}?"), [*proof, [same, *at]])
 
 
 def _which_takes(look: _Look) -> Iterator[Reason]:

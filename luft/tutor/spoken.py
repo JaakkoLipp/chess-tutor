@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-_DONE = ("been|got|had|seen|taken|given|done|made|told|lost|won|put|left|found|thought|said|known|come|gone|kept|felt|met|played|moved|looked|asked|counted|started|learned|swapped|traded|"
+_DONE = ("been|got|had|seen|heard|taken|given|done|made|told|lost|won|put|left|found|thought|said|known|come|gone|kept|felt|met|played|moved|looked|asked|counted|started|learned|swapped|traded|"
          "walked|noticed|missed|stopped|answered|pushed|castled|cleared|tried|worked|talked|changed|shown|written|earned|settled|brought|just|already|never|always")
 _ON = r"(?=\s+[\w\"“])"  # something has to follow it: "that's it", but "yes, it is"
 

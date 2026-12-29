@@ -242,7 +242,9 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
     "loose": (
         "How many pieces protect {it}, and how many could take it?",
         "Which of {Hs} pieces can reach {sq}?",
-        "What can get to {sq}, from near and from far?",
+        "What could {H} bring to {sq}, from near and from far?",
+        "Who of {foe}'s has a way to {sq}?",
+        "Look at {it} from {foe}'s chair. What could take it?",
         "Which lines lead to {sq}, and who stands on them?",
         "Which of {Hs} pieces look at {it}?",
         "Suppose it gets taken on {sq}. What could {V} recapture with?",

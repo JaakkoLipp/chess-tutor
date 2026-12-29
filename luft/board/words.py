@@ -445,9 +445,9 @@ def arrival(text: str, board: chess.Board, you: chess.Color) -> chess.Move | Non
             return can[0]
     for clause in re.split(r"[.?!;]|,? but ", text):
         for p in () if _NOT_THERE_YET.search(clause) else read_pieces(clause, board, you):
-            if not p.squares and _colour(p.whose, you) == board.turn and chess.popcount(p.where) == 1:
+            if not p.squares and _colour(p.whose, you) in (board.turn, None) and chess.popcount(p.where) == 1:
                 can = [m for m in board.legal_moves if chess.BB_SQUARES[m.to_square] == p.where and board.piece_type_at(m.from_square) == p.kind]
-                if len(can) == 1:
+                if len(can) == 1 and (p.whose or board.gives_check(can[0]) and re.search(r"\bcheck", clause, re.I)):
                     return can[0]
     return None
 

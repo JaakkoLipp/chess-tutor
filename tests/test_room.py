@@ -560,6 +560,7 @@ async def test_a_guess_gets_a_word_before_the_next_hint(analyst):
     top = d.room.top
     while top.level < 2:
         await d.say("hint")
+    top.asking = "Which of Tomasz's pieces can get at that pawn?"  # and not what they could take back with
     await d.say("Maybe the bishop? I honestly didn't check.")
     assert d.last.startswith("Tomasz has no bishop any more."), d.last
     n = len(d.got)

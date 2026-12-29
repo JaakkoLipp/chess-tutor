@@ -357,3 +357,83 @@ async def test_what_became_of_the_blow(analyst):  # noqa: F811
             assert fact.data["legal"] and "knight takes" in fact.text and "queen" in fact.text, fact.text
             seen.add(fact.text)
         assert len(seen) == 3
+
+
+BISHOP_TO_G4 = ("rnbqkb1r/ppp2ppp/3p1n2/3Pp1B1/4P3/8/PPP2PPP/RN1QKBNR b KQkq - 2 4", "c8g4")
+QUEEN_TO_A2 = ("r5k1/p1p2ppp/1p6/2p5/2q2B2/5Q2/PP4PP/4R1K1 b - - 1 18", "c4a2")
+QUEEN_TO_E2 = ("r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 16", "e5e2")
+ROOK_TO_E5 = ("r6k/p2R2pp/8/1p1P2b1/1p6/3n4/PP4PP/4R1K1 w - - 1 33", "e1e5")
+PAWN_TAKES_F4 = ("r2qk1r1/ppp2p2/2npbn2/4p1B1/4PP2/3P4/PPP5/R2QKBR1 b Qq - 0 14", "e5f4")
+KNIGHT_TAKES_D5 = ("r1bqkb1r/pp3ppp/2n2n2/3Pp3/2B5/5N2/PP3PPP/RNBQK2R b KQkq - 0 8", "f6d5")
+BISHOP_TAKES_C5 = ("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9", "e3c5")
+
+
+async def test_an_even_trade_is_no_piece_won(analyst):  # noqa: F811
+    """"The bishop takes on f6, my pawn takes back, and that means I just win a piece?" Anything but a plain yes."""
+    for seed in range(4):
+        d = await _hinted(analyst, BISHOP_TO_G4, 3)
+        d.room.rng.seed(seed)
+        await d.say("Right, so if the bishop takes on f6, my pawn takes back... and I guess that means I just win a piece?")
+        said = _heard(d)
+        assert "queen takes your bishop on g4" in said and re.search(r"n't (?:win|yours|a gain)|not a gain|isn't", said), said
+
+
+async def test_it_is_not_my_queen_that_gives_mate(analyst):  # noqa: F811
+    """"My queen. If she goes to a8 that's just mate." The move is right, and it is the other side's queen."""
+    d = await _hinted(analyst, QUEEN_TO_A2)
+    await d.say("Oh, my queen, right on the a-file. If she goes to a8 that's just mate, isn't it?")
+    assert "Tomasz's queen" in _heard(d) and d.room.top.stage in ("retry", "split")
+
+
+async def test_who_takes_the_knight_is_answered_by_the_bishop(analyst):  # noqa: F811
+    """She has named the knight in her question. "Her bishop" is the whole answer then, and "where does it go?" would be deaf."""
+    d = Desk(analyst)
+    await _talk_about(d, *QUEEN_TO_E2, "I kind of forgot it was still guarding my knight on f6.", once=True)
+    assert "knight" in _heard(d) and d.room.top.stage == "hint"
+    await d.say("Um, maybe his bishop? Sorry, I keep second-guessing myself.")
+    assert d.room.top.stage in ("retry", "split"), _heard(d)
+
+
+async def test_that_i_stopped_says_nothing_about_his_last_move(analyst):  # noqa: F811
+    d = Desk(analyst)
+    await _talk_about(d, *ROOK_TO_E5, "i saw bishop f6 then stopped", once=True)
+    top = d.room.top
+    top.probed, top.about, top.stage = True, "ignored_last_move", "probe"
+    _heard(d)
+    await d.say("it looked good for me so i stopped")
+    said = _heard(d)
+    assert "went past you" not in said and "did not come up" not in said and "own plan" not in said, said
+
+
+async def test_what_i_took_is_no_guess(analyst):  # noqa: F811
+    """"It's my pawn, it was sitting there, so yeah" tells why they took. "The pawn isn't it" answers a guess that nobody has made."""
+    d = Desk(analyst)
+    await _talk_about(d, *PAWN_TAKES_F4, "Oh, Tomasz took on f4 so I just took back right away, didn't even really look at anything else. I mean, it's my pawn, it was sitting there, so... yeah.", once=True)
+    said = _heard(d)
+    assert "pawn isn't" not in said and "not the pawn" not in said.lower(), said
+
+
+async def test_the_one_i_just_moved(analyst):  # noqa: F811
+    d = await _hinted(analyst, KNIGHT_TAKES_D5)
+    await d.say("The one I just moved, I'd think.")
+    said = _heard(d)
+    assert "which one" not in said.lower() and "You have more than one" not in said and re.search(r"\b(?:yes|right|that|true)\b", said, re.I), said
+
+
+async def test_it_does_reach(analyst):  # noqa: F811
+    """They have the right piece in their hand and put it down again: "it doesn't seem to reach"."""
+    d = await _hinted(analyst, PAWN_TAKES_F4, 2)
+    await d.say("Nothing's jumping out. I keep thinking his bishop's the only one who cares about that area, and it doesn't seem to reach.")
+    said = _heard(d)
+    assert "bishop" in said and "None of" not in said and d.room.top.stage == "hint" and d.room.top.level == 2, said
+    await d.say("oh the bishop takes f6")
+    assert d.room.top.stage in ("retry", "split")
+
+
+async def test_the_queen_on_h5_gives_check(analyst):  # noqa: F811
+    """She is not there yet. "The queen on h5 checks his king" is the better move all the same."""
+    d = await _hinted(analyst, BISHOP_TAKES_C5, 2)
+    top = d.room.top
+    assert top.missed
+    await d.say("Oh, the queen on h5 checks his king, yeah, that's a line.")
+    assert top.solved or top.stage in ("retry", "why"), _heard(d)
