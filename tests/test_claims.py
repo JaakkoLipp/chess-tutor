@@ -154,3 +154,25 @@ def test_a_piece_they_never_moved(text, fine):
     board = chess.Board("rnbqkbnr/pp3ppp/2p5/3p4/2PP1N2/5N2/PP3PPP/R1BQKB1R b KQkq - 0 9")
     ctx = claims.Context(Names(chess.BLACK, "Rosa", "she", "her", "her"), now=board, before=board, played=chess.Move.from_uci("d5c4"))
     assert (not claims.check(text, ctx)) == fine
+
+
+# White: Ra1 Bc1 Qd1 Ke1 Rh1 Nf3 Na4 Bc4, pawns a2 b2 c2 d3 e4 f2 g2 h2. The knight on a4 is attacked and stands alone.
+LOOSE_KNIGHT = claims.Context(Names(chess.WHITE, "Tomasz", "he", "him", "his"), now=chess.Board("r1bqk2r/p1pp1ppp/2n2n2/1pb1p3/N1B1P3/3P1N2/PPP2PPP/R1BQK2R w KQkq - 0 7"))
+TIDY = claims.Context(Names(chess.WHITE, "Tomasz", "he", "him", "his"), now=chess.Board("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R b KQkq - 0 4"))
+
+
+@pytest.mark.parametrize("text", [
+    "All your pieces are protected.", "Every piece of yours is protected.", "Your pieces are all protected.", "Your pieces are protected.", "Everything you have is protected.", "Both your knights are protected.",
+    "Your knights are attacked.", "Both of your bishops are attacked.", "Each of your knights is attacked.", "None of your pieces is attacked.", "Nothing of yours is attacked.", "Neither of your knights is attacked.",
+    "Three of your pieces are attacked.", "All of his knights attack your pawn on e4.", "All his pieces are protected.",
+])
+def test_all_means_every_one_of_them(text):
+    assert why(text, LOOSE_KNIGHT), text
+
+
+@pytest.mark.parametrize("text", [
+    "Both your knights are protected.", "Your knights are protected.", "Neither of your bishops is attacked.", "Neither of your rooks is protected.", "Your rooks are not protected.", "None of his pieces attacks your queen.",
+    "All your pieces are still on the board.", "Every piece needs a job.", "Before you move, see that every piece of yours is protected.", "Are all your pieces protected?", "Look at each of his pieces.",
+])
+def test_what_is_true_of_all_of_them_passes(text):
+    assert not why(text, TIDY)

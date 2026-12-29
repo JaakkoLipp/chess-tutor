@@ -4,11 +4,12 @@
   import type { Button } from '../lib/protocol';
   import { go } from '../lib/router.svelte';
   import Icon from './Icon.svelte';
+  import Talk from './Talk.svelte';
 
   let { desk }: { desk: Desk } = $props();
 
   let text = $state('');
-  let pressed = $state(0); // when the finger or key went down; 0 when it is up
+  let held = $state(false); // the talk button or the key is down
 
   /** Nothing is going on: the ways to start something. */
   const doors: Button[] = [
@@ -18,24 +19,9 @@
   ];
   const choices = $derived(desk.room?.scene === 'lobby' && !desk.buttons.length ? doors : desk.buttons);
 
-  const TAP = 350; // a shorter press is a tap: listen until the student stops talking
   const listening = $derived(desk.mic.state === 'listening' || desk.mic.state === 'asking');
   const note = $derived(desk.mic.problem || desk.error || (desk.online ? '' : 'The connection is gone. Trying again.'));
   const placeholder = $derived(listening ? 'Listening' : desk.mic.state === 'writing' ? 'Writing it down' : 'Say it or type it');
-
-  function down() {
-    if (listening) return void desk.mic.stop(); // the second tap
-    pressed = performance.now();
-    desk.talk(false);
-  }
-
-  function up() {
-    if (!pressed) return;
-    const held = performance.now() - pressed;
-    pressed = 0;
-    if (held < TAP) desk.mic.letGo();
-    else void desk.mic.stop();
-  }
 
   function send(e: Event) {
     e.preventDefault();
@@ -43,24 +29,7 @@
     desk.say(text, 'text');
     text = '';
   }
-
-  /** Space talks from anywhere on the page, except where a space is meant. */
-  const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || (e.target.tagName === 'BUTTON' && e.target.matches(':focus-visible')));
-
-  function onkeydown(e: KeyboardEvent) {
-    if (e.code === 'Space' && !typing(e) && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault();
-      if (!e.repeat) down();
-    } else if (e.key === 'Escape' && listening) {
-      desk.mic.cancel();
-    }
-  }
-  function onkeyup(e: KeyboardEvent) {
-    if (e.code === 'Space') up();
-  }
 </script>
-
-<svelte:window {onkeydown} {onkeyup} onblur={up} />
 
 <div class="reply">
   <div class="offers">
@@ -77,30 +46,13 @@
   </div>
 
   <form class="bar" onsubmit={send}>
-    <button
-      type="button"
-      class={['talk', { listening, writing: desk.mic.state === 'writing' }]}
-      aria-label={listening ? 'Stop and send' : 'Talk'}
-      title="Tap, or hold Space, and talk"
-      onpointerdown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        down();
-      }}
-      onpointerup={up}
-      onpointercancel={up}
-      onclick={(e) => {
-        // Pointers are dealt with above; this is Enter on the focused button.
-        if (e.detail === 0) listening ? void desk.mic.stop() : desk.talk(true);
-      }}
-    >
-      <Icon name={listening ? 'stop' : 'mic'} size={30} />
-    </button>
+    <Talk {desk} round bind:held />
     <div class={['line', { listening }]}>
       <input bind:value={text} {placeholder} aria-label="Say something to Maren" maxlength="600" autocomplete="off" enterkeyhint="send" oninput={() => desk.speaking && desk.interrupt()} />
       <button class={['send', { ready: text.trim() }]} aria-label="Send" tabindex={text.trim() ? 0 : -1}><Icon name="send" size={22} /></button>
     </div>
   </form>
-  <p class="note" role="status">{#if note}<span class="problem">{note}</span>{:else if listening}<span>{pressed ? 'Let go to send' : 'Stops by itself when you pause'}</span>{:else}<span class="keys">Hold <kbd>Space</kbd> to talk</span>{/if}</p>
+  <p class="note" role="status">{#if note}<span class="problem">{note}</span>{:else if listening}<span>{held ? 'Let go to send' : 'Stops by itself when you pause'}</span>{:else}<span class="keys">Hold <kbd>Space</kbd> to talk</span>{/if}</p>
 </div>
 
 <style>
@@ -167,32 +119,6 @@
     display: flex;
     align-items: center;
     gap: 16px;
-  }
-  .talk {
-    position: relative;
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 68px;
-    height: 68px;
-    border-radius: 50%;
-    background: var(--lamp-fill);
-    color: var(--on-lamp);
-    touch-action: none;
-    -webkit-user-select: none;
-    user-select: none;
-    transition: background-color var(--calm), color var(--calm);
-  }
-  .talk.listening,
-  .talk.writing {
-    background: var(--sky);
-    color: var(--on-sky);
-  }
-  .talk.listening :global(path) {
-    fill: currentColor;
-  }
-  .talk:focus-visible {
-    border-radius: 50%;
   }
   .line {
     flex: 1;
@@ -266,9 +192,6 @@
     .chip:hover {
       background: color-mix(in oklab, var(--sky) 9%, transparent);
     }
-    .talk:not(.listening, .writing):hover {
-      background: color-mix(in oklab, var(--lamp-fill) 90%, var(--ink));
-    }
   }
   @keyframes appear {
     from {
@@ -296,10 +219,6 @@
     .bar {
       flex-direction: row-reverse;
       gap: 14px;
-    }
-    .talk {
-      width: 64px;
-      height: 64px;
     }
     .note {
       min-height: 0;

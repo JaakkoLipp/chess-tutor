@@ -102,6 +102,11 @@ def _never_resigned(text: str, ctx: Context) -> list[Problem]:
     return []
 
 
+def _each_of(t: Thing) -> bool:
+    """"Both rooks", "all your pieces", and just as well "your knights": what is said has to be true of every one of them."""
+    return t.every or t.sort == "piece" and t.colour is not None and not t.some and t.number is None and t.words.endswith(("s", "men"))
+
+
 def judge_of(ctx: Context) -> _Judge:
     """A judge for single claims, whoever makes them."""
     return _Judge(ctx)
@@ -435,7 +440,7 @@ class _Judge:
         found = [s for s in chess.scan_forward(mask & t.where) if b.piece_type_at(s) in kinds and self._near(t, s, stage)]
         if t.other and self.mentions:
             found = [s for s in found if s not in self.recall(stage)[:1]] or found
-        if len(found) > 1 and not (t.some or t.every or t.number or t.where != chess.BB_ALL or t.near or t.other):
+        if len(found) > 1 and not (t.some or _each_of(t) or t.number or t.where != chess.BB_ALL or t.near or t.other):
             found = self._closest(found, stage)
         return found
 
@@ -632,7 +637,7 @@ class _Judge:
                 if any(truth is not False for _, truth, _ in results):
                     return False, f"that is true of {words.piece_at(stage.board, good[0], self.names)}" if good else "that cannot be proven"
                 continue
-            need = len(squares) if t.every or t.sort == "them" or (c.no and not t.some) else t.number if t.number and t.number > 1 else 1
+            need = len(squares) if _each_of(t) or t.sort == "them" or (c.no and not t.some) else t.number if t.number and t.number > 1 else 1
             if t.sort == "side":
                 need = len(squares)
             exact = t.number is not None and t.number > 1 or t.only
@@ -871,9 +876,9 @@ class _Judge:
                     self.mention(stage, doers[:1], "a")
                     self.mention(stage, targets[:1], "b")
                     continue
-                need = len(targets) if x.every else x.number if x.number and x.number > 1 else 1
+                need = len(targets) if _each_of(x) else x.number if x.number and x.number > 1 else 1
                 hit = {o for _, o in pairs}
-                if len(hit) < need or (t.every or (t.number or 0) > 1) and {s for s, _ in pairs} != set(doers):
+                if len(hit) < need or (_each_of(t) or (t.number or 0) > 1) and {s for s, _ in pairs} != set(doers):
                     return False, f"{self.name(t, doers[0], stage)} does not {_SAYS[rel]} {self.name(x, targets[0], stage)}"
                 kept = [s for s in kept if any(p == s for p, _ in pairs)]
                 if c.more.get("line") and not any(_on_line(c.more["line"].words.split()[-1], s, o) if c.more["line"].where == chess.BB_ALL else chess.BB_SQUARES[s] & c.more["line"].where for s, o in pairs):
@@ -891,6 +896,9 @@ class _Judge:
             if not targets:
                 return (False, self.missing(x, stage)) if x.sort == "piece" else (None, "it is not clear which piece you mean; name it")
             verdict: Verdict = (None, "")
+            each, fits = _each_of(x), []
+            if each and rel in ("defend", "guard"):
+                targets = [o for o in targets if b.piece_type_at(o) != chess.KING] or targets
             for o in targets:
                 piece, square = b.piece_at(o), x.sort == "square"
                 if rel in ("defend", "guard") and piece and piece.piece_type == chess.KING:
@@ -909,11 +917,21 @@ class _Judge:
                 done = {"attack": "attacked", "defend": "defended", "guard": "guarded"}.get(rel, "reached")
                 verdict = (good != c.no), f"{what} is {done} by {self._pieces(doers, stage)}" + (f", that is {words.number(len(doers))}" if len(doers) > 1 else "") if doers else f"{what} is not {done} by anything"
                 if verdict[0]:
-                    self.mention(stage, [s for s in doers if s not in ()][:1], "a")
+                    if x.sort == "nobody":  # "nothing of yours is attacked"
+                        return False, verdict[1]
+                    self.mention(stage, doers[:1], "a")
                     self.mention(stage, [o] if piece else [], "b")
-                    break
-            if not verdict[0]:
+                    fits.append(o)
+                    if not each and (x.number or 1) == 1:
+                        break
+                elif each:
+                    return verdict
+            if x.sort == "nobody":
+                continue
+            if not fits:
                 return verdict
+            if (x.number or 1) > 1 and len(fits) != x.number:
+                return False, f"it is {words.number(len(fits))}, not {words.number(x.number)}"
         return _YES
 
     def _attack(self, c: Claim) -> Verdict:

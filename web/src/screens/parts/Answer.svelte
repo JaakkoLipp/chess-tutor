@@ -1,7 +1,8 @@
-<!-- A line to answer Maren on, away from the desk: type, or tap the microphone. -->
+<!-- A line to answer Maren on, away from the desk: type, or talk. -->
 <script lang="ts">
   import type { Desk } from '../../lib/desk.svelte';
   import Icon from '../../parts/Icon.svelte';
+  import Talk from '../../parts/Talk.svelte';
 
   let { desk, hint = 'Say it or type it' }: { desk: Desk; hint?: string } = $props();
 
@@ -25,7 +26,7 @@
     </div>
   {/if}
   <form class={{ listening }} onsubmit={send}>
-    <button type="button" class="mic" aria-label={listening ? 'Stop and send' : 'Talk to Maren'} onclick={() => (listening ? void desk.mic.stop() : desk.talk(true))}><Icon name={listening ? 'stop' : 'mic'} size={21} /></button>
+    <span class="mic"><Talk {desk} /></span>
     <input bind:value={text} {placeholder} aria-label="Say something to Maren" maxlength="600" autocomplete="off" enterkeyhint="send" oninput={() => desk.speaking && desk.interrupt()} />
     <button class={['send', { ready: text.trim() }]} aria-label="Send" tabindex={text.trim() ? 0 : -1}><Icon name="send" size={21} /></button>
   </form>
@@ -44,27 +45,19 @@
   .listening {
     border-color: var(--sky);
   }
-  .mic,
   .send {
     display: grid;
     place-items: center;
     flex: none;
     width: 44px;
     height: 44px;
-    color: var(--ink-2);
-    transition: color var(--quick), opacity var(--quick);
+    margin-right: -12px;
+    color: var(--sky);
+    opacity: 0;
+    transition: opacity var(--quick);
   }
   .mic {
     margin-left: -12px;
-  }
-  .mic:hover,
-  .listening .mic,
-  .send {
-    color: var(--sky);
-  }
-  .send {
-    margin-right: -12px;
-    opacity: 0;
   }
   .ready {
     opacity: 1;

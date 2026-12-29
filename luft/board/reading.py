@@ -30,6 +30,18 @@ _LETTER = {"K": "king", "Q": "queen", "R": "rook", "B": "bishop", "N": "knight"}
 _SAN = re.compile(r"(?<![\w-])([KQRBN])([a-h]?[1-8]?)(x?)([a-h][1-8])([+#]?)(?!\w)")
 _COVER = r"(?:protection|defen[cs]e|defenders?|protectors?|guards?|cover|support|backup|back-up|bodyguards?|friends?|help|helpers?|company)"
 _ENDING = {"es": "es", "s": "es", "ing": "ing", "ed": "ed"}  # give, gives, giving, gived
+_MEN = r"(?:pieces?|men|pawns?|knights?|bishops?|rooks?)"
+_OWNER = {"yours": "your", "hers": "her", "his": "his", "theirs": "their", "you": "your", "she": "her", "he": "his", "they": "their", "foe": "foe's"}
+
+
+def _each(whose: str, what: str, said: str) -> str:
+    """'All your knights', 'every knight of yours', 'everything you have': each of your knights, each of your pieces."""
+    if not whose:
+        return said  # "every piece": that may be about chess
+    what = what if what.endswith("s") or what == "men" else what + "s"
+    return f"each of {_OWNER.get(whose, whose)} {what}"
+
+
 _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), new) for p, new in (
     (r"\b(he|she|it|who)'s got\b", r"\1 has"), (r"\b(\w+)'d (?=(?!need|feed|heed|speed|proceed)(?:\w+ed|taken|gone|seen|been|won|lost|left|given|brought)\b)", r"\1 had "),
     (r"\b(wants?|wanted) ((?:that|her|his|your|the|their|foe's) (?:\w+ )?(?:pawn|knight|bishop|rook|queen|king)) on (?=[a-h][1-8]\b)", r"\1 \2 to "),
@@ -57,6 +69,12 @@ _REWRITE: tuple[tuple[re.Pattern, str | Callable], ...] = tuple((re.compile(p), 
     (r"\b(?:([b-h])[- ]|(?<=the )(a) |(?<=your )(a) |(a)-)(file|pawn|rook)(s?)\b", lambda m: f"{m[1] or m[2] or m[3] or 'a'}-{m[5]}{m[6]}"), (r"\b([a-h][1-8])-(pawn|knight|bishop|rook|queen|king|square)\b", r"\1 \2"), (r"\bback[- ](?:rank|row)\b", "back-rank"),
     (r"\b(light|dark|white|black)[- ]square[ds]?\b", r"\1-squared"), (r"\bking[- ]side\b", "kingside"), (r"\bqueen[- ]side\b", "queenside"), (r"\bcenter\b", "centre"), (r"\bcheck ?mate(d|s)?\b", r"mate\1"),
     (r"\bdefense\b", "defence"), (r"\bun-?(?:protected|guarded|supported|covered|attended|watched)\b|\bdefen[cs]eless\b", "undefended"), (r"\banymore\b|\bany longer\b", "any more"), (r"\bno more\b(?! than)", "not any more"),
+    # all of them, none of them
+    (rf"\b(?:every (?:single )?|all (?:of )?(?=(?:your|her|his|their|foe's|white's|black's|the)\b))(?:(your|her|his|their|foe's|white's|black's|the) )?(?P<what>(?:\w+ )?{_MEN})\b(?: of (?P<whose>yours|hers|his|theirs))?", lambda m: _each(m[1] or m["whose"], m["what"], m[0])),
+    (rf"\b(?:neither|none|not (?:one|a single one)) of (your|her|his|their|foe's|white's|black's|the) (?:two |other )?(?P<what>(?:\w+ )?{_MEN}) (?P<is>is|are|was|were)\b", r"each of \1 \g<what> \g<is> not"),
+    (rf"\b(?:nothing|no (?P<what>{_MEN})) of (?P<whose>yours|hers|his|theirs) (?P<is>is|are|was|were)\b", lambda m: f"{_each(m['whose'], m['what'] or 'piece', '')} {m['is']} not"),
+    (r"\beverything (?:of (?P<whose>yours|hers|his|theirs)|(?P<who>you|she|he|they|foe) (?:have|has)(?: got)?) (?P<is>is|are|was|were)\b", lambda m: f"{_each(m['whose'] or m['who'], 'piece', '')} {m['is']}"),
+    (rf"\b((?:your|her|his|their|foe's|white's|black's|the) (?:\w+ )?{_MEN}) (is|are|was|were) (?:all|both)\b", r"each of \1 \2"),
     # nobody, nothing
     (r"\b(?:nobody|no one|no-one|not (?:one|a single) (?:piece|thing|man)|none of (?:them|these|those)|nothing else|nothing at all|no other piece|no piece|none of (?:your|her|his|their|foe's|black's|white's) (?:other )?(?:pieces|men))\b", "nothing"),
     # time
