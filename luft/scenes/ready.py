@@ -15,7 +15,7 @@ from luft.lessons import cards, homework, level, plan, skills, today
 from luft.opponents.roster import EVERYONE, REGULARS
 from luft.scenes import asked, recall, remarks, talk
 from luft.scenes.base import arrow, ring
-from luft.tutor import glossary
+from luft.tutor import answers, glossary
 
 if TYPE_CHECKING:
     from luft.scenes.base import Scene
@@ -288,6 +288,8 @@ async def _look(scene: Scene, said: str) -> bool:
     await scene.prepare()
     known, secret = scene.held_back()
     if given_away(found.text, names, board, None, known, secret):
+        if scene.name == "moment" and scene.stage == "hint" and (named := answers.parts(scene.v, said)).striker and named.targets:
+            return False  # "his bishop can just take my knight, can't it?" They have found it, and a yes is what they need
         return await _say(scene, "find_out", "looked")
     await asked.say(scene, "looked", found.text, cues=[*(arrow(a, b) for a, b in found.arrows), *([ring(found.squares)] if found.squares else [])])
     return True

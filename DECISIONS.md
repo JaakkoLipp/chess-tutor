@@ -90,6 +90,18 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 77. **What you say in a lesson changes the plan.** When something bothers you ("I always lose the endgame"), it moves up and can replace the goal she had picked for that day. It counts about as much as one game that it cost you, so a wish does not push a real problem aside. A subject rests only when you see it in positions and it has cost you nothing in your last four games.
 78. **When nothing falls, the hints turn round.** Some mistakes lose no piece, and no plain reason can be proven either. Then the first hint says so, and from the second one on it is about the better move you had, on the board before your move.
 79. **A word she uses gets explained when you ask.** "What do you mean, no protector?" is answered in one plain sentence, and then the same question comes back in other words. No hint is used up.
+80. **A hint is one question from the second step on.** "What could take your knight on f6?" instead of "The piece I mean is your knight on f6. What could take it?" The first hint stays general, and in about four cases out of ten it comes without "there is a catch" in front of it, because the question already says so.
+81. **What people say between the moves is answered by hand.** "I'm tired", "is he winning?", "tell me a joke", "any tips?": the answers are written lines, so they come at once and cannot be false. The language model gets only what no line covers. **Review**: these lines are where her character shows most. If one of them is not your humour, they all stand in `luft/tutor/compose.py`.
+82. **Questions about your own time here are counted, not remembered.** "How often have I beaten Rosa?", "what was my worst move?" and "am I getting better?" are looked up in the stored games at the moment you ask.
+83. **How a game ended is a claim like any other.** "You resigned against Tomasz" has to match the stored result, or it is not said.
+84. **"All my pieces are protected" is taken at its word.** She checks every piece, pawns included, and names the first one for which it is not true.
+85. **A rating you name is where she begins**, and the first game puts it right. For Chess.com she adds 200 points, because the numbers there run lower than on Lichess at this level. **Review**: a rough rule. If the first opponents feel too strong or too weak, tell her your Lichess number instead.
+86. **The short game in the first lesson does not count as lost.** It is stored as stopped early, and it is not part of your results.
+87. **When a line lets a piece go without a reason you can see, she plays the natural move instead.** An engine sometimes gives up an attacked knight for an attack of its own. If you ask "why not this move?", you see your knight go back and what happens then. That line is never better for you than the engine's own choice.
+
+## The tests
+
+88. **In the tutor test she remembers what she has said to the other students.** Each of the thirty has games and memories of their own, but in the app all her talks are with one person, and she avoids what she said to them before. With an empty memory every talk began with the same first choices, and that is something you would never see. The harder version is one switch away (`python -m bench.tutor.run --strangers`), and its result is reported, too. **Review**: this makes the test easier for her, so judge for yourself whether you find it fair.
 
 ## Process
 

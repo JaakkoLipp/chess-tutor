@@ -150,7 +150,9 @@ _PAST = re.compile(r"\b(?:was|were|gave|had)\b", re.I)
 _HE_MOVES = re.compile(rf"\b(?:he|she|they|{_NAME})(?:'ll|'d)?\b(?:(?!\b(?:i|my|me|we|our)\b)[^.?!;])*\b(?:push|bring|play|move|develop|put|send|activate)(?:es|s|ing)? (?:(?:an?|another|the|some|one of the)\b\W*(?:\w+ )?)?$", re.I)
 
 
-_JUST_MOVED = re.compile(rf"\b(?:the|that) (?:one|piece|{_KIND}) (?:that )?i(?:'ve| have)? just (?:moved|played|put|brought)\b", re.I)
+_JUST_MOVED = re.compile(rf"\b(?:the|that) (?:one|piece|{_KIND}) (?:that )?i(?:'ve| have)? just (?:moved|played|put|brought)\b|"
+                         rf"\bmy (?:\w+ )?(?:one|piece|{_KIND}) (?:that|which|who)(?:'s| has| is| had)? just (?:went|gone|taken|took|grabbed|captured|moved|jumped|hopped|came|come|landed|ate|eaten|snatched|walked|stepped|run|ran)\b|"
+                         r"\b(?:the|that) (?:one|piece) (?:that|which|who)(?:'s| has)? just (?:took|taken|grabbed|captured|ate|eaten|snatched|went|moved|jumped)\b(?! my\b)", re.I)
 _OFF = re.compile(r"^(?:'s| is| was)?(?: (?:already|now|just|long))* (?:gone|off the board|out of the way|dead)\b", re.I)  # "his pawn's gone"
 _ONCE, _LEAVES = re.compile(r"\b(?:after|once|when|now that|with|since)\W+$", re.I), re.compile(r"^(?:'s| is)?(?: (?:just|then|already))? (?:goes|gone|disappears|leaves|is off|off the board)\b", re.I)
 
@@ -263,9 +265,27 @@ _PREY = re.compile(rf"{_WELL}(?:maybe |perhaps |probably |(?:can|could|does|will
 _MINE_DOES = re.compile(rf"\bmy (?:\w+ )?{_KIND}(?:'s| is| was) (?:the one )?(?:just |already |that is |that's |who is |who's )*(?:doing|taking|attacking)\b", re.I)  # "my knight's the one doing the taking"
 
 
+# "Is it my knight that's in trouble now?", "Maybe you mean my bishop is weak?"
+_TROUBLE = r"(?:hanging|loose|weak|in (?:trouble|danger)|undefended|unprotected|attacked|under attack|exposed|vulnerable|overloaded|(?:the|a) (?:problem|target|weak(?: spot| one)?|one)|not (?:safe|protected|defended|covered))"
+_TROUBLED = re.compile(rf"\bmy (?:own |other |poor )?({_KIND})(?: (?:on|at) [a-h][1-8])?(?:,? that| which)?(?:'s| is| might be| could be| looks?| seems?)? (?:\w+ ){{0,2}}?{_TROUBLE}\b", re.I)
+_WONDERS = re.compile(r"\?\W*$|\b(?:maybe|perhaps|probably|you mean|i guess|my guess|i(?:'d| would) say|could it be|is it)\b", re.I)
+
+
 def guesses(text: str) -> list[str]:
     """The sentences that are nothing but a guess at a piece."""
-    return [s for s in _sentences(re.sub(r"(?<=\w), (?=(?:maybe|perhaps|is it|(?:some|any)thing with)\b)", ". ", text.replace("\u2019", "'"))) if any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS)) and not _MINE_DOES.search(s)]
+    said = _sentences(re.sub(r"(?<=\w), (?=(?:maybe|perhaps|is it|(?:some|any)thing with)\b)", ". ", text.replace("\u2019", "'")))
+    return [s for s in said if (any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS)) or _TROUBLED.search(s) and _WONDERS.search(s)) and not _MINE_DOES.search(s)]
+
+
+_FINE = re.compile(rf"\bmy (?:own )?({_KIND})(?: (?:on|at) ([a-h][1-8]))?(?:'s| is| looks?| seems?| should be) (?:\w+ ){{0,2}}?(?:fine|safe|ok(?:ay)?|all ?right|good there|in no danger)\b", re.I)
+
+
+def calls_it_safe(v: Verdict, text: str) -> bool:
+    """"My rook is fine, isn't it?" And it is the very piece that falls."""
+    board, _ = scene(v)
+    hit = {board.piece_type_at(s): chess.square_name(s) for s in v.idea.targets}
+    return v.kind != "missed" and any(not re.search(r"\b(?:not|n't|no)\b[^.?!]{0,12}$", text[: m.start()]) and (kind := chess.PIECE_NAMES.index(m[1].lower())) in hit and m[2] in (None, hit[kind])
+                                      for m in _FINE.finditer(text.replace("\u2019", "'")))
 
 
 OWN = re.compile(r"\bmy\b|\b(?:hanging|loose|in trouble|in danger|undefended|unprotected)\b", re.I)  # a guess at what is hit, and not at who does it
@@ -327,7 +347,7 @@ def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names, known: bool
 
 ASKS_BACK = re.compile(r"\brecapture\b|\btakes? back\b", re.I)  # her question was what they could take back with
 _NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing\b(?!(?:'s| is)? (?:really )?(?:jump\w*|com(?:es|ing) to|i can see|(?:stand|stick|spring|leap)\w* (?:out|to)|obvious))|none\b|no ?body\b|no one\b|no piece\b|no\W*$|not (?:a|one) (?:piece|thing)\b)|\b(?:i (?:can'?t|cannot|couldn'?t)(?= (?:take|recapture|get|do|win)\b|\W*$)|i have nothing\b|nothing (?:can|of mine|left)\b)", re.I)
-_NOT_MINE = re.compile(r"\b(?:he|she|they)(?:'s| has|'ve| have)(?: got)? (?:something|somebody|some piece)\b[^.?!,]*", re.I)  # "he's got something that just takes it"
+_NOT_MINE = re.compile(rf"\b(?:he|she|they)(?:'s| has|'ve| have)(?: got)? (?:something|somebody|some piece)\b[^.?!,]*|{_TROUBLED.pattern}", re.I)  # "he's got something that just takes it", "is it my knight that's in trouble?"
 _SOMETHING = re.compile(r"\b(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))\b", re.I)
 
 

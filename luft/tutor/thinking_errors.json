@@ -275,7 +275,7 @@
       "Before you count, find every piece that looks at the square, on both sides.",
       "Count in pawns: three for a knight or a bishop, five for a rook, nine for the queen. Then compare both sides.",
       "Go through it capture by capture, and after each one ask who would be happy to stop there.",
-      "Do not forget the piece that stands behind another one on the same line. It counts, too."
+      "behind|Do not forget the piece that stands behind another one on the same line. It counts, too."
      ],
      "about_you": [
       "You counted who takes what, but the count was off.",

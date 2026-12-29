@@ -2,7 +2,7 @@ import chess
 import pytest
 
 from luft.board.model import MATE_GAIN, Line
-from luft.board.motifs import exchange, find_idea, pins, ranked_ideas
+from luft.board.motifs import exchange, find_idea, lined_up, pins, ranked_ideas
 
 A5, B7, C3, C7, D5, D7, E5, E8, F2, F6, G8 = (chess.parse_square(s) for s in ["a5", "b7", "c3", "c7", "d5", "d7", "e5", "e8", "f2", "f6", "g8"])
 
@@ -133,3 +133,10 @@ def test_a_sacrifice_that_is_taken_back_counts_at_the_end():
 
 def test_an_empty_line_is_quiet():
     assert find_idea(chess.Board(), Line(())).id == "quiet"
+
+
+def test_a_piece_that_stands_behind_another_one():
+    """A habit names it, so it has to be there: two rooks on one file, a queen behind a bishop, and nothing behind a knight."""
+    assert lined_up(chess.Board("4k3/8/3p4/8/8/8/3R4/3R2K1 w - - 0 1"), chess.D6, chess.WHITE)
+    assert lined_up(chess.Board("4k3/8/8/3p4/2B5/1Q6/8/6K1 w - - 0 1"), chess.D5, chess.WHITE)
+    assert not lined_up(chess.Board("4k3/8/8/3p4/2B5/8/8/3Q2K1 w - - 0 1"), chess.D5, chess.WHITE)

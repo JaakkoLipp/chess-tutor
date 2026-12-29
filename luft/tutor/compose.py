@@ -225,8 +225,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is the one.",
         "Yes, that is it.",
         "Right, that is it.",
+    ),
+    "found_foe": (  # the same, for a move of the other side
         "Yes, that is what {foe} plays.",
         "And that is what {foe} plays.",
+        "That is {foe}'s move, yes.",
     ),
     "found_move": (  # their better move is the very one, and they have said themselves what it does
         "That is the move.",
@@ -274,6 +277,13 @@ LINES: dict[str, tuple[str, ...]] = {
         "Yes, {foe}'s {piece}.",
         "It is {foe}'s {piece} that does it, yes.",
         "Yes, and it is {foe}'s {piece}, not yours.",
+    ),
+    "not_safe": (  # "my rook is fine, isn't it?"
+        "It is not, I am afraid.",
+        "It looks fine, and it is not.",
+        "No. Something can take it.",
+        "Not quite. Somebody is after it.",
+        "I would worry about it.",
     ),
     "found_guess": (  # "maybe her knight?"
         "Yes, the {piece}.",
@@ -1906,7 +1916,7 @@ SAME_WAY = {
     "into": (
         "{When}, against {foe}, your {mover} went to {land}, and {foe}'s {striker} was looking there already.",
         "You did the same {when}, against {foe}: your {mover} went to {land}, and {foe}'s {striker} was covering it.",
-        "Same as {when}, against {foe}. That time your {mover} went to {land}, right in front of {foe}'s {striker}.",
+        "Same as {when}, against {foe}. That time your {mover} went to {land}, where {foe}'s {striker} could take it.",
     ),
     "into_guard": (
         "{When}, against {foe}, your {mover} took a {taken} on {land}, and {foe}'s {striker} was protecting it.",
@@ -2011,7 +2021,7 @@ MOMENTS = (
     "There {is_are} {n} I would like to ask you about.",
     "We should look at {n}.",
     "I would like to show you {n}.",
-    "I have kept {n} for now.",
+    "I would like to go over {n} with you.",
     "There {is_are} {n} I did not want to interrupt you for.",
 )
 

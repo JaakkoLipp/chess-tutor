@@ -16,7 +16,7 @@ from pathlib import Path
 
 import chess
 
-from luft.board import hints
+from luft.board import hints, words
 from luft.board.model import VALUE, Fact, Verdict
 from luft.tutor.listen import Heard
 
@@ -45,7 +45,11 @@ class Diagnosis:
 
     @property
     def error(self) -> str:
-        return max(self.scores, key=self.scores.get)
+        """The likeliest one. Whoever overlooks a threat was busy with something of their own, so all kinds of words speak for that
+        one; when they have named a particular reason and the board bears it out, that says more."""
+        top = max(self.scores, key=self.scores.get)
+        named = [e for k in self.heard if (e := CONFIRMS.get(k)) in self.signs and ERRORS[e]["family"] == "missed_threat"]
+        return max(named, key=self.scores.get) if named and top == "saw_only_own_attack" else top
 
     @property
     def ranked(self) -> list[tuple[str, float]]:
@@ -218,6 +222,8 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
     """What the student says, quote by quote. How they thought beats what they wanted, the first reason beats the later ones,
     something said before adds little, and a reason that the board confirms beats a general one."""
     quiet = v is not None and v.idea.id == "quiet"
+    if v is not None and "line" not in h.reasons and set(words.read_squares(h.reasons.get("vague", ""))) - {v.move.to_square}:
+        h = replace(h, reasons={"line" if k == "vague" else k: q for k, q in h.reasons.items()})  # "I saw bishop to f6, looking good for me": that is a move they reckoned with
     fits = {k for k in h.reasons if CONFIRMS.get(k) in d.signs}
     thought = [k for k in h.reasons if k not in AIMS or k in fits]
     d.thought |= bool(thought) or "first_look" in h.reasons
@@ -228,6 +234,8 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
         witness = WITNESS[kind]
         if kind == "own_side" and "weakened_own_king" in d.signs and _MY_KING.search(quote):
             witness = {"weakened_own_king": 3.0}  # what they did not look at was their own king
+        elif kind == "one_step" and v is not None and not quiet and v.kind == "allowed":
+            witness = {"saw_only_own_attack": 2.2, "one_move_threat": 0.8}  # "I didn't think about what he does after that": and he had a blow, not just an answer
         elif kind in ("own_side", "unseen") and "expected" in h.reasons and _OTHERS.search(quote):
             witness = {"assumed_reply": 2.0}  # they had looked at the other side, and only at the one answer they wanted
         for error, weight in witness.items():
@@ -371,6 +379,6 @@ def fact(d: Diagnosis, pick=lambda options: options[0], fill: dict[str, str] | N
     `fill` and `flags` are the pieces and the circumstances of this moment, for the lines that name them."""
     e = ERRORS[d.error]
     about = [t for t in hints.usable(tuple(e["about_you"]), set(flags)) if set(re.findall(r"\{(\w+)\}", t.lower())) <= set(fill or {})]
-    habit, about = d.habit or pick(e["habit"]), pick([hints.fill(t, fill or {}) for t in about])
+    habit, about = d.habit or pick(hints.usable(tuple(e["habit"]), set(flags))), pick([hints.fill(t, fill or {}) for t in about])
     text = f"{about} {habit}" if d.clear else habit
     return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": habit, "about": about, "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})

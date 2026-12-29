@@ -6,6 +6,7 @@
   import { fade, slide } from 'svelte/transition';
   import { ask, call, type Note } from '../lib/api';
   import type { Desk } from '../lib/desk.svelte';
+  import { tidy } from '../lib/typeset';
   import { start } from './parts/start';
   import Tally from './parts/Tally.svelte';
   import Trouble from './parts/Trouble.svelte';
@@ -128,7 +129,7 @@
                 {#each notes(p.kind) as n (n.id)}
                   <li class={{ crossed: `notebook/${n.id}` in crossed }} out:slide={{ duration: 240 }}>
                     <span class="when">{cap(n.when)}</span>
-                    <p class="yours"><span>{n.text}</span></p>
+                    <p class="yours"><span>{tidy(n.text)}</span></p>
                     {@render eraser(`notebook/${n.id}`, n.text)}
                   </li>
                 {/each}
@@ -156,7 +157,7 @@
             {#each all ? told : told.slice(0, 6) as m (m.id)}
               <li class={{ crossed: `moments/${m.id}` in crossed }} in:fade={{ duration: 200 }} out:slide={{ duration: 240 }}>
                 <p class="family">{cap(m.when)}{#if m.foe}, against {within(m.foe)}{/if}, {m.what}.</p>
-                <p class="yours"><span>{m.words}</span></p>
+                <p class="yours"><span>{tidy(m.words)}</span></p>
                 <p class="ways">
                   {#if m.game}<Way label="Talk about the game against {within(m.foe)}, {m.when}" onclick={() => start(desk, 'start_review', { game: m.game })}>Open the game</Way>{/if}
                   {@render eraser(`moments/${m.id}`, m.words)}

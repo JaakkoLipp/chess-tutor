@@ -680,16 +680,18 @@ def why_it_holds(v: Verdict, move: chess.Move, names: Names) -> Fact | None:
     return Fact("holds", "line", hints.pick(list(ways), after.fen())[0], 4, after.fen(), arrows=tuple(arrows), tone="good", data={"move": move.uci(), "before": v.board.fen(), "ways": ways, "proof": proof})
 
 
-def taken_back(v: Verdict, back: chess.Move, line: Line, names: Names) -> Fact | None:
+def taken_back(v: Verdict, back: chess.Move, line: Line, names: Names, pick=lambda ways: ways[0]) -> Fact | None:
     """"And then I take back." So they can, and what comes of it: what the other side takes next, or who has more when it is
-    over. `line`: the best play for the other side after it. None for an even trade with nothing behind it."""
+    over. `line`: the best play for the other side after it. None for an even trade with nothing behind it. `pick` chooses the wording."""
     taken = _after(_after(v.board, v.move), v.reply.moves[0])
     after, piece = _after(taken, back), chess.piece_name(taken.piece_type_at(back.from_square))
     move, idea = line.moves[0] if line.moves else None, find_idea(after, line)
     why, arrows, rings, proof = _why(Story(after, line, idea, names), 0) if move and idea.gain >= 1 else ("", [], [], [])
     takes = move and bool(after.piece_type_at(move.to_square))
     if move and idea.gain >= 1 and (takes or why or _after(after, move).is_checkmate()):
-        text, end = f"Your {piece} can take back, and then {_says(after, move, names)}. {'' if takes else why}".strip(), _after(after, move)
+        then, end = _says(after, move, names), _after(after, move)
+        text = pick((f"Your {piece} can take back, and then {then}.", f"You can take back with the {piece}, and then {then}.", f"If your {piece} takes back, {then}.", f"You take back with the {piece}, and {then}."))
+        text = f"{text} {'' if takes else why}".strip()
         proof = [["before", "legal", back.uci()], *_end_proof(end), *([] if takes else proof)]
     else:
         lost, got, _, _ = _tally(v.board, after, names)

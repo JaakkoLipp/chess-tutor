@@ -66,7 +66,7 @@ async def main() -> None:
             b.push_uci(uci)
             came.setdefault(b.fen(), b.copy())
     gate, form = asyncio.Semaphore(12), hashlib.md5((listen.SYSTEM + json.dumps(listen.SCHEMA)).encode()).hexdigest()
-    right, close, wrong = Counter(), Counter(), []
+    right, close, wrong, near = Counter(), Counter(), [], []
 
     async with Analyst(slots=4) as analyst:
 
@@ -93,6 +93,8 @@ async def main() -> None:
                         diagnosis.later(d, heard, v)
             right[r["error"]] += d.error == r["error"]
             close[r["error"]] += d.family == FAMILY[r["error"]]
+            if d.error != r["error"] and d.family == FAMILY[r["error"]]:
+                near.append(f"{name}: {r['error']} -> {d.error}")
             if d.family != FAMILY[r["error"]]:
                 wrong.append((name, r["error"], d.error, [(k, t) for k, _, t in answers(r)], [(e, round(w, 1), q) for e, w, q in d.why if w > 0]))
 
@@ -104,6 +106,7 @@ async def main() -> None:
             for k, t in said:
                 print(f"   {k}: {t}")
             print("  ", why)
+        print("\nthe right kind, and another one of the five:", *sorted(near), sep="\n   ")
     n = len(talks)
     print(f"\n{n} conversations: the kind of error {sum(close.values())} = {sum(close.values()) / n:.0%}, the exact one {sum(right.values())} = {sum(right.values()) / n:.0%}; ${llm.cost:.4f}")
 

@@ -48,6 +48,12 @@ def takers(board: chess.Board, square: chess.Square, side: chess.Color, occupied
             yield frm
 
 
+def lined_up(board: chess.Board, square: chess.Square, side: chess.Color) -> bool:
+    """Does another piece of theirs stand behind one that attacks this square, on the same line?"""
+    now = board.attackers_mask(side, square)
+    return any(board.attackers_mask(side, square, board.occupied & ~chess.BB_SQUARES[a]) & ~now for a in chess.scan_forward(now))
+
+
 def exchange(board: chess.Board, square: chess.Square, by: chess.Color, first: chess.Square | None = None) -> int:
     """What `by` wins by starting to take on `square` when both sides may stop at any time (static exchange evaluation).
 

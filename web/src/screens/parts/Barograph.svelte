@@ -5,6 +5,7 @@
 <script lang="ts">
   import { nth } from '../../lib/count';
   import { smooth } from './line';
+  import { tidy } from '../../lib/typeset';
 
   interface Props {
     curve: (number | null)[];
@@ -44,7 +45,7 @@
       aria-label="Move {nth(m.ply)}. {m.solved ? 'You have talked about it.' : 'Not talked about yet.'}"
       onclick={onopen}
     >
-      <span class="tip"><b class="tabular">Move {nth(m.ply)}</b>{#if m.words}<q>{m.words}</q>{:else if !m.solved} not talked about yet{/if}</span>
+      <span class="tip"><b class="tabular">Move {nth(m.ply)}</b>{#if m.words}<q>{tidy(m.words)}</q>{:else if !m.solved} not talked about yet{/if}</span>
     </button>
   {/each}
 </div>

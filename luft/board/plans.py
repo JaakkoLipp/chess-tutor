@@ -217,7 +217,7 @@ def _king_moves(look: _Look) -> Iterator[Reason]:
     who, who_proof = look.starts
     steps = look.then.piece_type_at(look.line[1].from_square) == chess.KING
     ask = ((f"Which checks does {n.foe} have?", "How safe is your king where it stands?", f"What would {n.foe} play with two moves in a row?", "Where would your king go after a check?"),
-           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can give check?", "What could you put in between, and would it hold?", "If there is a check, where does your king go?"), look.ask_doer())
+           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can get at your king?", "What could you put in between, and would it hold?", "If there is a check, where does your king go?"), look.ask_doer())
     about = ("It is about your king.", [_on(look.after, king)])
     if steps and look.after.has_castling_rights(look.you):
         forced, side = _only_king(look.then), chess.COLOR_NAMES[look.you]
@@ -338,7 +338,7 @@ def _busy(look: _Look) -> Iterator[Reason]:
         king, whose, forced = b.king(look.foe), n.owner(look.foe), _only_king(b)
         yield Reason("their_king", 1.1, (f"You had a check that {n.foe} would not have liked.", f"It is about {whose} king.", was),
                      (("Which checks did you have before you moved?", f"Go through your checks one by one. What does {n.foe} do against each of them?", f"How safe is {whose} king where it stands?", f"Which way to {whose} king was open?"),
-                      (f"What can {n.foe} do after a check?", f"If you give check, can {n.foe} put something in between, and at what price?", f"Where could {whose} king go after a check?", f"Which lines lead to {whose} king?"), look.ask_mine()),
+                      (f"What can {n.foe} do after a check?", f"If you give check, can {n.foe} put something in between, and at what price?", f"Where could {whose} king go after a check?", "Which of your pieces can give check in one move?"), look.ask_mine()),
                      better=f"{whose[:1].upper()}{whose[1:]} king has to move, and after that it cannot castle any more." if forced else f"The best answer is a step with {whose} king, and after that it cannot castle any more.", rings=(king,),
                      proof=([["after", [m.uci()], "check"]], [_on(look.before, king)], was_proof),
                      better_proof=[["check"], ["only_king"] if forced else ["king_step", look.best[1].uci()], ["steps_cost", look.best[1].uci()]], here=False)

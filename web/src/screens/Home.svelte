@@ -10,6 +10,7 @@
   import { light } from '../lib/light.svelte';
   import { prefs } from '../lib/prefs.svelte';
   import { go } from '../lib/router.svelte';
+  import { tidy } from '../lib/typeset';
   import Maren from '../parts/Maren.svelte';
   import Rings from '../parts/Rings.svelte';
   import Words from '../parts/Words.svelte';
@@ -159,7 +160,7 @@
     <aside in:fade={{ duration: 400, delay: 160 }}>
       {#if data.takeaway}
         <figure>
-          <blockquote>{data.takeaway.text}</blockquote>
+          <blockquote>{tidy(data.takeaway.text)}</blockquote>
           <figcaption class="small">What you took home from {data.takeaway.source}</figcaption>
         </figure>
       {/if}

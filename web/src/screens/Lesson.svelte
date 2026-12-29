@@ -7,6 +7,7 @@
   import { ask } from '../lib/api';
   import type { Desk } from '../lib/desk.svelte';
   import { go } from '../lib/router.svelte';
+  import { tidy } from '../lib/typeset';
   import Homework from './parts/Homework.svelte';
   import Press from './parts/Press.svelte';
   import { busy, leaves, start } from './parts/start';
@@ -74,7 +75,7 @@
               <p class="when">{cap(l.when)}</p>
               <div>
                 <p class="label">Lesson {number(l.number)}{#if l.goal}: {l.goal}{/if}</p>
-                {#if l.takeaway}<p class={['takeaway', { yours: l.own_words }]}>{l.takeaway}</p>{/if}
+                {#if l.takeaway}<p class={['takeaway', { yours: l.own_words }]}>{tidy(l.takeaway)}</p>{/if}
                 <p class="small how">
                   {#if l.steps.length}
                     <span class="marks" aria-hidden="true">{#each l.steps as s, i (i)}<i class={{ on: s.right }}></i>{/each}</span>

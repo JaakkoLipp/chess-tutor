@@ -135,3 +135,23 @@ def test_the_finding_is_theirs_when_they_have_named_it(recapture):
     d = Diagnosis(heard={"plan"})
     d.add("no_aim", 2.0, "it looked nice there")
     assert not d.theirs
+
+
+def test_not_thinking_of_the_answer_is_worse_when_the_answer_is_a_blow(recapture):
+    """"I didn't really think about what he does after that." After a quiet move that is a threat without a follow-up. Here something falls."""
+    d = diagnose(recapture, heard(attack="wanted to get something pointed at the knight", one_step="didn't really think about what he does after"))
+    assert d.error == "saw_only_own_attack"
+
+
+def test_the_reason_they_name_beats_the_general_one():
+    """"I didn't even think about what it was still guarding": the knight had been guarding e5, and that says more than all the talk about the queen before it."""
+    v = mistake("e4 e5 Nf3 Nc6 Bc4", "Na5", "Nxe5", Idea("loose", 0, chess.F3, (chess.E5,), 1))
+    d = diagnose(v, heard(attack="I was looking at his bishop on c4", own_side="I didn't really look past that"), heard(guard="I didn't even think about what it was still guarding"))
+    split(d, False)
+    assert "moved_the_guard" in d.signs and d.error == "moved_the_guard", d.scores
+
+
+def test_a_move_with_a_square_is_a_line_and_not_vague(recapture):
+    d = diagnose(recapture, heard(vague="i saw knight to f6 looking good for me"))
+    assert "line" in d.heard and "vague" not in d.heard
+    assert "vague" in diagnose(recapture, heard(vague="it looked good on c6")).heard

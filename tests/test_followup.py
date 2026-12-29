@@ -6,6 +6,10 @@ import chess
 import pytest
 from test_room import Desk, _talk_about, analyst  # noqa: F401
 
+from luft.store.memory import Memory
+from luft.tutor import compose
+from luft.tutor.spoken import spoken
+
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
 ROOK_ON_H7 = ("8/1pr4p/4k1p1/p3p1P1/B2b4/1K5R/N7/8 w - - 2 36", "h3h7")
@@ -596,3 +600,74 @@ async def test_a_wrong_name_at_the_end_does_not_cost_them_the_lesson(analyst):  
     await d.say("i looked at his queen on d8 first")
     said = _heard(d)
     assert "rook, not a queen" in said and len(said.split()) > 14, said
+
+
+async def test_a_piece_that_is_gone_may_have_been_in_the_old_game(analyst):  # noqa: F811
+    """She has just told them about the queen they lost to Rosa. "What my queen protects" is about that game: there is none on the board."""
+    fen = "rnb1kb1r/ppp1pppp/5n2/8/8/2N5/PPPP1PPP/R1B1KBNR b KQkq - 0 5"
+    d = await _hinted(analyst, (fen, "f6g4"), 0)
+    top = d.room.top
+    top.new, top.solved, top.stage = chess.Move.from_uci("e7e5"), True, "why"
+    top.past = Memory("m1", "mistake", "On Tuesday against Rosa, your queen on d4 was taken.", "on Tuesday", "Rosa", (1,))
+    await d.say("I looked at what my queen protects.")
+    assert d.acts[-1] == "why_here", d.last
+
+
+async def test_the_right_answer_with_a_question_mark_is_no_question(analyst):  # noqa: F811
+    """"The bishop can just take my knight on g4, can't it?" "Have a look: which of her pieces can reach it?" They had looked."""
+    for text in ("The bishop can just take my knight on g4, can't it?", "Can the bishop take my knight on g4?", "Isn't it that the bishop takes my knight on g4?"):
+        d = await _hinted(analyst, ("r1bqk2r/1pp1nppp/1p1p1n2/1P2N3/4P3/2PP4/P4PPP/RN1QKB1R w KQkq - 0 10", "e5g4"), 2)
+        await d.say(text)
+        assert d.room.top.stage in ("retry", "split"), (text, d.last)
+
+
+async def test_a_guess_at_the_piece_in_trouble_gets_a_yes_or_a_no(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("r2qk1r1/ppp2p2/2npbn2/4p1B1/4PP2/3P4/PPP5/R2QKBR1 b Qq - 0 14", "e5f4"), 2)
+    d.room.top.asking = "If your knight on f6 is taken, what could you take back with?"
+    await d.say("Honestly I'm staring and I don't see it. Is it my knight that's in trouble now?")
+    first = next(b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"])
+    assert first in {spoken(t.lstrip("~")) for t in compose.lines("so_it_is")}, first
+    d = await _hinted(analyst, ("r2qk1r1/ppp2p2/2n1bB2/4p3/5p2/3P4/PPP5/R2QKBR1 b Qq - 0 16", "d8f6"), 1)
+    await d.say("I don't see it. Maybe you mean my bishop is weak? I was only ready for the queen to h5.")
+    said = _heard(d)
+    assert "your bishop on e6" in said and "h5" not in said, said
+
+
+async def test_my_rook_is_fine_and_it_is_not(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("r6k/p2R2pp/8/1p1P2b1/1p6/3n4/PP4PP/4R1K1 w - - 1 33", "e1e5"), 2)
+    await d.say("my rook on e5 is fine isnt it")
+    said = _heard(d)
+    assert any(said.startswith(spoken(t)) for t in compose.lines("not_safe")), said
+
+
+async def test_the_knight_that_just_went_there(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("r1bqkbnr/2p1pppp/p1p5/4P3/3p4/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 6", "f3d4"), 1)
+    await d.say("Honestly, I'm not seeing it. My guess is my knight that just went pawn-hunting is out there all alone?")
+    said = _heard(d)
+    assert "Which one" not in said and "knight" in said, said
+
+
+async def test_some_pawn_in_passing_is_no_answer(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2", "g7g6"), 1)
+    await d.say("I'm not seeing it. I thought that was what the pawn was for.")
+    assert "pawn on e5" not in _heard(d)
+
+
+async def test_what_the_other_side_plays_is_never_their_own_move(analyst):  # noqa: F811
+    """"That is what Kwame plays" about a move of the student's: the nods for a move of theirs must not say that."""
+    assert not any("{foe}" in t for t in (*compose.LINES["found"], *compose.LINES["found_asked"], *compose.LINES["found_move"], *compose.LINES["found_yours"]))
+    assert all("{foe}" in t for t in compose.LINES["found_foe"])
+
+
+async def test_one_move_is_answered_once(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("r2qk1r1/ppp2p2/2n1bB2/4p3/5p2/3P4/PPP5/R2QKBR1 b Qq - 0 16", "d8f6"), 1)
+    await d.say("the queen goes to h5")
+    assert d.acts[-1] == "not_that", d.last
+    await d.say("I still think it's the queen to h5")
+    assert d.acts[-1] != "not_that", d.last
+
+
+async def test_the_question_does_not_say_the_sentence_before_it_again():
+    from luft.scenes.moment import _twice
+    assert _twice("Which of your pieces is protected, but perhaps not well enough?", "One of your pieces is not protected well enough.")
+    assert not _twice("Which of Kwame's pieces can take something with its next move?", "One of your pieces is not protected well enough, Kwame.")

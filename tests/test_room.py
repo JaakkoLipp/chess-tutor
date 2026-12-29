@@ -676,7 +676,7 @@ async def test_a_piece_that_can_be_recaptured_does_not_hang(analyst):
     d = Desk(analyst)
     await _talk_about(d, *BG4, "I wanted to attack her queen")
     await d.say("if the bishop takes on f6, I don't think I have anything to take back with. Did I leave the knight just hanging there?")
-    assert "found" in d.acts and "though" in d.last and "can take back, and then" in d.last, d.last
+    assert "found" in d.acts and "though" in d.last and re.search(r"takes? back|take back", d.last) and "takes your bishop on g4" in d.last, d.last
 
 
 async def test_who_sees_the_move_and_misses_the_protector_hears_both(analyst):
