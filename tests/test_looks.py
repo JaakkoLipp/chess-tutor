@@ -46,6 +46,18 @@ def test_the_first_time_is_not_this_time():
     assert looks.owns_up("the first time i just assumed he'd take back") and not looks.owns_up("i looked at his bishop")
 
 
+@pytest.mark.parametrize("text, luck", [
+    ("It looked ok. I saw the knight to f6 and then I stopped there because it seemed fine for me. I didn't really go further than that.", True),
+    ("I just did knight takes d6, check. Didn't look at much before, was still thinking about what I lost.", True),
+    ("just a feeling", True), ("not much, honestly", True), ("gut", True),
+    ("This time I actually looked at what he could do, before I didn't look at anything.", False),
+    ("I checked whether anything was attacking that square first. I just kind of blanked on the queen before.", False),
+    ("I looked at the whole board, it seemed fine", False), ("I asked what his last move did", False),
+])
+def test_a_move_that_holds_by_luck(text, luck):
+    assert looks.unchecked(text) == luck
+
+
 def test_there_is_something_to_say_about_every_error():
     for error in ERRORS:
         lines = compose.LINES[f"look_{error}"]

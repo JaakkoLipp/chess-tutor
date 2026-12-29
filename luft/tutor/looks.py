@@ -73,6 +73,21 @@ def missing_before(error: str, text: str, v: Verdict) -> bool:
     return False
 
 
+# "It looked ok, so I stopped there." "Didn't look at much before." The second move holds, and they could not know that.
+_NOTHING_CHECKED = re.compile(
+    r"\b(?:did(?:n'?t| not)|never|without) (?:(?:really|even|actually|exactly|honestly) )*(?:look(?:ed|ing)?|check(?:ed|ing)?|think(?:ing)?|thought|go|went|going)\b[^.?!]{0,30}?\b(?:much|further|anything|hard|a lot|properly|too far|it through)\b"
+    r"|\b(?:and|then|i|just) stopped (?:there|looking|thinking)\b|\b(?:just|only) (?:a )?(?:feeling|guess(?:ed|ing)?|hunch|instinct|luck)\b|\bgut\b|^\W*(?:honestly,? )?not (?:very )?much\b"
+    r"|\b(?:it|that|this(?: one)?) (?:just |kind of |sort of )?(?:looked|seemed|felt) (?:ok(?:ay)?|fine|good|right|alright|natural|decent|safe|safer|better|nice)\b", re.I)
+_CHECKED = re.compile(
+    r"\bthis time\b|\bnow\b|\bi (?:(?:just|also|actually|really|first|then) )*(?:look(?:ed)? (?:at|for|if|where|whether|ahead|behind|around|again)|check(?:ed)?\b(?! anything)|count(?:ed)?|asked|compared|made sure|went (?:further|through|square)|played it out)\b", re.I)
+
+
+def unchecked(text: str) -> bool:
+    """They say how they came to the move that holds, and it was no look at the board."""
+    text = text.replace("\u2019", "'")
+    return bool(_NOTHING_CHECKED.search(text)) and not _CHECKED.search(text)
+
+
 def owns_up(text: str) -> bool:
     """They say what they did wrong the first time, all by themselves."""
     return bool(_OWNS.search(text.replace("’", "'")))

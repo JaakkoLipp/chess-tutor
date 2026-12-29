@@ -269,7 +269,7 @@ async def _look(scene: Scene, said: str) -> bool:
         return False
     if not scene.on_board:
         return lookup.about_a_game(said) and await _no_board(scene)
-    if scene.name == "moment" and scene.stage in ("ask", "probe", "split", "why") and not lookup.OPENS.match(said):
+    if scene.name == "moment" and scene.stage in ("ask", "probe", "split", "why") and not (lookup.OPENS.match(said) and lookup.INVERTED.search(said)):
         return False  # she has asked them something, and this may well be the answer
     board, names = scene.view().board, scene.names
     found = lookup.look_up(said, board, names)

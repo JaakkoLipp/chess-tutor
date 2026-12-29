@@ -82,6 +82,7 @@ class Back:
     can: tuple[chess.PieceType, ...]  # and what of theirs really can
     nothing: bool = False  # they say that nothing can
     then: tuple[chess.PieceType, chess.PieceType] | None = None  # what takes there again, and what it takes: the exchange is not over
+    held: chess.PieceType | None = None  # it could take back as things stand, and will be gone when it comes to that
 
 
 @dataclass(frozen=True)
@@ -250,12 +251,13 @@ _BARE = re.compile(rf"{_WELL}{_HEDGE}(?:with |from )?(?:the|that|this|my|his|her
 _PUSH = re.compile(r"\b(?:maybe|perhaps|could (?:he|she|they)|does (?:he|she)|is it|probably|i guess)\b[^.?!]{0,24}?\b(?:push(?:es|ing)? (?:a|the|his|her|their|my|that|some) (?:\w+ )?pawns?|(?:tak(?:e|es|ing)|chas(?:e|es|ing)|hit(?:s|ting)?|kick(?:s|ing)?|attack(?:s|ing)?)\b[^.?!]{0,24}? with (?:a|the|his|her|their) pawn|pawns? (?:(?:could|can|might|would) )?(?:push|move))\b", re.I)
 # "Maybe her knight could jump in somehow?", "maybe he goes after my bishop"
 _HOPS = re.compile(rf"\b(?:maybe|perhaps|could|might|probably)\b (?:(?:his|her|their|\w+'s) {_KIND} (?:can |could |might |will )?(?:just |maybe )?(?:jumps?|hops?|swings?|comes?|goes|go|do(?:es)?|gets?|moves?|sneaks?)|(?:he|she|they) (?:can |could |might |will )?(?:just |maybe )?(?:go(?:es)? (?:after|for)|chas(?:es?|ing)|tak(?:es?|ing)|grabs?|wins?) (?:my|the|that) {_KIND})\b[^.?!]{{0,30}}\W*$", re.I)
-_PREY = re.compile(rf"{_WELL}(?:maybe |perhaps |probably |(?:can|could|does|will|is) )?(?:he|she|they|\w+)(?:'s| is| can| could| might| will| would|'ll|'d)? ?(?:just |simply |maybe |only )?(?:tak(?:e|es|ing)|attack(?:s|ing)?|want(?:s|ing)?|hit(?:s|ting)?|win(?:s|ning)?|get(?:s|ting)?|grab(?:s|bing)?) my {_KIND}\b[^.?!]{{0,24}}\W*$", re.I)
+_PREY = re.compile(rf"{_WELL}(?:maybe |perhaps |probably |(?:can|could|does|will|is) )?(?:he|she|they|\w+)(?:'s| is| can| could| might| will| would|'ll|'d)? ?(?:just |simply |maybe |only )?(?:tak(?:e|es|ing)|attack(?:s|ing)?|want(?:s|ing)?|hit(?:s|ting)?|win(?:s|ning)?|get(?:s|ting)?|grab(?:s|bing)?) (?:my|one of my) {_KIND}s?\b[^.?!]{{0,24}}\W*$", re.I)
+_MINE_DOES = re.compile(rf"\bmy (?:\w+ )?{_KIND}(?:'s| is| was) (?:the one )?(?:just |already |that is |that's |who is |who's )*(?:doing|taking|attacking)\b", re.I)  # "my knight's the one doing the taking"
 
 
 def guesses(text: str) -> list[str]:
     """The sentences that are nothing but a guess at a piece."""
-    return [s for s in _sentences(re.sub(r"(?<=\w), (?=(?:maybe|perhaps|is it|(?:some|any)thing with)\b)", ". ", text.replace("\u2019", "'"))) if any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS))]
+    return [s for s in _sentences(re.sub(r"(?<=\w), (?=(?:maybe|perhaps|is it|(?:some|any)thing with)\b)", ". ", text.replace("\u2019", "'"))) if any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS)) and not _MINE_DOES.search(s)]
 
 
 OWN = re.compile(r"\bmy\b|\b(?:hanging|loose|in trouble|in danger|undefended|unprotected)\b", re.I)  # a guess at what is hit, and not at who does it
@@ -320,10 +322,38 @@ _NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|s
 _SOMETHING = re.compile(r"\b(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))\b", re.I)
 
 
-def takes_back(v: Verdict, text: str, asked: bool = False) -> tuple[Back, str] | None:
+def capture_on(v: Verdict, square: chess.Square) -> tuple[chess.Board, chess.Move, list[chess.Move]] | None:
+    """The capture on this square in the line that hurts, the position before it, and the moves that lead there."""
+    board, before = scene(v)[0].copy(stack=False), []
+    for i, m in enumerate(v.reply.moves):
+        if m not in board.legal_moves:
+            return None
+        if i % 2 == 0 and m.to_square == square and board.is_capture(m):
+            return board, m, before
+        board.push(m)
+        before.append(m)
+    return None
+
+
+def _as_things_stand(v: Verdict, square: chess.Square) -> set[chess.PieceType]:
+    """What could take back if something were taken on this square straight away."""
+    board, out = scene(v)[0], set()
+    for m in board.legal_moves:
+        if m.to_square == square and board.is_capture(m):
+            taken = board.copy(stack=False)
+            taken.push(m)
+            out |= {taken.piece_type_at(x.from_square) for x in taken.legal_moves if x.to_square == square}
+    return out
+
+
+def takes_back(v: Verdict, text: str, asked: bool = False, shown: bool = False) -> tuple[Back, str] | None:
     """"If he takes, I take back with the pawn": is there such a pawn? And the rest of what they say. `asked`: it was her
-    question, and then "the bishop on g4" is an answer to it, and not the piece that strikes."""
+    question, and then "the bishop on g4" is an answer to it, and not the piece that strikes. `shown`: they know which of their
+    pieces it is about. When that one falls a move later than the first thing that is taken, taking back is about that."""
     board, blow = scene(v)
+    later = capture_on(v, v.idea.targets[0]) if shown and v.kind != "missed" and v.idea.id == "loose" and v.idea.ply and blow and blow.to_square not in words.read_squares(text) else None
+    if later:
+        board, blow = later[0], later[1]
     m = RETAKES.search(text := text.replace("\u2019", "'"))
     if v.kind == "missed" or blow is None or not board.is_capture(blow) or not (m or asked):
         return None
@@ -337,7 +367,9 @@ def takes_back(v: Verdict, text: str, asked: bool = False) -> tuple[Back, str] |
         if kind is None and not (m or nothing or _SOMETHING.search(text)):
             return None
     by = sorted((x for x in after.legal_moves if x.to_square == blow.to_square), key=lambda x: (after.piece_type_at(x.from_square) != kind, VALUE[after.piece_type_at(x.from_square)] or 99))
-    return Back(blow.to_square, kind, tuple(dict.fromkeys(after.piece_type_at(x.from_square) for x in by)), nothing and kind is None, _and_again(after, by[0]) if by else None), rest
+    can, now = tuple(dict.fromkeys(after.piece_type_at(x.from_square) for x in by)), _as_things_stand(v, blow.to_square) if later else set()
+    held = None if kind in can else kind if kind in now else max(now) if kind is None and now and not can else None
+    return Back(blow.to_square, kind, can, nothing and kind is None, _and_again(after, by[0]) if by else None, held), rest
 
 
 def _their_own(v: Verdict, board: chess.Board, blow: chess.Move, text: str) -> chess.PieceType | None:
@@ -405,6 +437,25 @@ def names_it(v: Verdict, heard: Heard) -> bool:
 _AFTER_ALL_NOT = re.compile(r"^\W*(?:(?:wait|oh|hm+),? )?(?:no\b|(?:but |except )?(?:that|it|he|she|they) (?:can'?t|cannot|doesn'?t|isn'?t|is not|does not))", re.I)
 
 
+_TAG_NO = re.compile(r"\W*no\W*\?\W*", re.I)  # "The knight takes it. No?"
+
+
+def _after_all(said: list[str]) -> list[str] | None:
+    """"He is protected by the queen? No... the bishop takes it." They take something back, and only what comes after it still
+    stands. None when they take nothing back."""
+    turns = [i for i, s in enumerate(said) if i and _AFTER_ALL_NOT.search(s) and not _TAG_NO.fullmatch(s)]
+    if not turns:
+        return None
+    rest = re.sub(r"^\W*(?:(?:wait|oh|hm+),? )?no\b[\s,.\u2026-]*", "", said[turns[-1]], flags=re.I)
+    return [s for s in (rest, *said[turns[-1] + 1:]) if s.strip()]
+
+
+def stands(text: str) -> str:
+    """What they still say at the end, when they take something back in the middle."""
+    left = _after_all(_sentences(text.replace("\u2019", "'")))
+    return text if left is None else " ".join(left)
+
+
 def _denies(text: str) -> bool:
     """They say that it cannot happen, or that they do not know."""
     return bool(_OPEN.search(text) or _DENIES.search(_ALONE.sub("", _TAG.sub("", text))))
@@ -414,13 +465,14 @@ def has_it(v: Verdict, heard: Heard, names: Names, shown: bool = False) -> bool:
     """Is the whole answer in their words, whatever else they ask or say with it? "The bishop can just take it, was that ok?"
     One sentence with all of it is enough: "His bishop takes d5. I didn't count that one." """
     whole = _not_the_old_check(v, _REPORT.sub("", heard.text.replace("\u2019", "'")))
+    if (left := _after_all(_sentences(whole))) is not None:
+        whole = " ".join(left)
+        heard = replace(heard, text=whole, mentions=words.moves_in(whole, (scene(v)[0], v.board), names))
     if v.kind == "missed" or not _denies(whole) and wrong_hand(v, hands(v, heard), names):
         return False
     if any(_wrong_guess(v, s, names) for s in guesses(whole)):
         return False
     said = _sentences(whole)
-    if any(_AFTER_ALL_NOT.search(s) for s in said[1:]):
-        said = []
     if len(whole.split()) > 4:  # "e4... I am looking, but nothing jumps out"
         said = [s for s in said if not re.fullmatch(r"\W*[a-h][1-8]\W*", s)]
     for text in dict.fromkeys((whole, *said)):
@@ -505,7 +557,30 @@ def finisher(v: Verdict, text: str) -> tuple[chess.PieceType, chess.Square] | No
     return None
 
 
-_FALLS_SHORT = re.compile(r"\b(?:\w+n't|not|never)\b[^.?!]{0,16}?\b(?:reach|get (?:there|to|at)|go there|see it|hit it|touch|take (?:it|that|anything))\b", re.I)
+_DOES = rf"(?:{_STRIKES}|comes?|goes|go|gets?|moves?|jumps?|reach(?:es)?|slides?|attacks?|hits?|forks?)"
+
+
+def other_one(v: Verdict, text: str) -> chess.Square | None:
+    """"The bishop on g4 comes to e3": a bishop does, and it is not that one. The square of the one they name, if it cannot do it."""
+    board, blow = scene(v)
+    text = text.replace("\u2019", "'").lower()
+    if blow is None or chess.square_name(blow.from_square) in words_in(text):
+        return None
+    kind = chess.piece_name(board.piece_type_at(blow.from_square))
+    pattern = (rf"\b(?:{kind} (?:on|from|at) (?:the )?([a-h][1-8])|([a-h][1-8])[- ]{kind})\b,? "
+               rf"(?:(?:it|he|she|they|that|which|just|simply|then|now|also|can|could|will|would|is|to|and)\s+)*{_DOES}\b")
+    for m in re.finditer(pattern, text):
+        square = chess.parse_square(m[1] or m[2])
+        if square != blow.from_square and board.piece_at(square) == board.piece_at(blow.from_square) and not any(x.from_square == square and x.to_square == blow.to_square for x in board.legal_moves):
+            return square
+    return None
+
+
+def words_in(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+_FALLS_SHORT = re.compile(r"\b(?:\w+n't|not|never)\b[^.?!]{0,16}?\b(?:reach|get (?:there|to|at)|go there|see it|hit it|touch|take (?:it|that|anything)|do (?:that|it|this))\b", re.I)
 
 
 def gives_up_on(v: Verdict, text: str) -> chess.PieceType | None:
@@ -513,9 +588,10 @@ def gives_up_on(v: Verdict, text: str) -> chess.PieceType | None:
     board, blow = scene(v)
     if v.kind == "missed" or blow is None:
         return None
-    kind = board.piece_type_at(blow.from_square)
+    kind, before = board.piece_type_at(blow.from_square), set()
     for s in _sentences(text.replace("\u2019", "'")):
         named = {p.kind for p in words.read_pieces(s, board, v.board.turn) if p.whose != "me" and blow.from_square in p.squares}
+        named, before = named or (before if _AFTER_ALL_NOT.search(s) else set()), named  # "The bishop takes it. No wait, it can't do that."
         if _FALLS_SHORT.search(s) and named == {kind} and not re.search(rf"\bmy (?:own )?{chess.piece_name(kind)}\b", s, re.I):
             return kind
     return None

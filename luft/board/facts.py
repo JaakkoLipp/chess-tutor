@@ -148,7 +148,8 @@ class Story:
         if i.id == "loose":
             sq = i.targets[0]
             theirs, own = before.attackers(self.hunter, sq), before.attackers(foe, sq)
-            out |= {"alone": not own, "pawn": before.piece_type_at(sq) == chess.PAWN, "outnumbered": len(theirs) > len(own), "several": len(theirs) >= 2,
+            holds = start.attackers(foe, self.hit()[0])  # what protects it as things stand, and not when it comes to that
+            out |= {"alone": not own, "bare": not holds, "held": not own and len(holds) == 1, "line": before.piece_type_at(move.from_square) in (chess.BISHOP, chess.ROOK, chess.QUEEN), "pawn": before.piece_type_at(sq) == chess.PAWN, "outnumbered": len(theirs) > len(own), "several": len(theirs) >= 2,
                     "cheaper": VALUE[before.piece_type_at(move.from_square)] < VALUE[before.piece_type_at(sq)]}
         if i.id == "pin":
             out["standing"] = any(p.pinned == self.hit()[0] and p.king == king for p in pins(start, foe))
@@ -572,7 +573,8 @@ def _does(board: chess.Board, move: chess.Move, after: chess.Board, names: Names
         return None
     ways, proof = found
     if lost and nothing_free(after):  # what it does, and that nothing goes wrong this time
-        ways = tuple(f"{w.removesuffix('.')}, and {end}." for w in ways for end in ("nothing of yours can simply be taken", "nothing of yours hangs", f"{names.foe} cannot win anything by taking"))
+        ends = ("nothing of yours can simply be taken", "nothing of yours hangs", f"{names.foe} cannot win anything by taking")
+        ways = tuple(f"{w} {_cap(end)}." if len(w.split()) > 9 or ". " in w else f"{w.removesuffix('.')}, and {end}." for w in ways for end in ends)
         proof = [*proof, ["nothing_free"]]
     return ways, [], proof
 
@@ -601,7 +603,7 @@ def _brings(board: chess.Board, move: chess.Move, after: chess.Board, names: Nam
         return ("It puts your rook on a file without pawns.", f"It brings your rook to the {_name(to)[0]}-file, where no pawn is in its way."), [["no_pawns_on", _name(to)]]
     was, now = reach(board, start), reach(after, to)
     if now >= was + 3 and now >= 5:
-        return ((f"From {_name(to)} your {name} reaches {_many(now)} squares; before, it was {_many(was)}.", f"Your {name} reaches {_many(now)} squares from {_name(to)}, and {_many(was)} from where it stood."),
+        return ((f"It gives your {name} more room: {_many(now)} squares, and before it had {_many(was)}.", f"Your {name} can go to {_many(now)} squares from {_name(to)}. Before, it had {_many(was)}."),
                 [["reaches", _name(to), now], ["before", "reaches", _name(start), was]])
     return None
 
@@ -860,13 +862,17 @@ def _material(board: chess.Board, names: Names) -> tuple[str, list]:
     you, foe = names.you, not names.you
     have = {c: Counter({k: chess.popcount(board.pieces_mask(k, c)) for k in _KINDS}) for c in chess.COLORS}
     mine, theirs = have[you] - have[foe], have[foe] - have[you]
+    proof = ["extra", chess.COLOR_NAMES[you], *({chess.piece_name(k): n for k, n in c.items()} for c in (mine, theirs))]
+    for a, b in ((chess.BISHOP, chess.KNIGHT), (chess.KNIGHT, chess.BISHOP)):  # "a bishop and three pawns for a knight" is three pawns
+        if (n := min(mine[a], theirs[b])) and sum(mine.values()) + sum(theirs.values()) > 2 * n:
+            mine, theirs = mine - Counter({a: n}), theirs - Counter({b: n})
     if mine and theirs:
         text = f"You have {_pieces(mine)} for {_pieces(theirs)}." if material(board, you) >= 0 else f"{_cap(names.foe)} has {_pieces(theirs)} for {_pieces(mine)}."
     elif mine or theirs:
         text = f"You are ahead by {_pieces(mine)}." if mine else f"{_cap(names.foe)} is ahead by {_pieces(theirs)}."
     else:
         text = "Both sides have the same material."
-    return text, ["extra", chess.COLOR_NAMES[you], *({chess.piece_name(k): n for k, n in c.items()} for c in (mine, theirs))]
+    return text, proof
 
 
 def refused(board: chess.Board, a: chess.Square, b: chess.Square, names: Names) -> Fact | None:

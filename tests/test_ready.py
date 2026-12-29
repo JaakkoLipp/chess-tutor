@@ -50,6 +50,9 @@ HE = Names(chess.WHITE, "Tomasz", "he", "him", "his")
     ("is d3 check?", "No, that is not check."),
     ("how many pawns do i have?", "You have eight pawns."),
     ("how many pieces does he have out?", "Tomasz has three of the knights and bishops out, and one still at home."),
+    ("do you know how many pieces he has out?", "Tomasz has three of the knights and bishops out, and one still at home."),
+    ("his bishop, was it still on f8?", "It was, and it is on c5 now."), ("is my bishop on c4?", "Yes, on c4."), ("is his knight still on b8?", "It was, and it is on c6 now."),
+    ("Tomasz's knight, is it on f3?", "The knight on f3 is yours."), ("is his rook on e4?", "No rook stands on e4."),
     ("which files are open?", "None yet. There is still a pawn on every file."),
     # not for her to answer from the board alone
     ("is my pawn on e4 safe?", None), ("what would you play?", None), ("why did he play knight f6?", None), ("i want to castle", None), ("what if i castle?", None), ("should i castle?", None),

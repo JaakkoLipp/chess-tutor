@@ -187,6 +187,13 @@ def test_a_guess_is_a_piece_and_nothing_else(text, guess):
     assert answers.guesses(text) == ([guess] if guess else [])
 
 
+@pytest.mark.parametrize("text, guess", [
+    ("is she just grabbing one of my pawns instead?", True), ("he takes one of my pawns", True), ("My knight's the one doing the taking, so...", False), ("maybe the knight's the one", True),
+])
+def test_one_of_mine(text, guess):
+    assert bool(answers.guesses(text)) == guess
+
+
 def test_a_rook_that_takes_a_rook():
     v = verdict("r2qk1r1/ppp2p2/2n1bB2/4p3/5p2/3P4/PPP5/R2QKBR1 b Qq - 0 16", "d8f6", "g1g8 e8e7")
     assert judge(v, "the rook then", shown=True).verdict == "found"

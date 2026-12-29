@@ -19,6 +19,7 @@ STOCK = re.compile(
     r"|\bthat'?s (?:a )?(?:great|good|okay|ok|fine|understandable|perfectly)\b|\bi (?:understand|appreciate|hear you|love|like) (?:that|how|your|the|you)\b|\bi hear you\b"
     r"|\bas (?:a|your) (?:tutor|coach|teacher)\b|\bi'?m here to\b|\bfeel free\b|\blet me know\b|\bhappy to\b|\bin chess,|\bgame[- ]changer\b|\bcrucial\b|\bkey takeaway\b"
     r"|\b(?:the|my|these|those) facts\b|\bfacts (?:i|we) (?:have|were|was)\b|\bi (?:was|am|have been|wasn'?t) (?:told|given)\b"  # a person at a board does not talk about her instructions
+    r"|\ball i (?:have|know|can (?:say|tell|see|offer))\b|\bi (?:can'?t|cannot|can not|am not able to) (?:count|check|see|tell|look|give)\b[^.?!]* (?:for you|from here)\b|\bnothing more[.!]"
     r"|\bmakes (?:total |perfect |a lot of )?sense\b|\bsounds like (?:a plan|you)\b|\bput yourself in\b|\bthrough (?:his|her|their) eyes\b",
     re.I | re.M,
 )

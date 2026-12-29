@@ -31,6 +31,9 @@ Answer = Callable[[re.Match, str, chess.Board, Names], Look | None]
 OPENS = re.compile(r"^\W*(?:(?:and|but|so|ok|okay|hey|maren|wait|hm+|um+|uh|well|sorry|oh|now|then|please|tell me|say|remind me)[\s,]+)*"
                    r"(?:who|whose|whos|what|whats|which|where|how|is|are|am|can|could|may|do|does|did|has|have|was|will|would|why)\b", re.I)
 QUESTION = re.compile(rf"\?\W*$|{OPENS.pattern}", re.I)
+# A question has its verb in front: "what does he want". "Whether he can move the queen away" and "how many pieces he has out" are answers.
+INVERTED = re.compile(r"\?|(?:^|[.!,] )\W*(?:(?:so|and|but|ok|okay|wait|hm+|then)\W+)*(?:(?:what|which|why|how|where|who|when|whose)(?:'s|s)?(?: (?!(?:he|she|they|i|we|you|it|my|his|her|their|the|that|this)\b)\w+){0,2}?"
+                      r" (?:is|are|was|were|do|does|did|can|could|should|would|will|am|has|have)\b|(?:is|are|do|does|did|can|could|should|would|will|am) (?:i|you|he|she|it|they|we|there|this|that|my|his|her|their)\b)", re.I)
 
 
 def look_up(text: str, board: chess.Board, names: Names) -> Look | None:
@@ -202,7 +205,10 @@ def _can_take(m: re.Match, text: str, board: chess.Board, names: Names) -> Look 
     b = _as_if(board, not names.you)
     if b is None or not targets or any(board.color_at(s) != names.you or board.piece_type_at(s) == chess.KING for s in targets):
         return None
-    taker = re.search(r"\b(queen|rook|bishop|knight|pawn|king)s?\b", text[m.start():m.start("what")], re.I)  # "can his queen take it?"
+    that = m.group("who").lower() in ("that", "it", "which", "this")  # "is it the knight on f6 that can take it?"
+    taker = re.search(r"\b(queen|rook|bishop|knight|pawn|king)s?\b", text[0 if that else m.start(): m.start("what")], re.I)  # "can his queen take it?"
+    if that and not taker:
+        return None
     for target in targets:
         by = sorted({x.from_square for x in b.legal_moves if x.to_square == target}, key=lambda s: (b.piece_type_at(s), s))
         fit = [s for s in by if not taker or chess.piece_name(b.piece_type_at(s)) == taker[1].lower()]
@@ -251,6 +257,29 @@ def _where(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | N
     if len(to) > 5:
         return Look(f"It has {words.number(len(to))} squares. I have marked them.", tuple(to))
     return Look(f"To {words.join((chess.square_name(s) for s in to), 'or')}.", tuple(to))
+
+
+def _stands(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | None:
+    """"Rosa's bishop, was it still on f8?" It was their own, and they have just moved it to h6."""
+    square, kind, n = chess.parse_square(m["sq"].lower()), next(k for k in range(1, 7) if chess.piece_name(k) in m["what"].lower()), m["sq"].lower()
+    piece, whose, then, went = chess.piece_name(kind), m["what"].lower().split()[0], board, None
+    if (there := board.piece_at(square)) is None or there.piece_type != kind:  # not any more, or never
+        for back in range(1, min(6, len(board.move_stack)) + 1):
+            before = board.copy()
+            for _ in range(back):
+                last = before.pop()
+            if (stood := before.piece_at(square)) and stood.piece_type == kind:
+                there, then, went = stood, before, last.to_square if last.from_square == square else None
+                break
+        else:
+            return Look(f"No {piece} stands on {n}.", (square,))
+    yours = there.color == names.you
+    slip = whose == "my" and not yours or whose not in ("my", "the", "that") and yours
+    owner = "yours" if yours else f"{names.foe}'s"
+    if then is board:
+        return Look(f"The {piece} on {n} is {owner}." if slip else f"Yes, on {n}.", (square,))
+    gone = f"it is on {chess.square_name(went)} now" if went is not None else "it is gone now"
+    return Look(f"The {piece} on {n} was {owner}, and {gone}." if slip else f"It was, and {gone}.", (went if went is not None else square,))
 
 
 def _idle(m: re.Match, text: str, board: chess.Board, names: Names) -> Look | None:
@@ -330,6 +359,7 @@ def _one(said: str, board: chess.Board, names: Names) -> chess.Square | None:
     return squares[0] if len(squares) == 1 else None
 
 
+_OWNER, _MAN = r"(?:my|his|her|their|the|that|\w+'s)", r"(?:king|queen|rook|bishop|knight|pawn)"
 _WHO = r"(?P<who>i|we|he|she|they|you|there|my king|his king|her king|their king|the king|[a-z]+)"
 _QUESTIONS: tuple[tuple[re.Pattern, Answer], ...] = tuple((re.compile(p, re.I), f) for p, f in (
     (r"\b(?:whose|whos|who's) (?:turn|move|go)\b|\bwho(?:'s| is|s)? (?:to (?:move|play)|next to move|it)\b|\bis it (?:my|your|his|her|their|\w+'s|white|black)(?:'s)? (?:turn|move|go)\b|\bmy (?:turn|move|go)(?: now)?\?|\bam i (?:to move|on)\b|\bwho (?:moves|plays|goes) (?:now|next|first)\b|\bdo i (?:have to )?(?:move|play) now\b", _turn),
@@ -337,6 +367,9 @@ _QUESTIONS: tuple[tuple[re.Pattern, Answer], ...] = tuple((re.compile(p, re.I), 
     (r"\b(?:what|which) (?:was|is) (?:his|her|their|the|\w+'s) (?:last|previous|latest) move\b|\bwhat did (?:he|she|they|[a-z]+) (?:just )?(?:play|move|do)(?: (?:last|there|now|just now))?\W*$|\bwhere did (?:he|she|they|[a-z]+) (?:just )?(?:move|go)(?: to)?\W*$", _last),
     (r"\b(?:have|has|hold\w*|control\w*|own\w*|got|won?|(?:how many|whose|which) pawns? (?:are |stand )?in) the (?:cent(?:er|re)|middle)\b", _centre),
     (rf"\bhow many (?P<what>pieces?|pawns?|queens?|rooks?|bishops?|knights?) (?:do|does|did|have|has|are|is) {_WHO}\b", _count),
+    (r"\bhow many (?P<what>pieces?|pawns?|queens?|rooks?|bishops?|knights?) (?P<who>i|we|he|she|they|you|(?!of\b|are\b|is\b|that\b|can\b|could\b)[a-z]+) (?:have|has|had|got)\b", _count),
+    (rf"\b(?P<what>{_OWNER} {_MAN})\b,? (?:is|was) (?:it|he|she|that)(?: (?:still|really|actually|not))* (?:on|at) (?P<sq>[a-h][1-8])(?: now| still| any ?more)?\W*$", _stands),
+    (rf"^\W*(?:(?:and|but|so|wait|hm+|ok|okay) )*(?:is|was|isn't|wasn't) (?P<what>{_OWNER} {_MAN})(?: (?:still|really|actually|not))* (?:on|at) (?P<sq>[a-h][1-8])(?: now| still| any ?more)?\W*$", _stands),
     (rf"\b(?:can|could|may) {_WHO} (?:still |already |now |even )?castle\b", _castle),
     (r"\b(?:am|is|are) (?P<who>i|he|she|they) (?:still )?(?:allowed|able) to castle\b", _castle),
     (r"\ben passant\b", _en_passant),

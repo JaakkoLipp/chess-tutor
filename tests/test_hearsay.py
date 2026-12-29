@@ -115,6 +115,20 @@ def test_what_is_said_after_a_named_move_is_about_the_board_after_it():
     assert weigh(text, [b, *ahead([b], mentions)], names).true
 
 
+@pytest.mark.parametrize("text, true", [
+    ("my pieces are all defended", False), ("are all my pieces protected?", False), ("everything is protected", False), ("all my pawns are protected", True), ("nothing of mine is hanging", False), ("is everything safe?", False),
+])
+def test_all_of_them_means_every_one(text, true):
+    h = weigh(text, [AFTER, BEFORE], NAMES)
+    assert h and h.whole and h.true == true and h.fact == ("" if true else "One of them is." if "nothing" in text else "Not all of them are.")
+
+
+def test_all_of_them_can_be_so():
+    b = chess.Board("4k3/8/8/8/8/3P4/2P5/1K6 w - - 0 1")
+    names = Names(chess.WHITE, "Tomasz", "he", "him", "his")
+    assert weigh("all my pawns are protected", [b], names).true and weigh("my pieces are all protected", [b], names).true
+
+
 def test_a_piece_does_not_take_its_own_side():
     b = chess.Board("rnbqkb1r/ppp2ppp/3p1n2/3Pp1B1/4P3/8/PPP2PPP/RN1QKBNR b KQkq - 2 4")
     b.push_san("Bg4")

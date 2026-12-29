@@ -203,7 +203,6 @@ LINES: dict[str, tuple[str, ...]] = {
         "Now find a better one.",
         "And what would you play instead?",
         "~In a tournament you could not take it back. Here you can.",
-        "~That is the nice thing about practice: you get this move twice.",
     ),
     "takeback": (
         "Taken back. What would {foe} like to do here? Then move.",
@@ -283,6 +282,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "The {piece} it is.",
         "Good guess. It is the {piece}.",
         "It is the {piece}, right.",
+    ),
+    "it_stands": (  # they know which piece it is, and not where it stands
+        "It stands on {square}.",
+        "It is the one on {square}.",
+        "On {square}, that is where it stands.",
     ),
     "found_half": (  # the right move, and something else in the sentence is not right
         "The {piece} takes it, yes.",
@@ -461,8 +465,10 @@ LINES: dict[str, tuple[str, ...]] = {
         "What did you ask yourself this time?",
         "What does this move have that the first one had not?",
         "What did you look at before you let go of the piece?",
+        "How do you know that this one holds?",
+        "Which of {foe}'s pieces did you look at this time?",
+        "What did you do differently?",
         "~If a friend wanted to play {move} there, what would you tell them to check?",
-        "~Was it a look, a question or a hunch?",
     ),
     "kept": (
         "Good to hear it in your words.",
@@ -607,6 +613,11 @@ LINES: dict[str, tuple[str, ...]] = {
     "back_other": (
         "Not with a {piece}. Your {other} can. And when the taking is over, who has more?", "No {piece} of yours reaches {square}, but your {other} does. Now count what each side has given.",
     ),
+    "back_held": (  # it protects the square now, and it will be gone when it comes to that
+        "The {piece} can, as long as it is there. What could {foe} do about that {piece}?",
+        "As things stand, yes, with the {piece}. And if something happens to that {piece} first?",
+        "Your {piece} holds it at the moment. How could {foe} change that?",
+    ),
     "back_yes": (
         "Your {piece} can, that is so. Now count: what have you given by then, and what did you get?",
         "True, the {piece} takes back. And when the taking is over, who has more?",
@@ -658,6 +669,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "No, something other than the {piece}.",
         "It is another piece, not the {piece}.",
     ),
+    "not_a_pawn": ("Not a pawn.", "It is none of the pawns.", "No, not a pawn this time.", "It is not about a pawn."),
     "which_of_them": (  # "maybe a pawn?", and they have five of them
         "A {piece}, yes. Which one?",
         "Yes, one of the {piece}s. Which one?",
@@ -706,6 +718,20 @@ LINES: dict[str, tuple[str, ...]] = {
         "It is not a {piece} that does it.",
         "A {piece} is not what I am thinking of.",
     ),
+    "king_can_stay": (  # "my guess is that she just moves the king"
+        "The king can stay where it is.",
+        "The king does not have to move.",
+        "{Foe} has something better than a king move.",
+        "There is another way out of the check, and the king stays where it is.",
+    ),
+    "no_need_to_block": (
+        "{Foe} does not have to block.",
+        "There is something better than blocking.",
+        "Nothing has to go in between.",
+    ),
+    "that_line": ("Yes, along the {line}.", "Along the {line}, yes."),  # "you mean like along the diagonal?"
+    "other_line": ("Not along the {line}.", "Not the {line}, another line."),
+    "not_a_line": ("It does not come from far away.", "No long line this time. Look close by."),
     "who_takes": (
         "Who gets to it?", "Which of {his} pieces can reach it?", "Now find the one that takes it.", "Who is looking at it from the other side?", "How does {he} get at it?", "And who takes it?", "What does {foe} take it with?",
     ),
@@ -753,6 +779,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "Right, it is {foe}. You come out of it with less than you had.",
         "It is {foe}, yes. Something of yours is gone when it stops.",
         "Not you, that is right.",
+    ),
+    "sum_bad": (  # "is it bad for me?"
+        "Yes, {foe} wins something there.",
+        "It is not good for you, no. Something of yours is gone when the taking stops.",
+        "It costs you something, yes.",
     ),
     "back_to_it": (  # a hint is asked for after the move was taken back, and nobody has said yet what was wrong with it
         "Then your move comes first.",
@@ -1184,6 +1215,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is what I would have said.",
         "You saw that without me.",
     ),
+    "unchecked": (  # "it looked ok": the second move holds, and they had not looked
+        "It holds, and this time that was luck.",
+        "The move is sound. You did not know that yet when you played it.",
+        "It went well this time. The next one may not, if nobody looks.",
+        "It is a sound move, as it turns out. You could not know that before you let go of it.",
+    ),
     "looked": (  # they have looked at the right side of the board, and it is not clear what had gone wrong the first time
         "That is worth doing every time.",
         "Do that before every move, not only after a bad one.",
@@ -1299,6 +1336,16 @@ LINES: dict[str, tuple[str, ...]] = {
         "You are allowed to be annoyed.",
         "I can see that this one annoys you.",
         "Annoying, yes. Take your time.",
+    ),
+    "aside_losing": (
+        "One of those days, then.",
+        "That is no fun. We take this one slowly.",
+        "Then there is no hurry with this one.",
+    ),
+    "aside_sore": (
+        "That stays in the head for a while.",
+        "It is hard to shake something like that off.",
+        "Something like that does not go away in one move.",
     ),
     "aside_tired": (
         "Then we keep it short.",
@@ -1588,14 +1635,14 @@ COST = (
     "There is a catch, though.",
     "The move runs into something, though.",
     "That one costs you something, though.",
-    "{Foe} can make you pay for it.",
-    "Something goes wrong after it, though.",
+    "{Foe} can make you pay for that move.",
+    "Something goes wrong after that move, though.",
     "The move does not quite hold up.",
     "{Foe} will like your move.",
     "Your move lets {foe} in, though.",
     "The move does not work, though.",
-    "There is a hole in it, though.",
-    "It gives {foe} a chance, though.",
+    "There is a hole in that idea, though.",
+    "Your move gives {foe} a chance, though.",
     "The trouble comes with {foe}'s answer.",
     "{Foe} was hoping for something like that.",
     "~{Foe} has just sat up straight.",
@@ -1613,12 +1660,12 @@ MISSED = (
 )
 # Nothing falls: a mistake without a tactic. What the opponent gets out of it, or what the student could have done instead.
 UNEASY = (
-    "It helps {foe} more than it helps you.",
+    "Your move helps {foe} more than it helps you.",
     "That makes things easier for {foe}.",
     "You lose no piece, but {foe} is happier now than a move ago.",
     "The move gives something away. Not a piece, but something.",
-    "Your position was better before it.",
-    "~You can live with that move. You could have lived better.",
+    "Your position was better before that move.",
+    "~You can live with that move. There was a better one.",
     "~That one makes your life harder than it has to be.",
 )
 UNUSED = (
@@ -1626,7 +1673,7 @@ UNUSED = (
     "Another move did more for you.",
     "There was a better way to spend that move.",
     "There was more to do than that.",
-    "It does not do much for you, though.",
+    "The move does not do much for you, though.",
     "You could have had more for that move.",
     "~You had a free move there, and you gave it away.",
 )
@@ -1642,6 +1689,9 @@ AS_WELL = (
     "Not that one either.",
     "{Foe} has an answer to that one, too.",
     "That one runs into something as well.",
+    "It is not that one either. Look what it leaves.",
+    "Another move, and it has a hole, too.",
+    "That one goes wrong in its own way.",
     "That one costs you something, too.",
     "~Same trouble, different move.",
 )
@@ -1707,12 +1757,12 @@ SAME_WAY = {
     "before": (
         "{When}, against {foe}, it was there before your move, too: {foe}'s {striker} could already take your {victim} on {land}.",
         "Same as {when}. {Foe}'s {striker} could already take your {victim} on {land}, and you played something else.",
-        "You had one like that {when}. {Foe}'s {striker} could take your {victim} on {land} already before you moved.",
+        "You had one like that {when}, against {foe}. The {striker} could take your {victim} on {land} before you had even moved.",
     ),
     "before_square": (  # nothing stood where the blow landed
         "{When}, against {foe}, it was there before your move, too: {foe}'s {striker} could already go to {land}.",
         "Same as {when}. {Foe}'s {striker} could already go to {land}, and you played something else.",
-        "You had one like that {when}. {Foe}'s {striker} could go to {land} already before you moved.",
+        "You had one like that {when}, against {foe}. The {striker} could go to {land} before you had even moved.",
     ),
 }
 ABOUT_FIRST = ("One more thing about {first}.", "{First} was not the first of its kind.", "Before we go on, a word about {first}.", "About {first}, one thing.")
@@ -1894,6 +1944,19 @@ def lasting(sentence: str, looked: re.Pattern) -> bool:
 
 def lines(kind: str, **words: str) -> tuple[str, ...]:
     return filled(LINES[kind], **words)
+
+
+_UNCLEAR = re.compile(r"\b(?:that|it)\b(?! (?:position|helps)\b)", re.I)
+
+
+def verdict(pool: tuple[str, ...], after: str, foe: str) -> tuple[str, ...]:
+    """The plain word that the move fails. `after`: "credit" (something was right about it), "remark" (she has spoken of something
+    else) or nothing. "Though" needs something to stand against, and after a remark "that" would be the wrong thing."""
+    out = pool if after == "credit" else tuple(t.replace(", though", "") for t in pool)
+    if after == "remark":
+        out = tuple(re.sub(r"\b(t)(?:he|hat) move\b", lambda m: "Your move" if m[1] == "T" else "your move", t, flags=re.I) for t in out)
+        out = tuple(t for t in out if not _UNCLEAR.search(t)) or out
+    return filled(out, foe=foe)
 
 
 def filled(pool: tuple[str, ...], **words: str) -> tuple[str, ...]:

@@ -15,6 +15,7 @@ import chess
 from luft.board.claims import Context, judge_of
 from luft.board.facts import in_danger, safe_because
 from luft.board.model import Names
+from luft.board.motifs import exchange
 from luft.board.reading import Claim, Thing, read, sentences
 
 SETTLED = {"attack", "defend", "guard", "state", "pin", "fork", "event"}  # what the board can settle by itself
@@ -61,6 +62,7 @@ class Hearsay:
     meant: str = ""  # the right square with the wrong name for the piece on it, or the other way round: what they say, put right
     ghost: tuple[chess.PieceType, chess.Square | None] | None = None  # the piece they see that is not there, and where they see it
     not_theirs: tuple[chess.PieceType, chess.Square] | None = None  # the piece they take for one of their own, or for one of the other side's
+    whole: bool = False  # it is about all their pieces, or none of them
 
 
 def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = "") -> Hearsay | None:
@@ -100,8 +102,8 @@ def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str
                 said = pattern.sub(word, said)
             if len(spoken_of) == 1 and not _NAMES_ONE.search(text[: text.find(part)]):  # "nobody can take it": the piece she has just spoken of
                 said = _ON_IT.sub(rf"\1 {next(iter(spoken_of.values()))}", said, count=1)
-            if safe := _safe(said, boards, names):
-                yield safe
+            if safe := _safe(said, boards, names) or _all_of_them(said, boards[0], names):
+                yield replace(safe, asked=safe.asked or safe.whole and raw.rstrip().endswith("?"))
                 continue
             if _POINTS.search(said):
                 continue  # nobody can tell for certain what that is
@@ -120,6 +122,31 @@ def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str
                 mine = any(t.colour == names.you for c in claims for t in _readings(c, board, names)[0].a if t.sort in ("piece", "side", "who"))
                 his = any(c.what in ("event", "attack") or c.what == "state" and "protected" not in c.more.get("state", "") for c in claims) and not mine
                 yield Hearsay(_sentence(said), true, fact, bool(asks), mine, his, board)
+
+
+_MINE = r"(?:pieces|pawns|men)"
+_EVERY = re.compile(rf"^(?:are |is |aren't |isn't )?(?:(?:all (?:of )?|every one of |each of )your (?:other )?(?P<a>{_MINE})|your (?:other )?(?P<b>{_MINE})|everything(?: of yours| you have)?)(?: (?:is|are|looks?|seems?))?(?: (?:all|both|well|still|now|quite|pretty|perfectly))*"
+                    r" (?P<how>protected|defended|guarded|covered|safe)(?: by (?:each other|something|another piece))?$", re.I)
+_NONE = re.compile(rf"^(?:is )?(?:nothing of yours|none of your (?P<a>{_MINE})|no (?:piece|pawn) of yours|not one of your (?P<b>{_MINE}))(?: (?:is|are|looks?|seems?))?(?: (?:just|really|actually|even))*"
+                   r" (?P<how>hanging|loose|unprotected|undefended|unguarded|attacked|in danger|free)$", re.I)
+
+
+def _all_of_them(said: str, board: chess.Board, names: Names) -> Hearsay | None:
+    """"My pieces are all defended", "nothing of mine is hanging": one piece for which it is not so is enough."""
+    m = _EVERY.match(said) or _NONE.match(said)
+    if not m:
+        return None
+    how, foe = m["how"].lower(), not names.you
+    kinds = {chess.PAWN} if "pawn" in said.lower() else set(range(1, 6))
+    mine = [s for s in chess.SquareSet(board.occupied_co[names.you]) if board.piece_type_at(s) in kinds]
+    if how in ("protected", "defended", "guarded", "covered", "loose", "unprotected", "undefended", "unguarded"):
+        bad = [s for s in mine if not board.is_attacked_by(names.you, s)]
+    elif how == "attacked":
+        bad = [s for s in mine if board.is_attacked_by(foe, s)]
+    else:
+        bad = [s for s in mine if exchange(board, s, foe) > 0]
+    fact = "" if not bad else "Not all of them are." if _EVERY.match(said) else "One of them is." if len(bad) == 1 else "Some of them are."
+    return Hearsay(_sentence(said), not bad, fact, False, True, False, board, whole=True)
 
 
 def ahead(boards: Sequence[chess.Board], mentions: Sequence) -> list[chess.Board]:

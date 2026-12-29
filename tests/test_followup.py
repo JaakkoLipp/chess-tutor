@@ -437,3 +437,115 @@ async def test_the_queen_on_h5_gives_check(analyst):  # noqa: F811
     assert top.missed
     await d.say("Oh, the queen on h5 checks his king, yeah, that's a line.")
     assert top.solved or top.stage in ("retry", "why"), _heard(d)
+
+
+QUEEN_TO_E3 = ("rn2k1nr/ppp2p2/3p2q1/2b1p1Bp/2B1P1b1/2NP1Q1N/PPP2PPP/R3K2R w KQkq - 3 10", "f3e3")
+QUEEN_TO_H4 = ("r1bq1rk1/ppp1bpp1/3p3p/4n2n/4PQ2/1B3N2/PPPP1PPP/RNB1K2R w KQ - 2 10", "f4h4")
+KNIGHT_TO_G5 = ("r1bqk2r/pp3ppp/2nbpn2/1Np5/3pP3/1B1P1N2/PPP2PPP/R1BQK2R w KQkq - 2 8", "f3g5")
+KNIGHT_TAKES_B4 = ("r1b1k2r/2q2ppp/n3p3/8/PNQPn3/1B2P3/1P3PPP/R3K1NR b KQkq - 0 18", "a6b4")
+ROOK_TO_E1 = ("r2k3r/p1pp3p/bp6/2b2p1P/2q3p1/3N2B1/1P2RPP1/3Q1RK1 w - - 1 25", "f1e1")
+
+
+async def test_the_other_bishop_gets_no_credit(analyst):  # noqa: F811
+    """"The bishop on g4 comes to e3." A bishop does, and it is the one on c5."""
+    d = await _hinted(analyst, QUEEN_TO_E3, 2)
+    await d.say("Ah, the bishop on g4 comes to e3 and takes my queen. Same square I put her on.")
+    said = _heard(d)
+    assert d.room.top.stage in ("retry", "split") and "It's the one on c5, though. The one on g4 doesn't reach e3." in said, said
+
+
+async def test_a_correction_is_no_denial(analyst):  # noqa: F811
+    d = await _hinted(analyst, QUEEN_TO_E3, 2)
+    await d.say("He is protected, but by the queen? No... the bishop takes e3.")
+    assert d.room.top.stage in ("retry", "split"), _heard(d)
+    d = await _hinted(analyst, QUEEN_TO_E3, 2)
+    await d.say("The bishop takes e3. No wait, it can't do that.")
+    assert d.room.top.stage == "hint", _heard(d)
+
+
+async def test_her_question_repeated_is_cut_and_an_answer_is_not(analyst):  # noqa: F811
+    d = await _hinted(analyst, KNIGHT_TO_G5)
+    top = d.room.top
+    top.room.store.said("maren", "hint1", "Ines has a check that hits something else as well. After which move of Ines's would you have to save two things at once?", "moment", None) if hasattr(top.room.store, "said") else None
+    top.room.store.recent = lambda n=1: ["Ines has a check that hits something else as well. After which move of Ines's would you have to save two things at once?"][:n]
+    assert top._after_the_echo("Queen a5, that's check... and it hits the knight too, doesn't it.").startswith("Queen a5")
+    assert top._after_the_echo("Two things at once after which move... her queen to a5.") == "her queen to a5."
+
+
+async def test_who_had_not_looked_is_not_praised_for_it(analyst):  # noqa: F811
+    for words_ in ("It looked ok. I saw the knight and then I stopped there because it seemed fine for me.", "Didn't look at much before, was still thinking about what I lost."):
+        d = await _hinted(analyst, KNIGHT_TO_G5, 1)
+        await d.say("queen to a5, check, and my knight on b5 falls")
+        await d.move("b5d6")
+        if d.room.top.stage != "why":
+            continue
+        _heard(d)
+        await d.say(words_)
+        said = _heard(d)
+        assert re.search(r"luck|did not know|didn't know|could not know|couldn't know|may not, if nobody looks", said) and "need me" not in said and "have said" not in said, said
+
+
+async def test_the_piece_that_holds_it_will_be_gone(analyst):  # noqa: F811
+    """The queen on h4 has a protector now, and none when it matters: taking back is about the capture that comes second."""
+    d = await _hinted(analyst, QUEEN_TO_H4, 2)
+    await d.say("my knight can take back")
+    said = _heard(d)
+    assert d.room.top.stage == "hint" and re.search(r"as things stand|as long as|at the moment", said, re.I), said
+    d = await _hinted(analyst, QUEEN_TO_H4, 2)
+    await d.say("my bishop just takes back")
+    said = _heard(d)
+    assert "h4" in said and "takes your knight" not in said, said
+
+
+async def test_not_all_of_them_are(analyst):  # noqa: F811
+    d = await _hinted(analyst, QUEEN_TO_H4, 1)
+    await d.say("I mean, my pieces are all defended, aren't they?")
+    assert "Not all of them are." in _heard(d)
+
+
+async def test_is_it_bad_for_me(analyst):  # noqa: F811
+    d = await _hinted(analyst, ROOK_TO_E1, 1)
+    await d.say("I can't really see it from here. Is it bad for me? Like am I just down a piece at the end of it?")
+    said = _heard(d)
+    assert re.match(r"Yes|It's not good for you|It costs you something, yes", said), said
+
+
+async def test_one_of_my_pawns(analyst):  # noqa: F811
+    d = await _hinted(analyst, KNIGHT_TAKES_B4, 1)
+    await d.say("I honestly don't see it. My knight's the one doing the taking, so... is he just grabbing one of my pawns instead?")
+    said = _heard(d)
+    assert "pawn" in said.split(".")[0] and "knight" not in said.split(".")[0], said
+
+
+async def test_the_king_does_not_have_to_move(analyst):  # noqa: F811
+    d = await _hinted(analyst, QUEEN_ON_B5, 1)
+    await d.say("Honestly, I don't see it. My guess would be he just moves the king out of the check.")
+    said = _heard(d)
+    assert re.search(r"king (?:can stay|doesn't have to move|stays where)|better than a king move", said), said
+
+
+async def test_along_the_diagonal(analyst):  # noqa: F811
+    d = await _hinted(analyst, KNIGHT_ON_G6, 2)
+    await d.say("You mean like along the diagonal? I'm looking at that and it still seems covered to me.")
+    said = _heard(d)
+    assert re.match(r"It doesn't come from far away|No long line this time", said), said
+    d = await _hinted(analyst, QUEEN_TO_H4, 2)
+    await d.say("you mean along the diagonal?")
+    assert d.room.top.stage == "hint"
+
+
+async def test_a_guess_is_answered_before_the_simpler_position(analyst):  # noqa: F811
+    d = await _hinted(analyst, PAWN_TO_G6, 1)
+    await d.say("Um, maybe a knight? Could you show me an easier one?")
+    said = _heard(d)
+    assert d.room.top.stage != "simple" or "knight" in said.lower(), said
+
+
+async def test_after_a_remark_her_verdict_names_the_move(analyst):  # noqa: F811
+    from luft.tutor import compose
+
+    for pool in (compose.COST, compose.MISSED, compose.UNEASY, compose.UNUSED, compose.FATAL):
+        after = compose.verdict(pool, "remark", "Ines")
+        assert len(after) >= 2 and not [t for t in after if re.search(r"\b(?:that|the) move\b|, though|\bthat one\b", t, re.I)], after
+        assert not [t for t in compose.verdict(pool, "", "Ines") if ", though" in t]
+        assert compose.verdict(pool, "credit", "Ines") == compose.filled(pool, foe="Ines")
