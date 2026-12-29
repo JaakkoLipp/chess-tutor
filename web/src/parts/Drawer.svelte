@@ -40,7 +40,7 @@
         {#if shown === 'moves' && game}
           <Moves moves={game.moves} looking={desk.looking} onlook={(i) => desk.look(i)} />
         {:else}
-          <Transcript lines={desk.now ? [...desk.past, desk.now] : desk.past} foe={game?.foe.name} />
+          <Transcript lines={desk.now ? [...desk.past, desk.now] : desk.past} foe={game?.foe.name} headed />
         {/if}
       </div>
     </div>

@@ -717,3 +717,19 @@ async def test_a_queen_that_is_taken_with_check_is_not_much_of_a_check(analyst):
     b = chess.Board("r2qk2r/ppp2ppp/8/8/2B5/8/PPP2PPP/R2QK2R b KQkq - 0 1")
     v = await judge(analyst, b, chess.Move.from_uci("d8d1"))
     assert credit(v, ["king"], Names(b.turn, "Rosa"))[0] == "credit_check_only"
+
+
+async def test_the_conversation_has_headings(analyst):
+    """Read later, a lesson, a game and the talk after it are told apart. A heading is nobody's line, and it is never the last one said."""
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await d.room.handle({"t": "act", "name": "start_game", "args": {"opponent": "tomasz", "color": "white"}})
+    await d.quiet()
+    log = d.room.log()
+    heads = [e for e in log if not e["who"]]
+    assert [h["text"] for h in heads] == ["Game with Tomasz"] and heads[0]["at"] and not heads[0]["now"]
+    assert any(m["t"] == "heading" and m["text"] == "Game with Tomasz" for m in d.got)
+    assert "Game with Tomasz" not in d.room.store.recent(("maren", "you"))
+    await d.press("leave")
+    await d.press("start_lesson")
+    assert [e["text"] for e in d.room.log() if not e["who"]] == ["Game with Tomasz", "Lesson"]

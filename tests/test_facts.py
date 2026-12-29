@@ -10,7 +10,16 @@ import pytest
 import replay
 
 from luft.board import hints
-from luft.board.facts import line_facts, mistake_facts, point, position_facts, safe_because, taken_back, why_it_holds
+from luft.board.facts import (
+    line_facts,
+    mistake_facts,
+    point,
+    position_facts,
+    purpose,
+    safe_because,
+    taken_back,
+    why_it_holds,
+)
 from luft.board.model import VALUE, Fact, Line, Names
 
 NAMES = {chess.WHITE: Names(chess.WHITE, "Rosa", "she", "her", "her"), chess.BLACK: Names(chess.BLACK)}
@@ -556,3 +565,15 @@ def test_a_question_does_not_repeat_the_name_that_has_just_been_said(ladders):
     assert seen > 20
     assert _shorter("Where could Rosa's knight on f3 go?", "It is about Rosa's knight on f3.") == "Where could that knight go?"
     assert _shorter("What could your bishop on c1 do?", "Look at your bishop on c1 and your bishop on f1.") == "What could your bishop on c1 do?"
+
+
+def test_a_pawn_that_only_the_king_protects():
+    """"What does he want?" after 3...Bc5 had no answer at all: nobody can take back on f2 before somebody has taken there."""
+    b = chess.Board()
+    for san in "e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5".split():
+        b.push_san(san)
+    n = Names(chess.WHITE, "Tomasz", "he", "him", "his")
+    assert purpose(b, n).text == "His bishop on c5 attacks your pawn on f2 now, and your king protects it."
+    assert safe_because(b, chess.F2, n).text == "Your pawn on f2 is attacked, but your king protects it."
+    b = chess.Board("rnb1k1nr/pppp1ppp/1q6/2b1p3/4P3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 0 4")  # with the queen behind the bishop he does not
+    assert safe_because(b, chess.F2, n) is None

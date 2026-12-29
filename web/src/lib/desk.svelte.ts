@@ -13,10 +13,14 @@ import { curly } from './typeset';
 
 export interface Line {
   id: number;
-  who: 'maren' | 'you' | 'foe';
+  who: 'maren' | 'you' | 'foe' | 'heading';
   text: string;
   /** Lines of the same message belong together. */
   msg?: string;
+  /** The opponent who said it. */
+  name?: string;
+  /** When something new began; only headings have it. */
+  at?: string;
 }
 
 interface Demo {
@@ -76,6 +80,8 @@ export class Desk {
   private drawn = $state.raw<{ mark: Mark; on: string }[]>([]);
   private wire: Wire | null = null;
   private lines = 0;
+  /** Something new has begun; it gets its line as soon as somebody speaks. */
+  private heading: Omit<Line, 'id'> | null = null;
   private lostTimer: ReturnType<typeof setTimeout> | undefined;
   private backTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -244,6 +250,9 @@ export class Desk {
         return;
       case 'log':
         return this.recall(m.entries);
+      case 'heading':
+        this.heading = { who: 'heading', text: m.text, at: m.at };
+        return;
       case 'prefs':
         // They have asked her to speak up, to be quiet, to slow down. The settings page asks the server when it opens.
         if (m.voice === undefined || m.voice === prefs.voice) return;
@@ -290,7 +299,9 @@ export class Desk {
 
   /** Her last line joins the ones above it, and the large type is free for what comes next. */
   private stepBack() {
-    if (this.now) this.past = [...this.past.slice(-80), this.now];
+    if (this.now) this.past = [...this.past.slice(-200), this.now];
+    if (this.heading) this.past = [...this.past, { id: ++this.lines, ...this.heading }];
+    this.heading = null;
     this.now = null;
   }
 
@@ -307,8 +318,8 @@ export class Desk {
 
   private recall(entries: LogEntry[]) {
     if (this.now && entries.length) return; // only useful after a reload, or when everything has been erased
-    const lines = entries.map((e): Line => ({ id: ++this.lines, who: e.who === 'maren' || e.who === 'you' ? e.who : 'foe', text: e.text }));
-    const first = entries.findIndex((e) => e.now);
+    const lines = entries.map((e): Line => ({ id: ++this.lines, who: e.who === 'maren' || e.who === 'you' ? e.who : e.who ? 'foe' : 'heading', text: e.text, name: e.name, at: e.at }));
+    const first = entries.findIndex((e) => e.now && e.who);
     this.since = first < 0 ? this.lines + 1 : lines[first].id;
     this.now = first < 0 ? null : lines.pop()!;
     this.past = lines;

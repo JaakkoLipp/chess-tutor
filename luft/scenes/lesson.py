@@ -65,6 +65,7 @@ def _cap(s: str) -> str:
 
 class Lesson(Scene):
     name = "lesson"
+    heading = "Lesson"
     on_board = False
 
     def __init__(self, room):

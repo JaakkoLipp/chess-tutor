@@ -1897,8 +1897,8 @@ def shall_we(before: str, them: str) -> tuple[str, ...]:
 
 def moments(n: int, number: str, recent: list[str], rng) -> str:
     """How many moments of a finished game there are to talk about."""
-    text = pick([t.format(n=f"{number} moment{'' if n == 1 else 's'}", is_are="is" if n == 1 else "are") for t in MOMENTS], recent, rng)
-    return text[:1].upper() + text[1:]
+    ways = (t.format(n=f"{number} moment{'' if n == 1 else 's'}", is_are="is" if n == 1 else "are") for t in MOMENTS)
+    return pick([t[:1].upper() + t[1:] for t in ways], recent, rng)  # the way it was said before, or it would never be found there
 
 
 def connect(m, rng, last: list[str] = (), first: str = "") -> str:

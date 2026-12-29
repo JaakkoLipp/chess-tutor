@@ -94,6 +94,10 @@ class Game(Scene):
         return self.who
 
     @property
+    def heading(self) -> str:
+        return f"Game with {self.foe.name}"
+
+    @property
     def game_id(self) -> int | None:
         return self.id
 

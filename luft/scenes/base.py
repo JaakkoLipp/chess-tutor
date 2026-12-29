@@ -36,6 +36,7 @@ class Button:
 class Scene:
     name = "lobby"
     kind = ""  # for transcripts: a scene may want to be told apart from others of the same name
+    heading = ""  # what the conversation is called when somebody reads it later
 
     on_board = True  # is there a position that a question can be about?
     asked: tuple[str, int] | None = None  # the position in which they last asked for the threat, and how far she went

@@ -95,12 +95,12 @@
     desk.sendPrefs({ voice: prefs.voice });
   }
 
-  /** Left and right walk through the game, when the focus is not in a place that needs them. */
+  /** Left and right walk through the game, up and down go to its ends, when the focus is not in a place that needs them. */
   function onkeydown(e: KeyboardEvent) {
     if (!game?.moves.length || e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
     if (room?.review && room.scene !== 'review') return;
     const at = desk.seen ?? game.moves.length - 1;
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: -1, ArrowDown: game.moves.length }[e.key];
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: -1, Home: -1, ArrowDown: game.moves.length, End: game.moves.length }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     desk.look(to);
@@ -190,7 +190,7 @@
       <div class="text" bind:this={said}>
         {#if (!stacked.current || desk.quiet) && desk.past.length}
           <button class="more" aria-expanded={reading} onclick={() => (reading = !reading)}>{reading ? 'Less' : 'Earlier'}</button>
-          <Transcript lines={reading ? desk.past : desk.past.filter((l) => l.id >= desk.since)} foe={game?.foe.name} />
+          <Transcript lines={reading ? desk.past : desk.past.filter((l) => l.id >= desk.since)} foe={game?.foe.name} headed={reading} />
         {/if}
         <div class={['now', { old: desk.old, long: (desk.now?.text.length ?? 0) > 125 }]}>
           {#if desk.now}{#key desk.now.id}<Words line={desk.now} shown={desk.shown} onpoint={(s) => (desk.pointed = s)} />{/key}
@@ -413,6 +413,7 @@
   }
   .reading .said {
     flex: 1 1 0;
+    min-height: 0;
     height: auto;
   }
 

@@ -128,7 +128,7 @@ async def _herself(scene: Scene, said: str) -> bool:
 
 def _last_words(scene: Scene) -> str:
     """What she said last, all of it: the lines that came after the student's line before this one."""
-    rows = scene.room.store.rows("select who, text from said order by id desc limit 12")[1:]  # the newest is "say that again"
+    rows = scene.room.store.rows("select who, text from said where who <> '' order by id desc limit 12")[1:]  # the newest is "say that again"
     out = []
     for r in rows:
         if r["who"] == "you" and out:

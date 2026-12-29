@@ -20,6 +20,7 @@ from luft.board import hearsay, words
 from luft.board.model import Names
 from luft.engine.maia import People
 from luft.engine.stockfish import Analyst
+from luft.opponents.roster import EVERYONE
 from luft.scenes import ready
 from luft.scenes.base import Scene, draw
 from luft.store import memory
@@ -91,6 +92,7 @@ class Room:
         """Leave everything above the lobby and start something new."""
         while len(self.stack) > 1:
             await self.stack.pop().leave()
+        await self._begins(scene.heading)
         self.began = self.store.value("select max(id) from said") or 0
         await self.push(scene)
 
@@ -100,6 +102,11 @@ class Room:
             await self.stack.pop().leave()
         self.working_on = set()
         await self.top.resume({})
+
+    async def _begins(self, heading: str) -> None:
+        """A line of its own in the conversation, so that a lesson, a game and the talk after it can be told apart later."""
+        self.store.said("", heading, "heading", self.top.name)
+        await self.send({"t": "heading", "text": heading, "at": self.store.stamp()})
 
     async def hello(self) -> None:
         """A browser has opened, and she may say hello. She finds the words without keeping anybody waiting: whoever clicks first has the floor."""
@@ -112,15 +119,17 @@ class Room:
             said = await self.writer.write(brief, self.store.recent(n=compose.FAR))
             async with self.lock:
                 if len(self.stack) == 1 and self.store.value("select count(*) from said") == count:
+                    await self._begins("Welcome")
                     await self._say(brief, said, None)
                     await self.show()
         finally:
             self.greeting = False
 
-    def log(self, n: int = 40) -> list[dict]:
-        """The last lines, for a browser that has just opened. `now` marks those that belong to what is going on."""
-        rows = self.store.rows("select id, who, text, at, scene, act from said order by id desc limit ?", n)
-        return [r | {"text": spoken(r["text"]) if r["who"] == "maren" else r["text"], "now": r["id"] > self.began} for r in rows[::-1]]
+    def log(self, n: int = 160) -> list[dict]:
+        """The last lines, for a browser that has just opened. `now` marks those that belong to what is going on. A line without
+        anybody who says it is a heading."""
+        rows = self.store.rows("select id, who, text, at from said order by id desc limit ?", n)
+        return [r | {"text": spoken(r["text"]) if r["who"] == "maren" else r["text"], "now": r["id"] > self.began, "name": EVERYONE[r["who"]].name if r["who"] in EVERYONE else ""} for r in rows[::-1]]
 
     async def erase(self) -> None:
         """Start again with somebody she has never met."""

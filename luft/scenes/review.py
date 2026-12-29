@@ -58,6 +58,10 @@ class Review(Scene):
         return self.who
 
     @property
+    def heading(self) -> str:
+        return f"After the game with {self.who.foe}"
+
+    @property
     def game_id(self) -> int | None:
         return self.g["id"]
 

@@ -927,13 +927,20 @@ def refused(board: chess.Board, a: chess.Square, b: chess.Square, names: Names) 
     return Fact("refused", "rule", text, 0, board.fen(), squares, arrows, "danger", {"from": chess.square_name(a), "to": chess.square_name(b), "because": because}) if text else None
 
 
+def _keepers(board: chess.Board, square: chess.Square, side: chess.Color) -> list[chess.Square]:
+    """Who protects this square, the cheapest first. `takers` leaves the king out while the square is attacked, but once one
+    lonely piece has taken there, he takes back."""
+    king, lonely = board.king(side), len(board.attackers(not side, square)) == 1
+    return [*takers(board, square, side), *([king] if king is not None and lonely and square in board.attacks(king) else [])]
+
+
 def safe_because(board: chess.Board, square: chess.Square, names: Names) -> Fact | None:
     """Why nothing can happen to the student's piece on this square: nobody looks at it, or enough of their own protects it."""
     piece = board.piece_at(square)
     if not piece or piece.color != names.you or piece.piece_type == chess.KING or exchange(board, square, not names.you) > 0:
         return None
     here, theirs = _piece(board, square, names), list(board.attackers(not names.you, square))
-    own = sorted(takers(board, square, names.you), key=lambda s: VALUE[board.piece_type_at(s)] or 99)
+    own = _keepers(board, square, names.you)
     if not theirs:
         return Fact("safe", "square", f"Nothing of {names.foe}'s looks at {here}.", 1, board.fen(), (square,))
     if not own:
@@ -965,7 +972,8 @@ def purpose(board: chess.Board, names: Names) -> Fact | None:
     hits = [s for s in board.attacks(move.to_square) if board.color_at(s) == names.you and board.piece_type_at(s) != chess.KING and s not in before.attacks(move.from_square)]
     if hits:
         s = max(hits, key=lambda s: (exchange(board, s, not names.you) > 0, VALUE[board.piece_type_at(s)]))
-        safe = f", and {_piece(board, next(takers(board, s, names.you)), names)} protects it" if exchange(board, s, not names.you) <= 0 and board.attackers_mask(names.you, s) else ""
+        own = _keepers(board, s, names.you) if exchange(board, s, not names.you) <= 0 else []
+        safe = f", and {_piece(board, own[0], names)} protects it" if own else ""
         return Fact("purpose", "move", f"{who} attacks {_piece(board, s, names)} now{safe}.", 1, board.fen(), (s,), ((move.to_square, s),), "danger")
     home = chess.square_rank(move.from_square) == (7 if names.you else 0)
     if kind in (chess.KNIGHT, chess.BISHOP) and home and not before.is_capture(move):

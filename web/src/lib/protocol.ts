@@ -132,8 +132,10 @@ export interface TutorMessage {
 }
 
 export interface LogEntry {
-  who: string; // 'maren', 'you' or the id of an opponent
+  who: string; // 'maren', 'you', the id of an opponent, or nothing for a heading
   text: string;
+  at?: string;
+  name?: string; // of the opponent
   now?: boolean; // said since the student sat down for what is going on
 }
 
@@ -152,6 +154,7 @@ export type ServerMessage =
   | { t: 'foe'; text: string; who?: string; audio?: string | null }
   | { t: 'noted'; count: number }
   | { t: 'log'; entries: LogEntry[] }
+  | { t: 'heading'; text: string; at: string }
   | ({ t: 'prefs' } & Partial<Wishes>)
   | { t: 'error'; text: string };
 

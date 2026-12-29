@@ -97,6 +97,7 @@ class Cards(Scene):
         self.facts: list[Fact] = []
         self.board = chess.Board(tasks[0].fen) if tasks else chess.Board()
         self.tried: chess.Board | None = None  # their move on the board, while she looks at it
+        self.heading = title
         self.slipped: tuple[chess.Board, Fact] | None = None  # where their last wrong move led, and what the other side does then
 
     @classmethod
