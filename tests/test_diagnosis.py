@@ -175,3 +175,22 @@ def test_the_piece_they_were_waiting_for_is_no_near_piece():
     v = mistake("e4 e5 Nf3 Nc6 Bc4 Nf6", "Ng5", "d5", Idea("loose", 0, chess.D5, (chess.G5,), 3))
     d = diagnose(v, heard(expected="they play queen to e7"), heard(near="I was only thinking about her queen"))
     assert d.error == "assumed_reply", d.scores
+
+
+def test_taking_back_needs_something_that_was_taken():
+    """The pawn has only just stepped to g5. "They took, so I took back" is not so, whatever they say."""
+    pushed = mistake("e4 e5 Nf3 Nc6 Nc3 h6 h4 g5", "hxg5", "hxg5", Idea("loose", 0, chess.H6, (chess.G5,), 1))
+    taken = mistake("e4 d5 exd5", "Qxd5", "Nc3", Idea("quiet", 0, chess.B1, (), 0))
+    assert "automatic_recapture" not in diagnosis.signs(pushed)
+    assert "automatic_recapture" in diagnosis.signs(taken)
+
+
+def test_what_stands_on_the_board_now_is_no_reason():
+    """Edda had said that she waited for rook to c8. Then, at the hint: "my knight just took the pawn, so that's fine.\""""
+    v = mistake("e4 e5 Nf3 Nc6 Bc4 Nf6", "Nxe5", "Nxe5", Idea("loose", 0, chess.C6, (chess.E5,), 2))
+    d = diagnose(v, heard(expected="I figured he'd play bishop to c5"))
+    before = dict(d.scores)
+    diagnosis.later(d, heard("I mean, my knight just took the pawn, so that's fine.", free="my knight just took the pawn, so that's fine"), v)
+    assert d.scores == before and d.error == "assumed_reply"
+    diagnosis.later(d, heard("I just grabbed the pawn because it was free.", free="I just grabbed the pawn because it was free"), v)
+    assert d.scores["grabbed_material"] > before["grabbed_material"]

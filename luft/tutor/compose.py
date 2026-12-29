@@ -435,7 +435,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "Not that one. {Why}",
         "{Why} So it must be something else.",
         "{Why} So that one is no danger. What else is there?",
-        "Look again at that square. {Why}",
+        "Let {him}. {Why}",
     ),
     "weaker": (
         "{That}, and you would not like it. But {he} has something stronger.",
@@ -742,6 +742,34 @@ LINES: dict[str, tuple[str, ...]] = {
         "It is about a {piece}, yes. You have more than one. Which?",
         "One of the {piece}s, yes. Find out which.",
     ),
+    "not_that_one": (  # "the knight on b1, then?", and it is the other knight
+        "Not that {piece}. There is another one.",
+        "That {piece} is not the one I mean.",
+    ),
+    "still_on": (  # "the pawn on d5", and that is where it can go
+        "That {piece} is on {square}.",
+        "It is on {square}, that {piece}.",
+        "The {piece} you mean is on {square}.",
+    ),
+    "after_another": (  # the right piece, and they think it is after another one
+        "But it is after something else. What?",
+        "Only, it wants something else. What?",
+        "But look what else it can get at.",
+    ),
+    "something_does": (  # "what protects your queen?" "Nothing, really."
+        "Something does. Which of your pieces looks at {square}?",
+        "It has a protector. Which one?",
+        "One of your pieces does protect it. Which?",
+    ),
+    "look_once_more": (  # they had the right piece in their hand, and put it down again
+        "Look at the {piece} once more.",
+        "The {piece} needs a second look.",
+        "You let the {piece} go too early.",
+    ),
+    "no_pawn_there": (  # "isn't the pawn in the way?"
+        "There is no pawn on the {file}-file.",
+        "No pawn stands on the {file}-file.",
+    ),
     "other_piece": (  # a chance of their own, and they guess at a piece that has no part in it
         "I was thinking of another piece.",
         "Another piece this time.",
@@ -825,7 +853,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "Which square is it after?",
     ),
     "where_to": (
-        "Where does it go?", "What is it after?", "And what does it want?", "What can it reach from there?", "Now find its square.", "What does it do next?",
+        "Where does it go?", "What is it after?", "And what does it want?", "What can it reach from there?", "Now find the square it goes to.", "What does it do next?",
     ),
     "what_else": (
         "What else does the same move touch?", "And the other one?", "What stands on the other end?", "Which of your pieces is in it as well?", "What is the second thing?",
@@ -906,7 +934,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "There is more than one good answer. Move a piece to a better square, and look at the reply before you let go.",
         "Do not look for something brilliant. A move that improves one piece and loses nothing is right.",
     ),
-    "who_else": ("Who else is there?", "So who does it?", "Look for another one.", "Which other piece can do it?", "Then it must be another piece. Which one?"),
+    "who_else": ("Who else is there?", "So who does it?", "Look for another piece.", "Which other piece can do it?", "Which one is it, then?"),
     # -- was that a good move? (luft/scenes/asked.py)
     "move_best": (
         "I know nothing better there.",
@@ -1337,9 +1365,9 @@ LINES: dict[str, tuple[str, ...]] = {
         "I did not have to say anything.",
     ),
     "alone_after_one": (
-        "I asked one question, and the rest was you.",
-        "You found it after one question.",
-        "One question, and you had it.",
+        "One hint, and the rest was you.",
+        "One hint was enough.",
+        "You needed one hint for that, and no more.",
     ),
     "seen_it_fail": (  # the second try is a move they have just asked about, and it was played out
         "That is the one we just played out.",
@@ -1988,12 +2016,12 @@ SAME_WAY = {
     "before": (
         "{When}, against {foe}, it was there before your move, too: {foe}'s {striker} could already take your {victim} on {land}.",
         "Same as {when}. {Foe}'s {striker} could already take your {victim} on {land}, and you played something else.",
-        "You had one like that {when}, against {foe}. The {striker} could take your {victim} on {land} before you had even moved.",
+        "You had one like that {when}: {foe}'s {striker} could take your {victim} on {land} before you had even moved.",
     ),
     "before_square": (  # nothing stood where the blow landed
         "{When}, against {foe}, it was there before your move, too: {foe}'s {striker} could already go to {land}.",
         "Same as {when}. {Foe}'s {striker} could already go to {land}, and you played something else.",
-        "You had one like that {when}, against {foe}. The {striker} could go to {land} before you had even moved.",
+        "You had one like that {when}: {foe}'s {striker} could go to {land} before you had even moved.",
     ),
 }
 ABOUT_FIRST = ("One more thing about {first}.", "{First} was not the first of its kind.", "Before we go on, a word about {first}.", "About {first}, one thing.")

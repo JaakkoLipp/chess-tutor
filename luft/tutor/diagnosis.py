@@ -107,7 +107,7 @@ def signs(v: Verdict, setback: bool = False) -> set[str]:
             out |= {"miscounted_exchange", "stopped_early"}
     if takes:
         worth = VALUE[b.piece_type_at(m.to_square) or chess.PAWN]
-        if last and last.to_square == m.to_square:
+        if last and last.to_square == m.to_square and took(b):
             out.add("automatic_recapture")
         elif not after.is_attacked_by(b.turn, m.to_square) or worth <= VALUE[piece]:
             out.add("grabbed_material")
@@ -127,6 +127,13 @@ def signs(v: Verdict, setback: bool = False) -> set[str]:
     if setback:
         out.add("rushed_after_setback")
     return out
+
+
+def took(b: chess.Board) -> bool:
+    """Was the last move a capture?"""
+    earlier = b.copy()
+    last = earlier.pop()
+    return earlier.is_capture(last)
 
 
 def _could(b: chess.Board, reply: chess.Move) -> bool:
@@ -282,6 +289,7 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
 CONFIRMS = {"free": "grabbed_material", "took_back": "automatic_recapture", "trade": "traded_without_reason", "guard": "moved_the_guard", "winning": "relaxed_when_winning", "upset": "rushed_after_setback",
             "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange", "near": "missed_far_piece"}
 _GREEDY = re.compile(r"\b(?:free|grab\w*|snatch\w*|nab\w*|for nothing|hanging|win(?:s|ning)?|won|extra|material|up a|gift|loose|unprotected|undefended|resist|bonus|taking|just (?:took|take|sitting|standing|there)|there for)\b", re.I)
+_FOR_THE_TAKING = re.compile(_GREEDY.pattern.replace("|just (?:took|take|sitting|standing|there)", "|just (?:sitting|standing|there)"), re.I)
 _AFRAID = re.compile(r"\b(?:worr\w+|scar\w+|afraid|fear\w*|threat\w*|attack\w*|danger\w*|nervous|protect\w*|defend\w*|sav(?:e|ing)|out|coming|after|escap\w+|away from|stop\w*|block\w*|prevent\w*|before|hit\w*|aim\w*|eye\w*|take|taking|hurt\w*|get me)\b", re.I)
 _ROOM = re.compile(r"\b(?:space|room|crowd\w*|shov\w+|kick\w*|chas\w+|expand\w*|push\w* (?:\w+ ){0,2}(?:back|away|off))\b", re.I)
 _ONLY = re.compile(r"\b(?:only|just|nothing but)\b", re.I)
@@ -302,6 +310,8 @@ def later(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
     That they missed something is no news by then, so it does not count."""
     sentences = re.split(r"(?<=[.!?])\s+", h.text)
     back = {k: q for k, q in h.reasons.items() if k not in ("unseen", "own_side", "vague") and any(q.strip(" .,!") in s and _LOOKING_BACK.search(s) for s in sentences)}
+    if "free" in back and not _FOR_THE_TAKING.search(back["free"]):
+        del back["free"]  # "my knight just took the pawn, so that is fine": that is what stands on the board, and no reason
     if back:
         from_words(d, replace(h, reasons=back), v)
     if "missed_far_piece" in d.signs and (far := next((s for s in sentences if _FAR.search(s) and _NOT_THEN.search(s)), "")):
@@ -393,6 +403,15 @@ def told_before(error: str) -> re.Pattern:
     return re.compile("|".join(re.sub(r"\\\{\w+\\\}", ".{1,40}?", re.escape(t[:-1])) for t in said), re.I)
 
 
+def _nouns(text: str) -> set[str]:
+    """The words that would be noticed if they came twice in a row."""
+    return {w for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in _LITTLE}
+
+
+_LITTLE = frozenset("""your yours that this these those what which when where there then than them they with without from into over before after again have does were been being will would could should
+    about once each every other another something anything nothing first last next more most just only also even still look looked move moves moved piece pieces board square squares take takes took taken""".split())
+
+
 # -- the result --------------------------------------------------------------------------------------------------------------
 
 
@@ -402,6 +421,8 @@ def fact(d: Diagnosis, pick=lambda options: options[0], fill: dict[str, str] | N
     `fill` and `flags` are the pieces and the circumstances of this moment, for the lines that name them."""
     e = ERRORS[d.error]
     about = [t for t in hints.usable(tuple(e["about_you"]), set(flags)) if set(re.findall(r"\{(\w+)\}", t.lower())) <= set(fill or {})]
-    habit, about = d.habit or pick(hints.usable(tuple(e["habit"]), set(flags))), pick([hints.fill(t, fill or {}) for t in about])
+    about = pick([hints.fill(t, fill or {}) for t in about])
+    habits = hints.usable(tuple(e["habit"]), set(flags))
+    habit = d.habit or pick([t for t in habits if not _nouns(t) & _nouns(about)] or habits)  # "You had no plan there. No plan? Look for..."
     text = f"{about} {habit}" if d.clear else habit
     return Fact("how", "habit", text, 1, data={"family": d.family, "error": e["id"], "habit": habit, "about": about, "clear": d.clear, "why": [w for x, _, w in d.why if x == e["id"]]})

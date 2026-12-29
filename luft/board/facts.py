@@ -511,6 +511,8 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
         if chance.gain >= MATE_GAIN:
             n = (len(best.moves) + 1) // 2
             return (f"That is mate in {words.number(n)}.",), [], [["line_mates", [m.uci() for m in best.moves]]]
+        if striker := _takes_it(v, names, story, move):
+            return striker
         why, arrows, _, proof = _why(own, 0)
         if chance.id == "loose" and chance.ply == 0:
             took = f"{names.owner(foe)} {chess.piece_name(v.board.piece_type_at(to))}"
@@ -529,9 +531,8 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
     # 2. The blow is gone, or it has lost its force.
     blow, hit = story.moves[0], story.hit()
     piece = _piece(v.board, blow.from_square, names) if v.board.color_at(blow.from_square) == foe else ""
-    if to == blow.from_square and piece:
-        return ((f"It takes {piece}, the piece that does the damage.", f"It takes {piece}, which was going to do the damage."), [],
-                [["before", "piece", _name(to), v.board.piece_at(to).symbol()], ["before", "legal", move.uci()]])
+    if striker := _takes_it(v, names, story, move):
+        return striker
     if chess.between(blow.from_square, blow.to_square) & chess.BB_SQUARES[to] and piece:
         return ((f"It stands in the way of {piece}.", f"It closes the line of {piece}.", f"It goes in between, and {piece} does not get through."), [(blow.from_square, to)],
                 [["between", _name(blow.from_square), _name(to), _name(blow.to_square)]])
@@ -554,6 +555,15 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
         return ((f"It covers {_name(landing)}, the square {piece} wants.", f"It covers {_name(landing)}, where {piece} wanted to go."), [(to, landing)],
                 [["covers", _name(to), _name(landing)]])
     return rest
+
+
+def _takes_it(v: Verdict, names: Names, story: Story | None, move: chess.Move) -> Why | None:
+    """The piece that would have struck is taken itself."""
+    if story is None or story.idea.id == "quiet" or v.kind != "allowed" or story.moves[0].from_square != move.to_square or v.board.color_at(move.to_square) in (None, v.board.turn):
+        return None
+    piece = _piece(v.board, move.to_square, names)
+    return ((f"It takes {piece}, the piece that does the damage.", f"It takes {piece}, which was going to do the damage."), [],
+            [["before", "piece", _name(move.to_square), v.board.piece_at(move.to_square).symbol()], ["before", "legal", move.uci()]])
 
 
 def _does(board: chess.Board, move: chess.Move, after: chess.Board, names: Names, lost: bool) -> Why | None:

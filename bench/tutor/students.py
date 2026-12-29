@@ -13,6 +13,7 @@ import chess
 
 from luft.board import words
 from luft.board.model import Verdict
+from luft.tutor import diagnosis
 from luft.tutor.llm import LLM
 
 MANNERS = {
@@ -96,6 +97,8 @@ def fits(error: str, x: dict) -> bool:
             return blow and not capture and not board.is_check()
         case "no_aim":
             return x["idea"] == "quiet" and not capture and not board.is_check()  # nothing much going on
+        case "automatic_recapture":
+            return blow and error in signs and diagnosis.took(board)  # "they took, so I took back" has to be so
     return error in signs and (blow or error in ("one_move_threat", "attacked_alone", "traded_without_reason", "weakened_own_king"))
 
 

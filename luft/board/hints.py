@@ -409,6 +409,7 @@ MEANS: tuple[tuple[str, str], ...] = (
     (r"protect\w*|guard\w*|defend\w*|cover\w*|alone", "A piece is protected when you could take back if somebody took it."),
     (r"cost\w*|for free|nothing", "A capture costs nothing when nobody can take back."),
     (r"two (?:things|pieces)|both|same time|at once|two places", "One piece can attack two others with the same move. Then you may only have time to save one of them."),
+    (r"lines?\b", "A line is a row, a file or a diagonal. Queens, rooks and bishops go along lines."),
     (r"in between|in the way", "In between means on a square between the piece that attacks and the piece that is attacked."),
     (r"lur\w+|busy|busier|a job", "A piece that protects something is not free to go where it likes. When it has to leave, what it protected stands alone."),
     (r"back rank|last row|step forward", "The back rank is the row where your pieces started. A king there needs a way out if a rook or queen comes to that row."),

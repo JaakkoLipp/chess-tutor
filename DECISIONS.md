@@ -103,6 +103,8 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 
 88. **In the tutor test she remembers what she has said to the other students.** Each of the thirty has games and memories of their own, but in the app all her talks are with one person, and she avoids what she said to them before. With an empty memory every talk began with the same first choices, and that is something you would never see. The harder version is one switch away (`python -m bench.tutor.run --strangers`), and its result is reported, too. **Review**: this makes the test easier for her, so judge for yourself whether you find it fair.
 
+89. **A student who "took back" now sits in front of a real recapture.** About a third of the positions that the class used for this thinking error had no capture before the student's move. Two students said "they took, so I took back" when nothing had been taken, and the tutor was graded on finding an error that the board does not show. The board now has to bear it out, in the test and in the app.
+
 ## Process
 
 65. **The key you pasted in the chat** is kept in a file outside the repository and is not written to commits or logs. It expires on 3 January; delete it at OpenRouter if you want it gone sooner.
