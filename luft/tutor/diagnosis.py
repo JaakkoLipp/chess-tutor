@@ -38,6 +38,7 @@ class Diagnosis:
     thought: bool = False  # they have said something about how they thought, not only what they wanted
     habit: str = ""  # a habit that fits this very position better than the general one
     heard: set[str] = field(default_factory=set)  # the kinds of reason they have given so far
+    hoped: str = ""  # what they expected the other side to play, in their words
 
     def add(self, error: str, weight: float, why: str) -> None:
         self.scores[error] += weight
@@ -218,10 +219,19 @@ WITNESS: dict[str, dict[str, float]] = {  # what they say -> what it speaks for,
 AIMS = {"attack", "king", "free", "took_back", "trade", "plan", "first_look", "vague"}
 
 
+def _kinds(text: str) -> set[str]:
+    return set(re.findall(r"king|queen|rook|bishop|knight|pawn", text.lower()))
+
+
 def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
     """What the student says, quote by quote. How they thought beats what they wanted, the first reason beats the later ones,
     something said before adds little, and a reason that the board confirms beats a general one."""
     quiet = v is not None and v.idea.id == "quiet"
+    if "plan" not in h.reasons and (gain := h.reasons.get("fear")) and _ROOM.search(gain) and not _AFRAID.search(gain):
+        h = replace(h, reasons={"plan" if k == "fear" else k: q for k, q in h.reasons.items()})  # "a reasonable way to shove him off": that is a plan, and no fear
+    elif "plan" in h.reasons and _ROOM.search(h.reasons.get("fear", "")) and not _AFRAID.search(h.reasons["fear"]):
+        h = replace(h, reasons={k: q for k, q in h.reasons.items() if k != "fear"})
+    d.hoped = d.hoped or h.reasons.get("expected", "")
     if v is not None and "line" not in h.reasons and set(words.read_squares(h.reasons.get("vague", ""))) - {v.move.to_square}:
         h = replace(h, reasons={"line" if k == "vague" else k: q for k, q in h.reasons.items()})  # "I saw bishop to f6, looking good for me": that is a move they reckoned with
     fits = {k for k in h.reasons if CONFIRMS.get(k) in d.signs}
@@ -231,6 +241,8 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
         share = (1.0, 0.7)[min(thought.index(kind), 1)] if kind in thought else (0.6 if thought else 1.0) * (1.0, 0.6, 0.3)[min(place, 2)]
         if kind in d.heard:
             share *= 0.4
+        if kind == "free" and len(thought) > 1 and not _GREEDY.search(quote):
+            share *= 0.35  # "okay, so I take the pawn, and then I saw...": the move itself, and the thought comes after it
         witness = WITNESS[kind]
         if kind == "own_side" and "weakened_own_king" in d.signs and _MY_KING.search(quote):
             witness = {"weakened_own_king": 3.0}  # what they did not look at was their own king
@@ -238,6 +250,8 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
             witness = {"saw_only_own_attack": 2.2, "one_move_threat": 0.8}  # "I didn't think about what he does after that": and he had a blow, not just an answer
         elif kind in ("own_side", "unseen") and "expected" in h.reasons and _OTHERS.search(quote):
             witness = {"assumed_reply": 2.0}  # they had looked at the other side, and only at the one answer they wanted
+        elif kind in ("near", "own_side", "unseen", "fear") and _kinds(quote) & _kinds(d.hoped) and _ONLY.search(quote):
+            witness = {"assumed_reply": 1.5}  # "I was only thinking about her queen", and the queen was to play the move they were waiting for
         for error, weight in witness.items():
             if quiet and error == "saw_only_own_attack":
                 weight = 0.8  # nothing was threatened, so there was no threat to miss: the idea itself was the trouble
@@ -256,6 +270,10 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
             d.add(max(known, key=d.scores.get), 2.0, "the board bears out what they said")
     if "weakened_own_king" in d.signs and _MY_KING.search(h.text):
         d.add("weakened_own_king", 2.2, "they name their own king")
+    elif "weakened_own_king" in d.signs and _ROOM.search(" ".join(h.reasons.values())):
+        d.add("weakened_own_king", 1.5, "the pawns beside their own king were to win space")
+    if _STOPPED.search(h.text) and {"line", "expected"} & d.heard and "winning" not in d.heard:
+        d.add("stopped_early", 2.0, "they say where they stopped")
     if h.intent == "no_idea" and not h.reasons:
         d.add("first_idea_only", 1.0, "cannot say why")
 
@@ -263,6 +281,11 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
 # These reasons name one particular error by themselves, once the board shows that it could have happened.
 CONFIRMS = {"free": "grabbed_material", "took_back": "automatic_recapture", "trade": "traded_without_reason", "guard": "moved_the_guard", "winning": "relaxed_when_winning", "upset": "rushed_after_setback",
             "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange", "near": "missed_far_piece"}
+_GREEDY = re.compile(r"\b(?:free|grab\w*|snatch\w*|nab\w*|for nothing|hanging|win(?:s|ning)?|won|extra|material|up a|gift|loose|unprotected|undefended|resist|bonus|taking|just (?:took|take|sitting|standing|there)|there for)\b", re.I)
+_AFRAID = re.compile(r"\b(?:worr\w+|scar\w+|afraid|fear\w*|threat\w*|attack\w*|danger\w*|nervous|protect\w*|defend\w*|sav(?:e|ing)|out|coming|after|escap\w+|away from|stop\w*|block\w*|prevent\w*|before|hit\w*|aim\w*|eye\w*|take|taking|hurt\w*|get me)\b", re.I)
+_ROOM = re.compile(r"\b(?:space|room|crowd\w*|shov\w+|kick\w*|chas\w+|expand\w*|push\w* (?:\w+ ){0,2}(?:back|away|off))\b", re.I)
+_ONLY = re.compile(r"\b(?:only|just|nothing but)\b", re.I)
+_STOPPED = re.compile(r"\bstopped (?:looking|there|thinking|calculating|checking|right there|at that|after that)\b|\b(?:did not|didn'?t|never) (?:look|go|think|calculate|check|get) (?:any )?(?:further|farther|past that|beyond|on from there)\b|\bthat(?:'s| is| was) (?:where|as far as) i (?:stopped|looked|got|went)\b", re.I)
 _OTHERS = re.compile(r"\b(?:other|another|different) (?:moves?|answers?|repl(?:y|ies)|options?|things?|ideas?|one)\b|\b(?:any|some)thing else\b", re.I)
 _MY_KING = re.compile(r"\b(?:my|our) (?:own )?king\b|\bopen(?:ed|s|ing)? (?:up )?my \w*side\b", re.I)
 _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |her )?back|\brecaptur|\b(?:something|anything) else first|\bin between", re.I)
@@ -270,7 +293,7 @@ _TAKES_BACK = re.compile(r"\b(?:t[ao]ke?n?|took|taking) (?:it |that |me |him |he
 
 _FAR = re.compile(r"\bfar\b|\ball the way\b|\bway (?:over|back|out|down|up)\b|\bother (?:side|end)\b|\bacross the board\b|\bfrom over there\b|\bcorner\b", re.I)
 _NOT_THEN = re.compile(r"\b(?:didn'?t|did not|hadn'?t|had not|never|wasn'?t|was not) (?:\w+ ){0,2}(?:see|saw|seen|notic\w+|look\w*|clock\w*|spot\w*|regist\w+|check\w*|think|thought|consider\w*)\b|\bmissed\b|\boverlooked\b|\bforg[eo]t\w*\b", re.I)
-_LOOKING_BACK = re.compile(r"\b(?:before(?! (?:i|we|you|he|she|they|it|my|the|that|\w+ing)\b)|earlier|at first|the first (?:time|move|one)|last time|(?:did|had|was|were|could|would)(?:n'?t| not)|never|forg[eo]t\w*|missed|only (?:really )?(?:looked|saw|thought)|just (?:stopped|looked|took|saw|grabbed|pushed|played|wanted)|stopped (?:there|looking)|"
+_LOOKING_BACK = re.compile(r"\b(?:before(?! (?:i|we|you|he|she|they|it|my|the|that|\w+ing)\b)|earlier|at first|the first (?:time|move|one)|last time|(?:did|had|was|were|could|would)(?:n'?t| not)|never|forg[eo]t\w*|missed|only (?:really )?(?:looked|saw|thought|think|wait(?:ed)?)|just (?:stopped|looked|took|saw|grabbed|pushed|played|wanted)|stopped (?:there|looking)|"
                            r"i was (?:\w+ )?(?:\w+ing|busy)|(?:was|were) still)\b", re.I)
 
 

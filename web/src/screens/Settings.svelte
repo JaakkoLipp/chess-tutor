@@ -114,7 +114,7 @@
       <h2>You and the room</h2>
       <div class="row">
         <div><label for="name">Your name</label><p>What Maren calls you. {@render mark('name')}</p></div>
-        <input id="name" value={data?.name ?? ''} maxlength="40" autocomplete="given-name" onchange={(e) => keep('name', { name: e.currentTarget.value.trim() })} />
+        <input id="name" value={data?.name ?? ''} maxlength="40" autocomplete="given-name" placeholder="She has not been told" onchange={(e) => keep('name', { name: e.currentTarget.value.trim() })} />
       </div>
       <div class="row">
         <div><b>Light</b><p>By the clock: morning from seven to six, the lamp for the rest of the day.</p></div>

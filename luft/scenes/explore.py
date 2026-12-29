@@ -5,11 +5,14 @@ The student can go on trying moves for either side as long as they like; every m
 
 from __future__ import annotations
 
+import re
+from dataclasses import replace
+
 import chess
 
 from luft.board import words
 from luft.board.facts import line_facts, point
-from luft.board.judge import judge
+from luft.board.judge import follow, judge
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, place, play
@@ -54,12 +57,15 @@ class Explore(Scene):
         after = self.start.copy()
         after.push(move)
         self.after = after
+        v, again = await self._same_blow(v, after)
         foe_too = self.start.turn != self.who.you
         own = words.say(self.start, move, self.who if foe_too else None)
         first = Fact("idea", "line", f"{own[:1].upper()}{own[1:]}." if foe_too else f"You castle{own.removeprefix('castles')}." if own.startswith("castles") else f"You play {own}.", 0, after.fen(), data={"move": move.uci()})
         if not foe_too and not v.is_mistake and (aim := point(self.start, move, self.who)):
             first = Fact("idea", "line", f"{first.text} {aim.text.split('. ', 1)[1]}", 0, after.fen(), arrows=aim.arrows, tone="you", data=first.data)
         steps = line_facts(after, v.reply, self.who, since=self.start) if v.reply.moves else []
+        if again and steps:
+            steps[0] = replace(steps[0], text=re.sub(r"\b(takes|goes)\b", r"still \1", steps[0].text, count=1))
         count = steps[-1] if steps and steps[-1].kind == "count" else None
         hurts = v.is_mistake and count is not None and (bool(count.data["lost"]) or "mate" in str(count.data["proof"]) or count.data["mate"])
         if hurts:
@@ -69,6 +75,15 @@ class Explore(Scene):
             await self._harmless(v, first, steps[:1], after, count if count and count.data["lost"] and not count.data["got"] else None)
         self.room.face, self.room.busy = "calm", False
         await self.room.show()
+
+    async def _same_blow(self, v: Verdict, after: chess.Board) -> tuple[Verdict, bool]:
+        """The answer that has just been the trouble with their first move, when this move does nothing about it either. And is it that one?"""
+        old = next((s.v for s in reversed(self.room.stack) if s.name == "moment" and s.v.kind == "allowed" and s.v.board.fen() == self.start.fen()), None)
+        blow = old.reply.moves[0] if old and old.reply.moves else None
+        if not v.is_mistake or blow is None or blow not in after.legal_moves or v.reply.moves and v.reply.moves[0] == blow:
+            return v, bool(v.is_mistake and blow and v.reply.moves and v.reply.moves[0] == blow)
+        line = await follow(self.room.analyst, after, (await self.room.analyst.lines(after, 1, only=(blow,)))[0])
+        return (replace(v, reply=line), True) if line.win >= v.reply.win - 8 else (v, False)
 
     def _verdict(self, v: Verdict) -> str:
         """An honest word about a move that loses nothing at once."""

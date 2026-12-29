@@ -84,6 +84,18 @@ def nameless(text: str) -> str:
     return _WHO.sub("<w>", text)
 
 
+_QUOTE = re.compile(r'"[^"]*"')
+_A_MOVE = re.compile(r"<p> (?:takes|to) <s>")
+_DAY = re.compile(r"\b(?:(?:on )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|yesterday|earlier today|last week|(?:\w+|a few) (?:days|weeks) ago|a week ago|this (?:morning|afternoon|evening))\b", re.I)
+
+
+def shape(text: str) -> str:
+    """The sentence without what changes from one position to the next: people, pieces, squares, moves, days and what somebody has said."""
+    for pattern, blank in ((_QUOTE, "<q>"), (_DAY, "<d>"), (_SQUARE, "<s>"), (_PIECE, "<p>"), (_A_MOVE, "<m>"), (_WHO, "<w>")):
+        text = pattern.sub(blank, text)
+    return text.lower()
+
+
 def template(text: str) -> list[str]:
     """The sentence as words, with pieces, squares, numbers and people blanked out."""
     t = text.replace("’", "'").lower()

@@ -763,3 +763,106 @@ async def test_the_danger_was_real(analyst):  # noqa: F811
     real.room.top.diagnosis.add("answered_wrong_threat", 9, "scared of the knight")
     for _ in range(12):
         assert not re.search("wrong|not the real|not the thing|not the worst", real.room.top._how().text)
+
+
+async def test_the_right_piece_on_the_wrong_square(analyst):  # noqa: F811
+    """"The bishop on d7 could just take my knight, couldn't it?" It could, from c8. She asked them to look again, twice."""
+    for text in ("oh, the bishop on d7 could just take my knight on g4, couldn't it?", "yeah so her bishop on d7 can just take my knight on g4 huh"):
+        d = await _hinted(analyst, KNIGHT_ON_G4, 2)
+        await d.say(text)
+        said = _heard(d)
+        assert d.room.top.stage in ("retry", "split") and "c8" in said and "d7" in said, said
+
+
+B6_AND_THEN = ("1kr2b1r/pp1q4/3p4/P2PpN1p/1P3p2/3Q1P2/6PP/R4RK1 b - - 2 23", "b7b6")
+
+
+async def test_the_move_they_were_hoping_for_is_no_answer(analyst):  # noqa: F811
+    """"He plays the pawn move I'm expecting, I answer it, done." "Yes, that is the move." It was not."""
+    d = await _hinted(analyst, B6_AND_THEN, 2)
+    await d.say("He plays the pawn move I'm expecting, I answer it, done.")
+    assert d.room.top.stage == "hint", d.last
+
+
+async def test_dealing_with_a_pawn_is_not_taking_with_it(analyst):  # noqa: F811
+    from luft.tutor import answers
+    d = await _hinted(analyst, B6_AND_THEN, 1)
+    got = answers.parts(d.room.top.v, "Well, he has to deal with the pawn somehow.")
+    assert not got.striker and not got.targets
+
+
+async def test_enough_questions(analyst):  # noqa: F811
+    """"Why are we going in circles?" Then nobody asks another question."""
+    d = await _hinted(analyst, B6_AND_THEN, 2)
+    await d.say("What does this have to do with anything? Why are we going in circles?")
+    said = _heard(d)
+    assert "takes your pawn on b6" in said and "?" not in said, said
+    d = await _hinted(analyst, B6_AND_THEN, 1)
+    await d.say("Stop asking questions and get to the point")
+    assert d.room.top.level == 2 and any(spoken(t) in _heard(d) for t in compose.lines("show_soon")) or "show" in d.last
+
+
+async def test_why_does_that_matter_gets_a_reason_from_the_board(analyst):  # noqa: F811
+    d = await _hinted(analyst, B6_AND_THEN, 2)
+    await d.say("Why does it matter what he takes with?")
+    said = _heard(d)
+    assert any(said.startswith(spoken(t)) for t in compose.lines("why_ask_hint")) and said.endswith("?"), said
+
+
+async def test_a_pawn_that_is_not_in_the_way(analyst):  # noqa: F811
+    """"What stands in the way of your pawn on e5?" "e6 is just sitting there, blocking it." "That is the move." Nothing stands on e6."""
+    d = await _hinted(analyst, ("4r1k1/pp4pp/8/2p1P3/8/8/P5PP/2K1R3 w - - 0 22", "e1e4"), 2)
+    assert d.room.top.missed
+    d.room.top.asking = "What stands in the way of your pawn on e5?"
+    await d.say("Oh. My pawn. e6 is just sitting there, blocking it. Tomasz's pawn.")
+    said = _heard(d)
+    assert d.room.top.stage == "hint" and "nothing on e6" in said.lower(), said
+
+
+async def test_a_right_move_and_a_king_that_cannot_go_there(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9", "e3c5"), 2)
+    assert d.room.top.missed
+    await d.say("Oh, queen to h5, that's check. But then his king can just go to g8, right?")
+    assert "king can't reach g8" in _heard(d)
+
+
+async def test_on_the_diagonal_and_next_to_it(analyst):  # noqa: F811
+    """The bishop on g5 stands right next to f6. "Is it something on the diagonal?" "No long line this time." It is on the diagonal."""
+    d = await _hinted(analyst, ("r2qk1r1/ppp2p2/2npbn2/4p1B1/4PP2/3P4/PPP5/R2QKBR1 b Qq - 0 14", "e5f4"), 2)
+    await d.say("I'm just getting more confused. Is it something sneaky on the diagonal, or am I way off?")
+    said = _heard(d)
+    assert any(spoken(t) in said for t in compose.lines("that_line_near", line="diagonal")), said
+
+
+async def test_the_rook_or_maybe_the_knight(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("4r1k1/pp4pp/8/2p1P3/8/8/P5PP/2K1R3 w - - 0 22", "e1e4"), 1)
+    await d.say("I don't see it. The rook? Or the knight maybe, since it can hop around.")
+    said = _heard(d)
+    assert "rook" in said and "no knight on the board" in said and said.endswith("?"), said
+
+
+async def test_what_she_said_to_another_piece_is_the_same_sentence():
+    """"Sit on Rosa's side for a moment. What do you take the pawn on c7 with?" came back with a queen on c4 three talks later."""
+    import random
+
+    from luft.tutor.compose import pick
+    said = ['Sit on Rosa\'s side for a moment. What do you take the pawn on c7 with?', 'Do you remember Tomasz, on Friday? "I was scared of that knight", you said. And now knight to g4.']
+    for seed in range(20):
+        rng = random.Random(seed)
+        assert pick(("Sit on Pekka's side for a moment. What do you take the queen on c4 with?", "Your queen on c4 can be taken. By what?"), said, rng).startswith("Your queen")
+        assert pick(('Do you remember Ines, last week? "I had enough guys there", you said. And now queen takes g6.', 'Queen takes g6 came from the same place as a move against Ines, last week.'), said, rng).startswith("Queen")
+
+
+async def test_why_not_a_move_that_leaves_the_same_blow_open(analyst):  # noqa: F811
+    """After "bishop takes f6" they ask for another move that does nothing about it: she names the same blow, and no new long line."""
+    d = await _hinted(analyst, ("r2qk1r1/ppp2p2/2npbn2/4p1B1/4PP2/3P4/PPP5/R2QKBR1 b Qq - 0 14", "e5f4"), 2)
+    await d.say("the bishop takes it")
+    await d.say("why not pawn to a6?")
+    said = _heard(d)
+    assert "still takes your knight on f6" in said, said
+
+
+async def test_the_knight_that_is_all_alone_gets_an_answer(analyst):  # noqa: F811
+    from luft.tutor import answers
+    assert answers.guesses("Hmm, I'm not sure I follow. I guess the knight's kind of on its own over there? Not really seeing it.") == ["I guess the knight's kind of on its own over there?"]
+    assert not answers.guesses("The knight was on its own there, that is why I moved it away.")

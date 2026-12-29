@@ -69,6 +69,7 @@ class Hearsay:
     not_theirs: tuple[chess.PieceType, chess.Square] | None = None  # the piece they take for one of their own, or for one of the other side's
     whole: bool = False  # it is about all their pieces, or none of them
     reach: bool = False  # a piece takes something in their words, and on the board it cannot get there
+    empty: chess.Square | None = None  # they see something on this square, and nothing stands there
 
 
 def weigh(text: str, boards: Sequence[chess.Board], names: Names, before: str = "") -> Hearsay | None:
@@ -97,6 +98,9 @@ def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str
             said = _NOBODY_LOOKS.sub(r"\1 attacks ", said)
             said = _WITH_NOBODY.sub(r"nothing protects \1", said)
             sits = next((c for c in _AND.split(said) if _SITS.search(c) and not _LATER.search(c)), "")  # "his king's sitting on g8 and I've got my queen there": the first half is about now
+            if nothing := _empty(said, boards, names):
+                yield nothing
+                continue
             if ghost := (_ghost(sits, boards, names) if sits else None if _LATER.search(_COULD_TAKE.sub("can", said)) else _ghost(said, boards, names)) or _gone(said, boards, names) or _never_pinned(said, boards, names):
                 yield replace(ghost, asked=ghost.asked or raw.rstrip().endswith("?"))
                 continue
@@ -200,6 +204,17 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
                 meant = said.replace(m.group(0), re.sub(rf"\b{m.group(2)}\b", chess.piece_name(p.piece_type), m.group(0)))
         return Hearsay(_sentence(said), False, fact, bool(_ASKS.match(said)), colour == names.you, colour != names.you, boards[0], meant, None if other else (kind, square), other)
     return None
+
+
+_STANDS_THERE = re.compile(r"^(?:the |that )?([a-h][1-8])(?:'s| is) (?:just |already |still |always )*(?:sitting|standing|in (?:the|its|my) way|blocking|stopping|occupied|taken|there)\b", re.I)
+
+
+def _empty(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
+    """"e6 is just sitting there, blocking it." They mean a piece on e6, and the square is empty."""
+    m = _STANDS_THERE.match(said)
+    if not m or any(b.piece_at(chess.parse_square(m[1].lower())) for b in boards[:2]):  # the ones after that are what comes of a move they name
+        return None
+    return Hearsay(_sentence(said), False, f"There is nothing on {m[1].lower()}.", False, False, True, boards[0], empty=chess.parse_square(m[1].lower()))
 
 
 _COULD_TAKE = re.compile(r"\bcould(?= (?:\w+ )?(?:take|capture|grab|win|attack|hit)\b)", re.I)  # "the king could take that pawn on f7": that is about now

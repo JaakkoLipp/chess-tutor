@@ -157,6 +157,24 @@ _OFF = re.compile(r"^(?:'s| is| was)?(?: (?:already|now|just|long))* (?:gone|off
 _ONCE, _LEAVES = re.compile(r"\b(?:after|once|when|now that|with|since)\W+$", re.I), re.compile(r"^(?:'s| is)?(?: (?:just|then|already))? (?:goes|gone|disappears|leaves|is off|off the board)\b", re.I)
 
 
+_HANDLES = re.compile(r"\b(?:deal(?:s|ing)? with|do (?:something |anything )?about|ignor(?:e|es|ing)|respond(?:s|ing)? to|react(?:s|ing)? to|handl(?:e|es|ing)|worr(?:y|ies|ied) about) (?:(?:the|my|that|this|his|her|their|\w+'s) )?(?:\w+ )?$", re.I)
+# "He plays the pawn move I'm expecting": the one they have been hoping for all along, and no answer to "what else?"
+HOPED = re.compile(r"\bi(?:'m| am| was|'ve been|'d| had| have)? (?:still |already |just )?(?:expect(?:ed|ing)?|wait(?:ed|ing) for|count(?:ed|ing) on|hop(?:ed|ing) for|plann?(?:ed|ing) (?:on|for))\b", re.I)
+
+
+def misplaced(v: Verdict, text: str) -> chess.Square | None:
+    """"The bishop on d7 takes my knight": it is the bishop, and it stands on c8. The square they gave it."""
+    board, blow = scene(v)
+    if v.kind == "missed" or blow is None:
+        return None
+    kind = board.piece_type_at(blow.from_square)
+    for m in re.finditer(rf"\b(my )?(?:own )?{chess.piece_name(kind)} (?:on|at|from) ([a-h][1-8])\b", text, re.I):
+        square = chess.parse_square(m[2].lower())
+        if not m[1] and square not in (blow.from_square, blow.to_square) and board.piece_type_at(square) != kind:
+            return square
+    return None
+
+
 def _off(p: words.Spoken, text: str) -> bool:
     """"His pawn's gone." "After the pawn goes, what has he got?" That one is not what strikes."""
     before, after = text[: p.span[0]], text[p.span[1]:]
@@ -170,7 +188,7 @@ def parts(v: Verdict, text: str) -> Parts:
     text = _not_the_old_check(v, text)
     hit = set(v.idea.targets) | ({blow.to_square} if board.is_capture(blow) else set())
     squares, spoken = set(words.read_squares(text)), words.read_pieces(text, board, v.board.turn)
-    targets, striker, others, stray, safe, gone = squares & hit, blow.from_square in squares, [], "", [], []
+    targets, striker, others, stray, safe, gone = squares & hit, blow.from_square in squares or misplaced(v, text) is not None, [], "", [], []
     involved = {board.piece_type_at(s) for s in (*hit, blow.from_square)}
     mine, vague = {p.kind for p in spoken if p.whose == "me"}, False
     only_where = {chess.PIECE_NAMES.index(m.group(1).lower()) for m in _BY.finditer(text) if m.group(1).lower() not in _BY.sub("", text).lower()}  # "the pawn in front of my king"
@@ -178,7 +196,7 @@ def parts(v: Verdict, text: str) -> Parts:
     if _JUST_MOVED.search(text) and v.kind != "missed" and v.move.to_square in v.idea.targets:
         targets.add(v.move.to_square)
     for p in spoken:
-        if _off(p, text):
+        if _off(p, text) or _HANDLES.search(text[: p.span[0]]):  # "he has to deal with the pawn somehow": that names neither who strikes nor what is hit
             continue
         if p.span in theirs:  # "maybe he brings a knight in": then it is one of theirs
             p = replace(p, whose="foe", squares=tuple(s for s in p.squares if board.color_at(s) != v.board.turn))
@@ -267,6 +285,8 @@ _I_HOP = re.compile(rf"\b(?:maybe|perhaps|could|might|probably|something with|a 
 _MINE_DOES = re.compile(rf"\bmy (?:\w+ )?{_KIND}(?:'s| is| was) (?:the one )?(?:just |already |that is |that's |who is |who's )*(?:doing|taking|attacking)\b", re.I)  # "my knight's the one doing the taking"
 
 
+# "I guess the knight's kind of on its own over there?"
+_LONELY = re.compile(rf"\b(?:the|that|my) {_KIND}(?: on [a-h][1-8])?(?:'s| is| looks| seems) (?:\w+ ){{0,3}}?(?:on (?:its|his|her) own|(?:all )?alone|loose|hanging|unprotected|undefended|unguarded|weak|lonely)\b", re.I)
 # "Is it my knight that's in trouble now?", "Maybe you mean my bishop is weak?"
 _TROUBLE = r"(?:hanging|loose|weak|in (?:trouble|danger)|undefended|unprotected|attacked|under attack|exposed|vulnerable|overloaded|(?:the|a) (?:problem|target|weak(?: spot| one)?|one)|not (?:safe|protected|defended|covered))"
 _TROUBLED = re.compile(rf"\bmy (?:own |other |poor )?({_KIND})(?: (?:on|at) [a-h][1-8])?(?:,? that| which)?(?:'s| is| might be| could be| looks?| seems?)? (?:\w+ ){{0,2}}?{_TROUBLE}\b", re.I)
@@ -276,7 +296,7 @@ _WONDERS = re.compile(r"\?\W*$|\b(?:maybe|perhaps|probably|you mean|i guess|my g
 def guesses(text: str, own: bool = False) -> list[str]:
     """The sentences that are nothing but a guess at a piece. `own`: she is asking for a move of theirs."""
     said = _sentences(re.sub(r"(?<=\w), (?=(?:maybe|perhaps|is it|(?:some|any)thing with)\b)", ". ", text.replace("\u2019", "'")))
-    return [s for s in said if (any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS, *([_I_HOP] if own else []))) or _TROUBLED.search(s) and _WONDERS.search(s)) and not _MINE_DOES.search(s)]
+    return [s for s in said if (any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS, *([_I_HOP] if own else []))) or (_TROUBLED.search(s) or _LONELY.search(s)) and _WONDERS.search(s)) and not _MINE_DOES.search(s)]
 
 
 _FINE = re.compile(rf"\bmy (?:own )?({_KIND})(?: (?:on|at) ([a-h][1-8]))?(?:'s| is| looks?| seems?| should be) (?:\w+ ){{0,2}}?(?:fine|safe|ok(?:ay)?|all ?right|good there|in no danger)\b", re.I)
@@ -413,7 +433,8 @@ def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names, known: bool
 ASKS_BACK = re.compile(r"\brecapture\b|\btakes? back\b", re.I)  # her question was what they could take back with
 _NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing\b(?!(?:'s| is)? (?:really )?(?:jump\w*|com(?:es|ing) to|i can see|(?:stand|stick|spring|leap)\w* (?:out|to)|obvious))|none\b|no ?body\b|no one\b|no piece\b|no\W*$|not (?:a|one) (?:piece|thing)\b)|\b(?:i (?:can'?t|cannot|couldn'?t)(?= (?:take|recapture|get|do|win)\b|\W*$)|i have nothing\b|nothing (?:can|of mine|left)\b)", re.I)
 _NOT_MINE = re.compile(rf"\b(?:he|she|they)(?:'s| has|'ve| have)(?: got)? (?:something|somebody|some piece)\b[^.?!,]*|{_TROUBLED.pattern}", re.I)  # "he's got something that just takes it", "is it my knight that's in trouble?"
-_SOMETHING = re.compile(r"\b(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))\b", re.I)
+_SOME = r"(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))"
+_SOMETHING = re.compile(rf"\b(?:with|by|got|have|'ve|there'?s|there is) {_SOME}\b|\b{_SOME} (?:can|could|will|would|does|takes?|of mine|there|else|to take)\b|^\W*(?:(?:well|oh|um+|uh+|hm+|i think|i guess|maybe|probably|yes|yeah|just)\b[\s,.]*)*{_SOME}\W*$", re.I)  # and not "is it something sneaky on the diagonal?"
 
 
 def capture_on(v: Verdict, square: chess.Square) -> tuple[chess.Board, chess.Move, list[chess.Move]] | None:
@@ -573,7 +594,7 @@ def has_it(v: Verdict, heard: Heard, names: Names, shown: bool = False) -> bool:
     if len(whole.split()) > 4:  # "e4... I am looking, but nothing jumps out"
         said = [s for s in said if not re.fullmatch(r"\W*[a-h][1-8]\W*", s)]
     for text in dict.fromkeys((whole, *said)):
-        if _denies(text):
+        if _denies(text) or HOPED.search(text):
             continue
         one = replace(heard, text=text, mentions=words.moves_in(text, (scene(v)[0], v.board), names))
         if not wrong_hand(v, hands(v, one), names) and (by_move(v, one) or _slip_of_side(v, one) or complete(v, text, parts(v, text), shown)):
@@ -621,6 +642,8 @@ async def assess(llm: LLM, v: Verdict, heard: Heard, truth: list[Fact], *, stric
         return done("found")
     if wrong:
         return done("partly" if got.targets else "other")
+    if HOPED.search(heard.text.replace("\u2019", "'")):
+        return done("none")
     if heard.intent in ("no_idea", "hint", "tell_me", "simpler", "feeling") and not heard.problem:
         return done("none")
     touched = bool(got.targets or got.striker) and not denies

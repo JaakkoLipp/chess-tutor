@@ -106,6 +106,9 @@ async def _herself(scene: Scene, said: str) -> bool:
     if _HOW_ARE.search(said):
         return await _say(scene, "how_are_you")
     if _WHY_ASK.search(said) and s.recent(n=1):
+        if scene.name == "moment" and scene.stage == "hint" and (text := scene.rephrase()):  # now it is about the board, and not about them
+            await asked.say(scene, "why_ask", f"{asked.line(scene, 'why_ask_hint')} {text}")
+            return True
         return await _say(scene, "why_ask")
     if _AGAIN.search(said) and (last := _last_words(scene)):
         await asked.say(scene, "again", last)
@@ -288,7 +291,7 @@ async def _look(scene: Scene, said: str) -> bool:
     await scene.prepare()
     known, secret = scene.held_back()
     if given_away(found.text, names, board, None, known, secret):
-        if scene.name == "moment" and scene.stage == "hint" and (named := answers.parts(scene.v, said)).striker and named.targets:
+        if scene.name == "moment" and scene.stage == "hint" and (named := answers.parts(scene.v, said)).striker and named.targets:  # also when it stands on another square than they think
             return False  # "his bishop can just take my knight, can't it?" They have found it, and a yes is what they need
         return await _say(scene, "find_out", "looked")
     await asked.say(scene, "looked", found.text, cues=[*(arrow(a, b) for a, b in found.arrows), *([ring(found.squares)] if found.squares else [])])

@@ -155,3 +155,23 @@ def test_a_move_with_a_square_is_a_line_and_not_vague(recapture):
     d = diagnose(recapture, heard(vague="i saw knight to f6 looking good for me"))
     assert "line" in d.heard and "vague" not in d.heard
     assert "vague" in diagnose(recapture, heard(vague="it looked good on c6")).heard
+
+
+def test_where_they_stopped_counts_more_than_the_pawn_they_took():
+    v = mistake("e4 e5 Nf3 Nc6 Bc4 Nf6", "Ng5", "d5", Idea("loose", 0, chess.D5, (chess.G5,), 3))
+    d = diagnose(v, heard("I take the pawn on f7, he takes back, and I take the rook. And then I kinda stopped looking.", free="I take the pawn on f7", line="he takes back, and I take the rook"))
+    assert d.error == "stopped_early", d.scores
+    assert diagnose(v, heard(free="the pawn on f7 was just free")).error == "grabbed_material"
+
+
+def test_pushing_somebody_back_is_a_plan_and_no_fear():
+    v = mistake("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6", "h3", "Nxe4", Idea("loose", 0, chess.E4, (chess.E4,), 1))
+    pushed = diagnose(v, heard(fear="crowding that side, so I wanted to shove him off"))
+    afraid = diagnose(v, heard(fear="I was worried about his knight coming to g4"))
+    assert "plan" in pushed.heard and "fear" not in pushed.heard and "fear" in afraid.heard
+
+
+def test_the_piece_they_were_waiting_for_is_no_near_piece():
+    v = mistake("e4 e5 Nf3 Nc6 Bc4 Nf6", "Ng5", "d5", Idea("loose", 0, chess.D5, (chess.G5,), 3))
+    d = diagnose(v, heard(expected="they play queen to e7"), heard(near="I was only thinking about her queen"))
+    assert d.error == "assumed_reply", d.scores

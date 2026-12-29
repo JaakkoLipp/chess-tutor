@@ -311,6 +311,33 @@ LINES: dict[str, tuple[str, ...]] = {
         "One more look, and then I play it out for you.",
         "If this one does not help, I will show you.",
     ),
+    "stands_elsewhere": (  # "the bishop on d7 takes it": it is the bishop, and it is on c8
+        "It stands on {square}, though, not on {wrong}.",
+        "It comes from {square}, not from {wrong}.",
+        "It is on {square}, by the way. There is none on {wrong}.",
+    ),
+    "no_more_questions": (  # "why are we going in circles?"
+        "All right, no more questions. This is what I mean.",
+        "Then I will stop asking and show you.",
+        "That was one question too many. I will show you.",
+        "Enough asked. Look.",
+    ),
+    "why_ask_hint": (  # "why does it matter what he takes with?"
+        "Because that is where the move goes wrong.",
+        "Because it is the very thing the move allows.",
+        "Because whoever sees that does not play the move.",
+        "Because the answer is what comes next on the board.",
+    ),
+    "free_way": (  # "what stands in the way of your pawn?" "The one on e6", and e6 is empty
+        "{fact} So what could you do there?",
+        "Look again. {fact} And what does that allow you?",
+        "{fact} What does that tell you?",
+    ),
+    "not_this": (  # two guesses for a move of their own: one is not on the board any more, and the other is not it
+        "Not the {piece}.",
+        "It is not the {piece}.",
+        "I do not mean the {piece}.",
+    ),
     "it_stands": (  # they know which piece it is, and not where it stands
         "It stands on {square}.",
         "It is the one on {square}.",
@@ -784,6 +811,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "There is something better than blocking.",
         "Nothing has to go in between.",
     ),
+    "that_line_near": ("Yes, on the {line}, and close by.", "On the {line}, yes. It is not far away.", "The {line} is right, and it is near."),
     "that_line": ("Yes, along the {line}.", "Along the {line}, yes."),  # "you mean like along the diagonal?"
     "other_line": ("Not along the {line}.", "Not the {line}, another line."),
     "not_a_line": ("It does not come from far away.", "No long line this time. Look close by."),
@@ -2086,8 +2114,8 @@ def pick(options, recent: list[str], rng) -> str:
 
 @lru_cache(maxsize=4096)
 def _bare(text: str) -> str:
-    """The same sentence about Rosa and about Tomasz is the same sentence."""
-    return style.nameless(text)
+    """The same sentence about Rosa's knight and about Tomasz's rook is the same sentence."""
+    return style.shape(text)
 
 
 _SAME_WORD = (r"\bshow", r"\blook", r"\btalk", r"\bback\b", r"\bask\b", r"\bminutes\b")
