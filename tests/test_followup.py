@@ -671,3 +671,95 @@ async def test_the_question_does_not_say_the_sentence_before_it_again():
     from luft.scenes.moment import _twice
     assert _twice("Which of your pieces is protected, but perhaps not well enough?", "One of your pieces is not protected well enough.")
     assert not _twice("Which of Kwame's pieces can take something with its next move?", "One of your pieces is not protected well enough, Kwame.")
+
+
+QUEEN_TO_F5 = ("rnbq1rk1/ppppbppp/5n2/4Q3/2B1P3/8/PPPP1PPP/RNB1K1NR w KQ - 3 5", "e5f5")
+
+
+async def test_which_of_your_pieces_means_a_piece_of_yours(analyst):  # noqa: F811
+    """"Which of your pieces is looking after it?" "The bishop, maybe?" "The bishop takes in the end, yes." That was the other side's bishop."""
+    d = await _hinted(analyst, BUSY_PAWN, 2)
+    d.room.top.asking = "So which of your pieces is looking after it?"
+    await d.say("The bishop maybe? That's my best guess, though with me guessing it's probably the wrong one.")
+    said = _heard(d)
+    assert any(said.startswith(spoken(t)) for t in compose.lines("no_guard", piece="bishop", square="h3")), said
+    assert "?" in said
+
+
+async def test_a_piece_named_by_its_job(analyst):  # noqa: F811
+    """"Maybe the queen just takes the piece that's protecting my knight?" That is the answer, in better words than most."""
+    from luft.tutor import answers
+    d = await _hinted(analyst, BUSY_PAWN, 2)
+    v = d.room.top.v
+    for text in ("Maybe the queen just takes the piece that's protecting my knight?", "He takes the defender of my knight.", "his queen takes away the one that guards the knight on h3", "she gets rid of the protector"):
+        assert answers.takes_the_guard(v, text), text
+    for text in ("I took the piece that was protecting his knight.", "My queen is the piece that's protecting my knight.", "He can't take the piece that protects my knight.", "He takes the piece that's protecting my rook on a1."):
+        assert not answers.takes_the_guard(v, text), text
+    await d.say("Nope, still not seeing it. Maybe the queen just takes the piece that's protecting my knight? That feels like my usual level of guesswork.")
+    assert d.room.top.stage in ("retry", "split"), d.last
+
+
+async def test_the_other_piece_that_can_take_is_right_too(analyst):  # noqa: F811
+    """"Maybe her knight? No, that doesn't feel right either." The knight takes there as well, and it was the first thought."""
+    d = await _hinted(analyst, KNIGHT_ON_G4, 2)
+    d.room.top.asking = "What does your knight on g4 have to be afraid of?"
+    await d.say("Uh, maybe her knight? It keeps hopping around. Wait, no, that doesn't feel right either. I really can't see what's supposed to be hitting it.")
+    said = _heard(d)
+    assert d.room.top.stage in ("retry", "split") and "knight takes your knight on g4" in said, said
+    assert any(spoken(t) in said for t in compose.lines("first_thought")), said
+
+
+async def test_two_guesses_get_one_answer_for_both(analyst):  # noqa: F811
+    d = await _hinted(analyst, PAWN_TO_G6, 2)
+    d.room.top.asking = "What kind of piece could attack your king and your rook on h8 with one move?"
+    await d.say("Sorry, I'm not seeing it... a knight maybe? Or is it the bishop coming in somewhere?")
+    said = _heard(d)
+    assert any(spoken(t) in said for t in compose.lines("not_those", piece="knight", other="bishop")), said
+
+
+async def test_maybe_my_rook_is_heard_when_the_move_is_theirs(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("r4rk1/pq3pp1/1p5p/2p1Q3/3n4/3P3B/PPP2P1P/2KR3R b - - 0 17", "d4f3"), 2)
+    assert d.room.top.missed
+    await d.say("I'm not seeing it, honestly. Along the e-file... maybe my rook could get in there somehow?")
+    assert d.acts[-1] == "half", d.last
+    assert "rook" in _heard(d) or d.room.top.level == 2
+
+
+async def test_a_pawn_that_is_not_there_yet(analyst):  # noqa: F811
+    """"The pawn on d5!" It is still on d7, and that is where it goes: right, and not quite."""
+    d = await _hinted(analyst, QUEEN_TO_F5, 2)
+    await d.say("Oh, the pawn on d5! Yeah, that's the one that's blocking the other stuff from getting at my queen on f5.")
+    said = _heard(d)
+    assert any(spoken(t) in said for t in compose.lines("not_there_yet", square="d5")) and "opens the line" in said, said
+
+
+async def test_just_show_me_is_heard(analyst):  # noqa: F811
+    """One more question is fair. Not a word about what they have asked for is not."""
+    d = await _hinted(analyst, KNIGHT_ON_G6, 1)
+    await d.say("just show me")
+    said = _heard(d)
+    assert d.room.top.level == 2 and any(spoken(t) in said for t in compose.lines("show_soon")), said
+    await d.say("just show me")
+    assert "pawn takes your knight on g6" in _heard(d)
+
+
+async def test_the_king_is_shut_in_and_she_says_so_once(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("B7/p2k4/1p1p1b2/4p3/8/1P1P4/r4PPP/2R3K1 w - - 0 24", "c1c6"), 2)
+    await d.say("Oh. Rook to a1 is check.")
+    said = _heard(d)
+    assert "mate" in said and "own pieces" not in said, said
+
+
+async def test_the_danger_was_real(analyst):  # noqa: F811
+    """She was afraid of the knight on h5, and it did attack the queen. "The threat was not the real one" would be false."""
+    from luft.board.credit import saw_right
+    from luft.board.hints import usable
+    from luft.tutor.diagnosis import ERRORS
+    real = await _hinted(analyst, ("r1bq1rk1/ppp1bpp1/3p3p/4n2n/4PQ2/1B3N2/PPPP1PPP/RNB1K2R w KQ - 2 10", "f4h4"), 1)
+    not_real = await _hinted(analyst, ("r1bqkb1r/pppp1ppp/2n2n2/4p3/4PP2/2N5/PPPP2PP/R1BQKBNR w KQkq - 1 4", "g1f3"), 1)
+    assert saw_right(real.room.top.v) and not saw_right(not_real.room.top.v)
+    says = " ".join(usable(tuple(ERRORS["answered_wrong_threat"]["about_you"]), {"real", "queen"}))
+    assert "wrong" not in says and "not the real" not in says and "not the thing" not in says
+    real.room.top.diagnosis.add("answered_wrong_threat", 9, "scared of the knight")
+    for _ in range(12):
+        assert not re.search("wrong|not the real|not the thing|not the worst", real.room.top._how().text)

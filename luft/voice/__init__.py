@@ -1,7 +1,7 @@
 """Speech on this computer: Maren and the club members talk, and the student is heard.
 
 `Voice` is what the app holds. It is cheap to make; if the model files are there it warms them up in the background,
-and if they are not (`luft setup` fetches them) `ready` is False and the app carries on in text.
+and if they are not (`python -m luft --setup` fetches them) `ready` is False and the app carries on in text.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ class Voice:
         out = {}
         for side, (engine, downloads, libraries) in self._parts().items():
             missing = self._missing(downloads, libraries)
-            why = self._errors.get(side) or ("run `luft setup` to fetch the speech models" if missing else "")
+            why = self._errors.get(side) or ("The speech files are missing. Start Luft again while this computer is online, and it fetches them." if missing else "")
             out[side] = {"ready": self._usable(side), "loading": side in self._loading, "loaded": bool(engine and engine.ready),
                          "missing": missing, "why": why}
         return out

@@ -161,21 +161,31 @@
      ],
      "clarifying_question": "What were you most afraid of there, and what would have happened if they had done it?",
      "habit": [
-      "List their threats, worst one first, and work out the scary one instead of only fearing it.",
-      "When a move of theirs worries you, play it out in your head. Often it does nothing.",
-      "Before you defend something, ask what happens if you do not.",
-      "Ask of every threat: what if I let it happen? The one with the worst answer comes first.",
+      "!real|List their threats, worst one first, and work out the scary one instead of only fearing it.",
+      "!real|When a move of theirs worries you, play it out in your head. Often it does nothing.",
+      "!real|Before you defend something, ask what happens if you do not.",
+      "!real|Ask of every threat: what if I let it happen? The one with the worst answer comes first.",
       "When you have found one threat, look for a second one before you answer.",
-      "Name the thing you are afraid of, and check whether it really works."
+      "real|An answer to a threat is a move like any other: ask what they can do after it.",
+      "real standing|One threat answered: now go round the board once more, as if nothing had happened yet.",
+      "real standing|Count the threats first, and answer the biggest one.",
+      "real !standing|Before you run from something, look at the way out as carefully as at the danger.",
+      "real !standing|When you step out of one danger, look at your new position as if it were their move.",
+      "!real|Name the thing you are afraid of, and check whether it really works."
      ],
      "about_you": [
-      "You defended against something, but it was not the thing that was really in danger.",
-      "You dealt with a threat that was not the real one.",
-      "You were worried about the wrong thing.",
+      "!real|You defended against something, but it was not the thing that was really in danger.",
+      "!real|You dealt with a threat that was not the real one.",
+      "!real|You were worried about the wrong thing.",
+      "real !standing|You were right about the danger, but the way out had a danger of its own.",
+      "real !standing|You dealt with one threat, and your answer to it made another one possible.",
+      "real standing|You were right about that danger, but it was not the only one.",
+      "real standing|You dealt with one threat, and there was a second one on the board.",
+      "real|You saw a danger, and you were right. Then you stopped looking for more.",
       "You were looking at one threat, and another one hit you.",
       "hit|You dealt with one danger, and {foe}'s {striker} was the other one.",
-      "You answered the first threat you saw, not the worst one.",
-      "What you were afraid of was not what happened."
+      "!real|You answered the first threat you saw, not the worst one.",
+      "!real|What you were afraid of was not what happened."
      ]
     }
    ]
@@ -443,11 +453,11 @@
      "clarifying_question": "After that swap, who was happier?",
      "habit": [
       "Before a swap, say who likes the board better afterwards. When you are ahead it is usually you, when you are behind it is usually them.",
-      "Before you trade, compare the two pieces. Which one is doing more?",
+      "!pawn|Before you trade, compare the two pieces. Which one is doing more?",
       "A swap is a move like any other: ask what it does for you.",
       "Ask what is left on the board after the trade, not what comes off.",
-      "Ask which of the two pieces you would rather keep. If it is yours, do not offer it.",
-      "When you are ahead, trade pieces. When you are behind, keep them on.",
+      "!pawn|Ask which of the two pieces you would rather keep. If it is yours, do not offer it.",
+      "!pawn|When you are ahead, trade pieces. When you are behind, keep them on.",
       "Before you trade, look at who takes back, and where that piece ends up."
      ],
      "about_you": [
@@ -455,9 +465,9 @@
       "You swapped because you could, not because it did something for you.",
       "You traded without asking what would be left.",
       "The trade was there, so you took it.",
-      "You swapped pieces without a look at what would be left.",
+      "!pawn|You swapped pieces without a look at what would be left.",
       "The trade was possible, and that was the only reason for it.",
-      "You gave and took without asking which of the two pieces was the better one."
+      "!pawn|You gave and took without asking which of the two pieces was the better one."
      ]
     },
     {

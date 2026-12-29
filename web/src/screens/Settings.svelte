@@ -1,7 +1,7 @@
 <!-- Settings: a plain list. What it is on the left, what you want on the right, and what it means in half a line. -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { ask, call, forget, type Settings } from '../lib/api';
+  import { ask, call, forget, type Settings, type Speech } from '../lib/api';
   import type { Desk } from '../lib/desk.svelte';
   import { prefs, type Light } from '../lib/prefs.svelte';
   import Choice from './parts/Choice.svelte';
@@ -69,6 +69,17 @@
     void status.load();
   }
 
+  // -- her voice and yours -------------------------------------------------------------------------------------------------------
+
+  const speech = $derived(status.data?.voice);
+  /** What there is to say about it when it works, and otherwise what is wrong. */
+  const about = (side: Speech | undefined, fine: string) => (side?.loading ? 'Still loading. It takes a few seconds after the start.' : side && !side.ready ? `${side.why} Until then you can read and type.` : fine);
+  $effect(() => {
+    if (!speech?.speak.loading && !speech?.listen.loading) return;
+    const again = setTimeout(() => void status.load(), 2000);
+    return () => clearTimeout(again);
+  });
+
   // -- your data ------------------------------------------------------------------------------------------------------------------
 
   let erasing = $state<'' | 'sure?' | 'now' | 'failed'>('');
@@ -135,7 +146,7 @@
     <div class="group">
       <h2>Maren</h2>
       <div class="row">
-        <div><b>Her voice</b><p>{status.data && !status.data.voice.ready ? 'The voice is not ready on this computer. You can read what she says.' : 'When it is off, you read what she says.'} {@render mark('voice')}</p></div>
+        <div><b>Her voice</b><p>{about(speech?.speak, 'When it is off, you read what she says.')} {@render mark('voice')}</p></div>
         {@render toggle('Her voice', prefs.voice, voice)}
       </div>
       <div class="row">
@@ -144,6 +155,10 @@
           <input id="pace" type="range" min="0.7" max="1.3" step="0.05" value={data?.pace ?? 1} oninput={(e) => e.currentTarget.style.setProperty('--at', String((Number(e.currentTarget.value) - 0.7) / 0.6))} onchange={(e) => keep('pace', { pace: Number(e.currentTarget.value) })} style:--at={((data?.pace ?? 1) - 0.7) / 0.6} />
           <span class="ends"><i>Slower</i><i>Faster</i></span>
         </div>
+      </div>
+      <div class="row">
+        <div><b>Your voice</b><p>{about(speech?.listen, 'It is turned into text on this computer. The recording is not kept.')}</p></div>
+        <p class="how">Hold <kbd>Space</kbd> while you talk. Or tap the microphone, talk, and just stop: a pause is enough.</p>
       </div>
       <div class="row">
         <div><b>Interruptions</b><p>How often she may stop a game to talk about a move. {@render mark('interrupts')}</p></div>
@@ -251,6 +266,19 @@
   .row > div > b,
   .row > div > label {
     font-weight: 600;
+  }
+  .how {
+    max-width: 44ch;
+    color: var(--ink-2);
+    font-size: var(--t-2);
+    line-height: 1.5;
+  }
+  .how kbd {
+    padding: 0.1em 0.5em;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: var(--ink);
+    font: 600 0.92em var(--sans);
   }
   .row > div > p {
     font-size: var(--t-2);

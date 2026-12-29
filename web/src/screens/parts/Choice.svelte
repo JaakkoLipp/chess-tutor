@@ -40,7 +40,8 @@
     pointer-events: none;
   }
   i {
-    align-self: center;
+    align-self: start;
+    margin-top: 0.25em; /* the middle of the first line */
     width: 16px;
     height: 16px;
     border-radius: 50%;

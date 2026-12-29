@@ -77,7 +77,7 @@ def test_resample_keeps_length_in_time():
 def voice():
     v = Voice(warm=False)
     if not (v.ready and v.status()["listen"]["ready"]):
-        pytest.skip("speech models are not downloaded (`luft setup`)")
+        pytest.skip("speech models are not downloaded (`python -m luft --setup`)")
     return v
 
 

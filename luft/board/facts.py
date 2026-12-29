@@ -178,7 +178,7 @@ class Story:
             "H": "you" if self.hunter == n.you else n.foe, "has": "have" if self.hunter == n.you or n.foe == "they" else "has", "V": "you" if foe == n.you else n.foe, "Hs": theirs, "Vs": his,
             "a_move": "one enemy move" if self.lost else "one of your moves", "a_piece": "one enemy piece" if self.lost else "one of your pieces",
             "one": f"one of {his} pieces", "another": f"another of {his} pieces", "foe": n.foe, "he": n.he, "him": n.him, "his": n.his,
-            "it": main, "them": words.join(said), "other": next((x for s, x in zip(hit[:3], said, strict=True) if s != king), main), "sq": _name(hit[-1] if self.idea.id == "defender" else hit[0]) if hit else _name(b),
+            "it": main, "the_it": re.sub(r"^.* (?=\w+ on \w\d$)", "the ", main), "them": words.join(said), "other": next((x for s, x in zip(hit[:3], said, strict=True) if s != king), main), "sq": _name(hit[-1] if self.idea.id == "defender" else hit[0]) if hit else _name(b),
             "doer": words.piece_at(start, a, n), "king": _name(king), "n_squares": "one square" if steps == 1 else f"{words.number(steps)} squares",
             "n_takers": words.number(len(self.takers())), "area": "" if self.idea.id == "quiet" else _area(self.idea.by if self.idea.by is not None else b),
             "way": "diagonal" if chess.square_file(a) != chess.square_file(b) and chess.square_rank(a) != chess.square_rank(b) else
@@ -365,7 +365,7 @@ def _why(s: Story, ply: int) -> tuple[str, list[tuple[int, int]], list[int], lis
             return (f"{_cap(_piece(after, back, n))} stands right behind {_piece(after, front, n)}.", [(i.by, back)], [front, back],
                     [["behind", _name(i.by), _name(front), _name(back)]])
         case "backrank":
-            return f"{_cap(his)} king has no way forward, because its own pieces stand in front of it.", [], [i.targets[0]], [["shut_in", chess.COLOR_NAMES[not s.hunter]]]
+            return f"{_cap(his)} king cannot get away from the edge, because its own pieces are in the way.", [], [i.targets[0]], [["shut_in", chess.COLOR_NAMES[not s.hunter]]]
         case "discovered":
             hit = i.targets[0]
             text = f"That opens the line for {_piece(after, i.by, n)}, " + (
@@ -538,6 +538,8 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
     mine = chess.piece_name(after.piece_type_at(to))
     if after.is_check() and (checks := _does(v.board, move, after, names, True)) and ["no_retake", _name(to)] in checks[2]:
         return checks
+    if move.from_square in hit and v.board.is_capture(move) and (taken := v.board.piece_type_at(to)) and VALUE[taken] >= 3:
+        return ((f"Your {mine} takes a {chess.piece_name(taken)} instead of being taken.", f"The {mine} that was in danger takes a {chess.piece_name(taken)}."), [], [["before", "piece", _name(to), v.board.piece_at(to).symbol()], ["before", "legal", move.uci()]])
     if move.from_square in hit and mine != "king" and not after.is_attacked_by(foe, to):
         return (f"Nothing attacks your {mine} there.", f"On {_name(to)} nothing attacks your {mine}.", f"It takes your {mine} to a square that nothing attacks."), [], [["not_attacked", _name(to)]]
     for victim in hit:
@@ -548,7 +550,7 @@ def _reason(v: Verdict, names: Names, story: Story | None, after: chess.Board, m
         for fresh in king_steps(after, you) - king_steps(v.board, you):
             return (f"It gives your king a square on {_name(fresh)}.", f"Now your king has a way out on {_name(fresh)}."), [], [["king_can", _name(fresh)]]
     landing = blow.to_square
-    if landing in after.attacks(to) and not after.piece_at(landing) and piece and landing != v.move.to_square:  # their own piece was all it wanted there
+    if landing in after.attacks(to) and not after.piece_at(landing) and piece and not story.start.piece_at(landing):  # a piece of theirs was all it wanted there, otherwise
         return ((f"It covers {_name(landing)}, the square {piece} wants.", f"It covers {_name(landing)}, where {piece} wanted to go."), [(to, landing)],
                 [["covers", _name(to), _name(landing)]])
     return rest

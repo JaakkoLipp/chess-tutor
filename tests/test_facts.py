@@ -586,3 +586,12 @@ def test_a_pawn_that_only_the_king_protects():
     assert safe_because(b, chess.F2, n).text == "Your pawn on f2 is attacked, but your king protects it."
     b = chess.Board("rnb1k1nr/pppp1ppp/1q6/2b1p3/4P3/3P1N2/PPP2PPP/RNBQKB1R w KQkq - 0 4")  # with the queen behind the bishop he does not
     assert safe_because(b, chess.F2, n) is None
+
+
+def test_on_the_other_side_of_the_board_it_is_not_your_rook():
+    """"Sit on Rosa's side for a moment. What do you take your pawn with?" Over there it is not your pawn."""
+    from luft.board import hints
+    for ways in hints.ONE_BREATH.values():
+        for t in ways:
+            if "side for a moment" in t or "if you were {foe}" in t:
+                assert "{it}" not in t, t

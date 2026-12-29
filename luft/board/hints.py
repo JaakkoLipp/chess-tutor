@@ -3,7 +3,7 @@
 Placeholders, so that one sentence serves both when the student is hit and when they walked past a chance of their own:
 {H} is the side that profits ("Rosa" or "you"), {V} the side that suffers, {Hs} and {Vs} are "Rosa's" and "your".
 {a_move}, {a_piece} belong to H ("one enemy move" / "one of your moves"), {something}, {one} to V ("one of your pieces").
-{it} is the piece in danger, {sq} its square, {them} all pieces that get hit, {doer} the piece that does it.
+{it} is the piece in danger ("your rook on a1"), {the_it} the same seen from the other side ("the rook on a1"), {sq} its square, {them} all pieces that get hit, {doer} the piece that does it.
 
 "played" means that it is about a move the student has made. A sentence may only be used when it is true: words before a "|" are conditions that facts.py has checked on the board
 ("check|Which checks could {H} give?"), "!" means not. Nothing at step 1 names a square, the piece that strikes or the
@@ -165,7 +165,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "Which of {Hs} pieces has another one behind it on the same line?",
         "If one of {Hs} pieces stepped aside, what would the one behind it see?",
         "Which of {Hs} pieces stands in the way of another one?",
-        "Which piece could move with a threat of its own and open something at the same time?",
+        "Which of {Hs} pieces could move with a threat of its own and open something at the same time?",
         "Which line would open if one of {Hs} pieces moved off it?",
     ),
     "trapped": (
@@ -277,7 +277,7 @@ DANGER_ASK: dict[str, tuple[str, ...]] = {
     ),
     "backrank": (
         "Which piece of {Hs} could give check along that edge?",
-        "What could {V} put in between, and would it hold?",
+        "If there were a check along that edge, what could {V} put in between, and would it hold?",
         "Which pawn could give {Vs} king a square, if there were time?",
         "Who is protecting that row at the moment, if anyone?",
     ),
@@ -339,11 +339,11 @@ ONE_BREATH: dict[str, tuple[str, ...]] = {
         "now lost|{It} can be taken. By what?",
         "now lost|What does {it} have to be afraid of?",
         "now lost|Somebody can take {it}. Who?",
-        "now lost|Sit on {foe}'s side for a moment. What do you take {it} with?",
+        "now lost|Sit on {foe}'s side for a moment. What do you take {the_it} with?",
         "now lost|Which of {foe}'s pieces is happy to see {it} there?",
         "now lost|One of {foe}'s pieces is looking at {it}. Which one?",
         "now lost alone|{It} is on its own there. Who can get to it?",
-        "now lost|What would you play against {it} if you were {foe}?",
+        "now lost|What would you play against {the_it} if you were {foe}?",
         "now !lost|{It} can be taken. With what?",
         "now !lost|Go through your own pieces one by one. Which of them can take {it}?",
         "now !lost|How would you get at {it}?",

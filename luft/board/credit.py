@@ -11,8 +11,21 @@ from collections.abc import Iterable
 import chess
 
 from luft.board.model import VALUE, Names, Verdict
+from luft.board.motifs import exchange
 
 _OUT = re.compile(r"\bdevelop\w*|\b(?:out|into the game|active|activate|off the back|first square|still at home)\b", re.I)
+
+
+def saw_right(v: Verdict) -> bool:
+    """Was there really something to deal with? A check, or a piece of theirs that could have been taken with profit, and that has
+    left its square or has a protector now. Then it is not true that they were afraid of the wrong thing."""
+    b, foe = v.board, not v.board.turn
+    if b.is_check():
+        return True
+    before, after = b.copy(stack=False), b.copy(stack=False)
+    before.push(chess.Move.null())
+    after.push(v.move)
+    return any(exchange(before, s, foe) > 0 and (s == v.move.from_square or exchange(after, s, foe) <= 0) for s in chess.SquareSet(b.occupied_co[b.turn] & ~b.kings))
 
 
 def credit(v: Verdict, reasons: Iterable[str], names: Names, words: str = "") -> tuple[str, dict[str, str]] | None:

@@ -84,7 +84,9 @@ def test_every_thinking_error_can_be_said_in_more_than_one_way():
     for e in ERRORS.values():
         always, mostly = (set(hints.usable(tuple(e["about_you"]), flags)) for flags in (set(), {"took", "hit", "victim", "pawn"}))
         assert len(always) >= 3 and len(mostly) >= 5 and len(set(e["habit"])) >= 6, e["id"]
-        assert all(re.match(r"(?:[\w ]+\|)?(?:[A-Z]|\{[A-Z])", t) and t.endswith((".", "?")) for t in (*e["about_you"], *e["habit"]))
+        for flags in ({"real", "queen"}, {"real", "standing", "knight"}, {"pawn", "took"}):  # and whatever is so on the board, there is a choice
+            assert len(hints.usable(tuple(e["about_you"]), flags)) >= 3 and len(hints.usable(tuple(e["habit"]), flags)) >= 3, (e["id"], flags)
+        assert all(re.match(r"(?:[\w !]+\|)?(?:[A-Z]|\{[A-Z])", t) and t.endswith((".", "?")) for t in (*e["about_you"], *e["habit"]))
 
 
 @pytest.mark.parametrize("text, sounds", [

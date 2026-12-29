@@ -217,7 +217,7 @@ def _king_moves(look: _Look) -> Iterator[Reason]:
     who, who_proof = look.starts
     steps = look.then.piece_type_at(look.line[1].from_square) == chess.KING
     ask = ((f"Which checks does {n.foe} have?", "How safe is your king where it stands?", f"What would {n.foe} play with two moves in a row?", "Where would your king go after a check?"),
-           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can get at your king?", "What could you put in between, and would it hold?", "If there is a check, where does your king go?"), look.ask_doer())
+           ("Which lines lead to your king?", f"Which of {n.owner(look.foe)} pieces can get at your king?", "If there is a check, what could you put in between, and would it hold?", "If there is a check, where does your king go?"), look.ask_doer())
     about = ("It is about your king.", [_on(look.after, king)])
     if steps and look.after.has_castling_rights(look.you):
         forced, side = _only_king(look.then), chess.COLOR_NAMES[look.you]

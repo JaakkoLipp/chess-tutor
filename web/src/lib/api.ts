@@ -150,9 +150,15 @@ export interface Notebook {
 export interface Settings extends Wishes {
   llm: { api: string; model: string; has_key: boolean };
 }
+/** Speaking or listening. `why`: a sentence about what is missing. */
+export interface Speech {
+  ready: boolean;
+  loading: boolean;
+  why: string;
+}
 export interface Status {
   llm: { ready: boolean; model: string; calls: number; cost: number; trouble: string };
-  voice: { ready: boolean };
+  voice: { speak: Speech; listen: Speech };
 }
 
 interface Answers {

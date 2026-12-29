@@ -2,18 +2,20 @@
  * What is said at the door. The desk's store keeps the latest line, wherever it was said; Home may only show what belongs
  * there: her greeting, the talk that follows it, and her last words after a game or a lesson that is over. Remembered for
  * a few hours, because she greets only once: a reload would leave her silent. Not longer, because what she said about
- * today is not true tomorrow.
+ * today is not true tomorrow; and the end of a talk only for a quarter of an hour.
  */
 
 import { desk, type Line } from '../../lib/desk.svelte';
 
 const KEY = 'luft.door';
 const HOLDS = 3 * 60 * 60 * 1000; // ms
+const TALK = 15 * 60 * 1000; // the end of a talk makes no sense for longer, without what came before it
 
 function restore(): Line[] {
   try {
     const { at, lines } = JSON.parse(localStorage.getItem(KEY) ?? '{"at":0,"lines":[]}') as { at: number; lines: Line[] };
-    return Date.now() - at > HOLDS ? [] : lines.map((l, i) => ({ ...l, id: i - lines.length })); // numbers begin anew after a reload; stay out of their way
+    const talk = new Set(lines.map((l) => l.msg)).size > 1; // more than her greeting
+    return Date.now() - at > (talk ? TALK : HOLDS) ? [] : lines.map((l, i) => ({ ...l, id: i - lines.length })); // numbers begin anew after a reload; stay out of their way
   } catch {
     return [];
   }

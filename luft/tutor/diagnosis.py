@@ -333,7 +333,7 @@ BETWEEN: dict[frozenset, tuple[str, ...]] = {
 # When the board points to one particular error, there is a better question than those. None of them says that anything is wrong.
 ABOUT: dict[str, tuple[str, ...]] = {
     "attacked_alone": ("Which of your pieces were going to help with that?", "Who else was going to join the attack?", "How many of your pieces were going to take part in it?"),
-    "one_move_threat": ("Say {foe} sees it and steps away. Do you like your {piece} where it is then?", "And once {foe} has answered that, what does your {piece} do there?", "What was your next move going to be, if {foe} simply got out of the way?"),
+    "one_move_threat": ("Your {piece} attacks something there. Say {foe} sees it and steps away: do you like it on that square then?", "Your {piece} attacks something there. And once {foe} has answered that, what does it do?", "What was your next move going to be, if {foe} simply got out of the way?"),
     "traded_without_reason": ("Who is happier once those two are off the board, you or {foe}?", "What did you like about the swap?", "What was the trade good for?"),
     "moved_the_guard": ("What was the {piece} doing on its old square?", "Did the {piece} have a job where it came from?", "What had the {piece} been looking after until then?"),
     "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?", "Why do you think {foe} had played that last move?"),
