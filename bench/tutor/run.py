@@ -1,10 +1,14 @@
 """The tutor test: thirty simulated students play and talk with the real app.
 
-    python -m bench.tutor.run --out DIR [--students third] [--part 1/3] [--only Aino,Ben] [--at-once 4]
+    python -m bench.tutor.run --out DIR [--students third] [--part 1/3] [--only Aino,Ben] [--at-once 4] [--strangers]
 
 Each student has a hidden thinking error, a manner and a past. They sit in a real room with a real game in which they make
 a mistake that fits their error, they answer Maren in their own words, take back, ask questions and play on. Everything
 that is said is written down; score.py then looks at it with its own eyes.
+
+In the app all her talks are with one person, and she remembers what she has said to them. Here every student has a notebook
+of their own, and the only thing they share is that memory of her lines (`Lines`). With --strangers there is none, and she
+meets everybody for the first time.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ from luft.room import Room
 from luft.scenes.game import Game
 from luft.scenes.lobby import Lobby
 from luft.store.db import Store
+from luft.tutor import compose
 from luft.tutor.diagnosis import ERRORS
 from luft.tutor.llm import LLM
 
@@ -38,14 +43,48 @@ QUICK = {"automatic_recapture", "grabbed_material", "first_idea_only", "rushed_a
 QUESTIONS = {"trade": "is it good to trade pieces when i'm ahead?", "opening": "what opening should i play as white?", "plan": "what do i do when i don't have a plan?", "count": "how do i count who wins when everybody takes on one square?"}
 
 
+class Lines:
+    """What Maren has said to the other students, in a file, because the class sits in more than one process."""
+
+    def __init__(self, path: Path | None):
+        self.path, self.read, self.rows = path, 0, []
+
+    def add(self, no: int, text: str) -> None:
+        if self.path:
+            with self.path.open("a") as f:
+                f.write(json.dumps([no, text]) + "\n")
+
+    def others(self, no: int) -> list[str]:
+        """Newest first."""
+        if self.path and self.path.exists():
+            with self.path.open() as f:
+                f.seek(self.read)
+                while (line := f.readline()).endswith("\n"):
+                    self.rows.append(json.loads(line))
+                    self.read = f.tell()
+        return [text for who, text in reversed(self.rows) if who != no]
+
+    def share(self, store: Store, no: int) -> None:
+        """From now on this notebook knows what has been said to the others, for one purpose: not to say it again."""
+        said, recent = store.said, store.recent
+
+        def say(who: str, text: str, *a, **k) -> int:
+            if who == "maren":
+                self.add(no, text)
+            return said(who, text, *a, **k)
+
+        store.said = say
+        store.recent = lambda who="maren", n=60: recent(who, n) + (self.others(no) if who == "maren" and n >= compose.LATELY else [])
+
+
 class Evening:
     """One student, one game, one conversation."""
 
-    def __init__(self, s: Student, no: int, games: list[dict], library: list[dict], used: set[int], llm: LLM, voice: LLM, analyst: Analyst, people: People):
+    def __init__(self, s: Student, no: int, games: list[dict], library: list[dict], used: set[int], llm: LLM, voice: LLM, analyst: Analyst, people: People, lines: Lines):
         self.s, self.rng, self.games, self.library, self.used = s, random.Random(100 + no), games, library, used
         self.llm, self.voice, self.analyst, self.people = llm, voice, analyst, people
         self.talk: list[dict] = []
-        self.no = no
+        self.no, self.lines = no, lines
 
     # -- the room ---------------------------------------------------------------------------------------------------------
 
@@ -63,6 +102,7 @@ class Evening:
             clock[0] = self.today - timedelta(days=days)
             past.game(store, g, self.rng.choice([p.id for p in REGULARS[:5]]), "white", self._talks(g))
         clock[0] = self.today
+        self.lines.share(store, self.no)
         self.room = Room(store, self.analyst, self.people, self.llm, None, seed=self.no)
         self.room.tempo = 0
         self.room.listeners.add(self._heard)
@@ -272,6 +312,7 @@ async def main() -> None:
     p.add_argument("--part", default="1/1")
     p.add_argument("--only", default="")
     p.add_argument("--at-once", type=int, default=4)
+    p.add_argument("--strangers", action="store_true", help="she does not remember what she has said to the others")
     a = p.parse_args()
     files = a.games or [Path(__file__).with_name("games_third.jsonl" if a.students == "third" else "games.jsonl")]
     games = [json.loads(line) for f in files for line in Path(f).read_text().splitlines()]
@@ -281,7 +322,7 @@ async def main() -> None:
     chosen = [(no, s) for no, s in enumerate(room) if (not a.only or s.name in a.only.split(",")) and no % n == i - 1]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    gate = asyncio.Semaphore(a.at_once)
+    gate, lines = asyncio.Semaphore(a.at_once), Lines(None if a.strangers else out / "lines.jsonl")
     model = (os.environ["API"], os.environ["API_KEY"], os.environ["LLM"])
     llm, voice = LLM(*model), LLM(*model)
     people = People(MODELS / "maia3_23m.onnx", threads=1)
@@ -289,7 +330,7 @@ async def main() -> None:
 
         async def one(no: int, s: Student) -> None:
             async with gate:
-                r = await Evening(s, no + {"first": 0, "second": 100, "third": 200}[a.students], games, library, used, llm, voice, analyst, people).spend()
+                r = await Evening(s, no + {"first": 0, "second": 100, "third": 200}[a.students], games, library, used, llm, voice, analyst, people, lines).spend()
             no += 1
             (out / f"{no:02}-{s.name}.json").write_text(json.dumps(r, default=str))
             (out / f"{no:02}-{s.name}.md").write_text(markdown(r))
