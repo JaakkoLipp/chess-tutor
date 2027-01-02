@@ -1,0 +1,110 @@
+{
+ "accountant": [
+  "r2qk2r/pppn1ppp/3bpn2/3p1b2/2P5/2NP1NP1/PP2PP1P/R1BQKB1R w KQkq - 1 6",
+  "r3kb1r/p4ppp/1pn1pn2/q1P2b2/2Q1pP2/2N1B3/PPP3PP/2KR1BNR b kq - 1 10",
+  "rnbqk2r/pppp1ppp/8/4p3/Pb2P1n1/2N2N2/1PPP1PPP/R1BQKB1R b KQkq - 0 5",
+  "rnb1kbnr/ppp1pppp/8/4P2Q/3pqP2/8/PPPPN1PP/RNB1KB1R b KQkq - 4 5",
+  "rn2kb1r/p4ppp/1qp1bn2/1p1pp3/2P5/1P1PP2P/P2N1PP1/R1BQKBNR w KQkq - 1 7",
+  "r1bqkb1r/ppp2ppp/2n5/4p3/8/2nP1N2/PPP2PPP/R1BQKB1R w KQkq - 0 6",
+  "r1bq1rk1/ppp2pp1/2np1n1p/P1b1p3/4P3/2NP1N2/1PP1BPPP/R1BQ1RK1 b - - 0 8",
+  "rn1k3r/ppp2ppp/7n/4p3/1b2P1b1/P1N2N2/1PP1BPPP/R1B1K2R b KQ - 0 8",
+  "rn2kbnr/p1p2ppp/bp2p3/3q4/8/2NP1N2/PPP1QPPP/R1B1KB1R b KQkq - 0 6"
+ ],
+ "auctioneer": [
+  "rnbqk1nr/pp2ppbp/2P3p1/8/2B5/8/PPPP1PPP/RNBQK1NR b KQkq - 0 5",
+  "r2qkbnr/pp1b2pp/2n2p2/1B1pp1B1/3P4/2N2N2/PPP2PPP/R2QK2R w KQkq - 0 8",
+  "rnb1k2r/pppq3p/1b3P1n/1P2B3/2p3pN/N1PP4/P4PPP/R2Q1RK1 b kq - 0 16",
+  "r2q1rk1/ppp1n1bp/2npb1p1/4p3/P3p2N/1PNPB3/2P1BPPP/R2Q1RK1 w - - 0 11",
+  "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1B2/2N2b1P/PPP1PPP1/R2QKB1R w KQkq - 0 6",
+  "r1b1kbnr/ppp2ppp/2n5/3qp3/3P4/2P2N2/PP3PPP/RNBQKB1R b KQkq - 0 5",
+  "rnbq1rk1/ppp3p1/3ppb1p/8/4p3/3P1NP1/P1PN1PBP/1R1QR1K1 w - - 0 12",
+  "r1bqkb1r/pp3pp1/2np1n1p/2p1p3/2B1P3/2PPBN2/PP3PPP/RN1QK2R w KQkq - 0 7"
+ ],
+ "fencer": [
+  "k5r1/5p2/8/3p1P2/8/2P1b3/PP3Pr1/R3RK2 w - - 0 31",
+  "2r4r/p3kpbp/1p4p1/3P4/8/1R6/PP3PPP/4KB1R w K - 0 18",
+  "r7/p1q1bk2/Rn2p1pr/1P1pPp2/1p1P1P2/1Pp3Q1/2P1B2P/2B2RK1 w - - 1 24",
+  "2k5/pp6/4b1p1/b1pNn3/P1P2P2/1P2P1p1/4K1P1/3R4 w - - 0 30",
+  "5rk1/1R3ppp/3p4/p6n/8/b2PN1P1/7P/1R4K1 b - - 0 26",
+  "r2r2k1/pp4pp/2qB4/8/8/P1P1P2P/P2Q1P1P/2R1KB1R b K - 0 19",
+  "r1r3k1/pp2pp1p/3p2p1/7P/4P3/2PRQP2/q1P3P1/2K4R w - - 0 18",
+  "6rk/ppp2Qp1/3p3p/8/1b1n2R1/3P2P1/PPP2RKP/4q3 b - - 11 24",
+  "4r3/p1pk4/3p4/1p4pp/2b5/8/2P1RP1P/5QK1 w - - 0 31",
+  "4kb1r/pp2pppp/5n2/8/3p4/2B2P2/PPr2PPP/RN2K2R w KQk - 0 14",
+  "2b3k1/p4ppp/2p5/8/1bP3P1/3B3P/2P2KR1/6r1 w - - 6 31",
+  "r1b1k3/ppp4p/4p1pn/3pP1q1/3P2P1/1PN1P3/P2P4/R2Q1RK1 b q - 0 17"
+ ],
+ "gardener": [
+  "3r4/pp4p1/3k3p/8/2Pp2P1/P4K2/1P5P/4R3 w - - 3 35",
+  "3b2k1/pp3p2/2p3p1/7p/P7/5K2/5P2/7R w - - 0 37",
+  "8/6pp/3R1np1/8/1p3P2/1Pk3PP/8/6K1 w - - 3 34",
+  "1r6/4k3/3n4/8/2pR1PPP/2P3K1/1P6/8 w - - 1 72",
+  "8/5Rpp/8/1p6/1k6/1P3PKP/8/4r3 w - - 1 45",
+  "8/1pp3pk/1p5p/5R1P/P4K2/2P3P1/1P1r4/8 w - - 1 43",
+  "8/1k6/7P/1p5r/p5p1/P1R5/5PK1/8 w - - 1 47",
+  "6k1/3R3p/6p1/5pP1/8/3K2PP/6r1/8 w - - 1 38",
+  "4bN2/4k3/8/1pp4p/4K2P/P1P5/1P6/8 w - - 3 47",
+  "8/p3kb2/8/1pp2p2/4p2p/1P2P1P1/P3K3/3R4 w - - 0 44",
+  "8/7p/2Nk2p1/2NB4/p3p3/4P1P1/5PKP/r7 w - - 14 42",
+  "8/5p2/4p1p1/ppk4p/2n2P1P/3K2P1/PP3P2/3B4 w - - 2 33"
+ ],
+ "juggler": [
+  "2r4r/pp1k1ppp/4pn2/8/3nP3/P4P2/1P4PP/RNB2RK1 w - - 2 15",
+  "r1bqk2r/ppp2ppp/2n1pn2/8/1bpP4/1PN2N2/P2BPPPP/R2QKB1R w KQkq - 0 7",
+  "2k5/bpp4r/p3n1Np/7P/1P2P3/2P5/PB1r1PP1/R3R1K1 w - - 5 23",
+  "r3k2r/1ppbbppp/p1n5/6q1/B2PQ3/4P1P1/PP3P1P/R1B1K1NR w KQkq - 1 12",
+  "r2k1b1r/1pp2npp/2np4/p4B2/1P1p3P/2P5/P4PP1/RN2K1NR w KQ - 1 14",
+  "2rqk2r/pp1b1ppp/5n2/4p3/Qb1n4/2NP2P1/PP1BPPBP/R3K1NR w KQk - 7 11",
+  "r2qk2r/p1ppppbp/np4pn/3P4/1P2P1P1/2P2P2/P6P/RNBQK1NR b KQkq - 0 8",
+  "r3r1k1/pp3pp1/n6p/2Pn4/3N1B2/3P1PP1/qP3RKP/2RQ4 w - - 2 23",
+  "r2qk1nr/ppb2pp1/2p3p1/2Ppn3/1P6/4PN2/P2N1PPP/R1BQK2R w KQkq - 0 11",
+  "r1b1kbnr/p2pqppp/1p6/8/4Q3/8/PPP2PPP/RNB1KB1R w KQkq - 2 8",
+  "2r1r1k1/5pp1/p3p2p/2P5/4n2P/P4RP1/B4P2/2R2K2 w - - 1 33",
+  "3r1rk1/pp3pp1/4pq1p/8/2PnB3/1P6/P4PPP/R2Q1RK1 w - - 3 17"
+ ],
+ "locksmith": [
+  "3r2k1/2R2p1p/4bbp1/pB2N3/Pn6/6B1/3r1PPP/2R3K1 w - - 7 27",
+  "4r3/p1k1q1pp/1pp1r3/3p4/8/2P5/PP2QPPP/3RR1K1 w - - 0 23",
+  "2kr3r/ppp2ppp/5p2/8/8/3B4/bqPQ1PPP/R4RK1 w - - 0 14",
+  "r1bq2k1/ppp3p1/2n4p/1Q1Nrp2/8/8/PPP3PP/1K1R1B1R w - - 0 16",
+  "5r1k/pQp5/3p3p/4n3/5q2/2P2N2/PP4PP/4R2K w - - 1 28",
+  "rnbk4/ppp3pp/8/3Nr1n1/8/5B2/PPP2PPP/R2R2K1 w - - 0 18",
+  "rn2k2r/ppp3pp/8/2bpn3/8/8/PPPBN1PP/2KR1B1R b kq - 3 13",
+  "r7/2p2kpp/p3rp2/1P1p4/8/3B4/P2P1PPP/R1B3K1 b - - 4 25"
+ ],
+ "magpie": [
+  "2rqrbk1/5ppb/1pn4p/3np3/1P1pN2N/PQ1P2P1/5PBP/R1B1R1K1 w - - 2 18",
+  "r4rk1/1p2qppp/5n2/p2pp3/P1B4Q/3P4/1PP1RPPP/5RK1 w - - 0 18",
+  "rnbqk1nr/ppp3pp/3bp3/3p1p2/3P1B2/2N2P2/PPP1P1PP/R2QKBNR w KQkq - 1 5",
+  "r1bq1rk1/5ppp/p2b1n2/4p1B1/3p4/P1N5/1PPQBPPP/R4RK1 w - - 0 14",
+  "rn4nN/pp4pp/1bp5/3p1bBk/3R4/5P1N/PP2P1BP/2K4R b - - 4 17",
+  "r2r4/1p1bkppp/p2Rp1n1/2p5/4P3/2N2N2/PPP2PPP/2KR4 w - - 3 14",
+  "rn1qkb1r/ppp1p1pp/3p1n2/5b2/8/N2P4/PPP2PPP/R1BQKBNR w KQkq - 2 5",
+  "rn1qk1nr/5pp1/2pp3p/1pb1p3/p3P1b1/P1N2N2/BPPP1PPP/R1BQ1RK1 w kq - 2 9",
+  "r1bqkb1r/pppn1ppp/4pn2/1B1p4/3P4/4PN2/PPP2PPP/RNBQK2R w KQkq - 2 5",
+  "r1bq1rk1/pp2ppbp/6p1/3N4/3n4/4B3/PPP1BPPP/R2Q1R1K w - - 0 12",
+  "r1bq1rk1/p1p1bppp/2p1pn2/6B1/3PN3/5N2/PPP2PPP/R2QK2R w KQ - 0 9"
+ ],
+ "tailor": [
+  "1r1qk2r/pp4p1/2pb1p2/3p2pP/3pP1P1/8/PPPQ1P2/2KR1B1R w k - 0 16",
+  "1r1qk2r/2b2pp1/4p1p1/3p4/8/4PN2/PPQn1PPP/R3K2R w KQk - 0 18",
+  "r1bqkbnr/1pp2ppp/p1n1p3/1B1p4/3PP3/2N5/PPP2PPP/R1BQK1NR w KQkq - 0 5",
+  "r5k1/pp4pp/2p1p1q1/4n3/3bP2B/2Q4P/P1P2PP1/R4RK1 w - - 3 19",
+  "R4B2/5p1p/4b1k1/6p1/P2n4/7P/2r3PK/4R3 w - - 0 31",
+  "r2qkb1r/pp3ppp/n1p1p1b1/4P3/2P5/2Q1N1P1/PP2PP1P/R1B1KB1R w KQkq - 5 13",
+  "r1b1kb1r/ppp1qppp/2np1n2/8/3Q4/BP2P3/P1P2PPP/RN2KBNR w KQkq - 0 6",
+  "rnbq2Q1/pppkbp1p/6pB/3p4/3PP3/8/PPP2PPP/RN2KBNR b KQ - 0 9",
+  "rnb1kbnr/pp1ppppp/8/8/3p1B2/4P3/PqPN1PPP/R2QKBNR w KQkq - 0 5",
+  "rn1qkb1r/ppp2ppp/3p1n2/4p3/4P1b1/2NB1N2/PPPP1PPP/R1BQK2R w KQkq - 2 5"
+ ],
+ "whisperer": [
+  "rnbqkbnr/6pp/3pp3/p7/1p6/2B5/PPP1PPPP/RN1QKBNR w KQkq - 0 8",
+  "r2qkb1r/pp3ppp/8/2ppBb2/4n3/3Q4/PPP1PPPP/RN2KB1R w KQkq - 0 9",
+  "rnbqk1nr/p6p/2p2p2/1p2p1p1/3p4/NP4PN/P1PPPPBP/R2QK2R w KQkq - 0 8",
+  "r1bqk2r/ppp2ppp/2nb1n2/4p3/3pPP2/2PP2P1/PP2B2P/RNBQK1NR w KQkq - 1 8",
+  "r1bqk2r/ppp2ppp/4pn2/8/1bPn4/2N2N2/P2BPPPP/R2QKB1R w KQkq - 0 8",
+  "r1bqkb1r/ppp2ppp/2n2n2/4p3/3pP3/P2P1N2/1PP1NPPP/R1BQKB1R w KQkq - 1 8",
+  "r1bqk2r/pp3ppp/2np1n2/2b1p3/2B2B2/2N1PN2/PPP2PPP/R2QK2R w KQkq - 0 8",
+  "r1bq1rk1/ppp2ppp/2n2n2/8/2NPp3/P3P1P1/1P2NPBP/R2QK2R b KQ - 0 10"
+ ]
+}

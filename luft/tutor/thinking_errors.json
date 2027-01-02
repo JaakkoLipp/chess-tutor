@@ -1,0 +1,710 @@
+{
+ "families": [
+  {
+   "id": "missed_threat",
+   "label": "Missed threat",
+   "errors": [
+    {
+     "id": "saw_only_own_attack",
+     "label": "Saw only their own attack",
+     "board_signs": [
+      "The threat was already on the board before the move, and the move does nothing about it.",
+      "The move makes a threat, gives check or brings a piece closer to the enemy king.",
+      "What was lost stands on another part of the board from what the student was attacking.",
+      "clock: near the student's usual pace. They were thinking, but only for one side."
+     ],
+     "says": [
+      "I was about to get his queen so I just kept going",
+      "I had mate coming, I didn't look at my rook at all",
+      "I was busy on the other side",
+      "oh right. he gets to move too"
+     ],
+     "clarifying_question": "If it had been their turn instead of yours, what would they have played?",
+     "habit": [
+      "Before you choose a move, pretend it is their turn and name the move they would love to play.",
+      "When you have found your move, turn the board round in your head and look for theirs.",
+      "First their best move, then yours. In that order.",
+      "Ask one question before every move: what would I do if I were sitting over there?",
+      "Once you know your move, go round their pieces one by one: can any of them do something about it?",
+      "Checks and captures for the other side first, then your own idea. It takes five seconds.",
+      "Play their next move in your head before you play yours."
+     ],
+     "about_you": [
+      "idea|You were busy with your own idea and did not ask what the other side could do.",
+      "You were looking at your own move, not at the answer to it.",
+      "You saw what you could do. What could be done to you did not come up.",
+      "Your eyes were on your own half of the story.",
+      "You thought about your own move, but not about the other side's.",
+      "You asked what your {mover} could do, but not what {foe} could do then.",
+      "hit idea|Your own idea was on your mind, but {foe}'s {striker} was not.",
+      "victim idea|While you were looking at your own idea, {foe}'s {striker} was looking at your {victim}."
+     ]
+    },
+    {
+     "id": "ignored_last_move",
+     "label": "Did not ask what the last move changed",
+     "board_signs": [
+      "The threat was born with the opponent's last move: it attacked something, opened a line or stepped out of the way of another piece.",
+      "One move earlier nothing was in danger.",
+      "The student's move is the next step of something they had already started.",
+      "clock: quicker than usual, as if the move had been decided beforehand."
+     ],
+     "says": [
+      "he just moved a pawn so I carried on",
+      "I saw the bishop move but I didn't think anything of it",
+      "I already knew what I was going to play",
+      "looked like a nothing move to me"
+     ],
+     "clarifying_question": "What can they do now that they couldn't do one move ago?",
+     "habit": [
+      "After each of their moves, say what it attacks, what it opens and what it leaves behind.",
+      "Every move of theirs is a sentence. Read it before you answer.",
+      "Before you go on with your plan, ask what their last move can do that they could not do before.",
+      "Their last move is the first thing to look at, every time.",
+      "Start every move with the same question: why did they play that?",
+      "Look at the square the last piece came from as well as the one it went to.",
+      "Name what their last move threatens, out loud if you like. If it is nothing, say that, and go on."
+     ],
+     "about_you": [
+      "You did not ask what the other side's last move had changed.",
+      "You carried on as if the last move had not been played.",
+      "The move before yours had changed something, and you went past it.",
+      "You did not stop to ask what the last move had done.",
+      "You went on with your own plan, and {foe}'s last move got no answer.",
+      "{Foe} had just moved, but you did not ask what for.",
+      "made|What hit you was only possible since {foe}'s last move, but you did not ask what that move had changed."
+     ]
+    },
+    {
+     "id": "moved_the_guard",
+     "label": "Moved the guard away",
+     "board_signs": [
+      "The piece that moved was the one protecting the piece or square that was hit next.",
+      "What was lost had been safe until this move.",
+      "It also counts when the student's own piece or pawn now stands in the way of the protection.",
+      "clock: anything, long thinks included. The time went into where the piece was going."
+     ],
+     "says": [
+      "I forgot that knight was holding the bishop",
+      "I was only looking at where the knight was going",
+      "but it was protected... oh. by that one",
+      "I didn't touch the bishop so I thought it was fine"
+     ],
+     "clarifying_question": "What was that piece doing before you moved it?",
+     "habit": [
+      "Before you lift a piece, ask what it stops doing.",
+      "Every piece that moves leaves something behind. Look there first.",
+      "Ask the old square before the new one: what was this piece holding together?",
+      "Before a piece moves, look at everything it touches now.",
+      "Give every piece a job in your head. Before one of them moves, ask who takes over.",
+      "Look at the square a piece leaves for as long as at the one it goes to.",
+      "When a piece wants to move, ask its neighbours first whether they can do without it."
+     ],
+     "about_you": [
+      "You looked at where the piece was going and not at what it was guarding.",
+      "The piece had a job where it stood, and you took it away without noticing.",
+      "You saw the new square and forgot the old one.",
+      "The piece was holding something, and you moved it away.",
+      "left|Your {mover} was protecting the {victim} on {land}, but you only looked at where it was going.",
+      "left_square|Your {mover} was covering {land}, but you only looked at where it was going.",
+      "The {mover} was busy on {start}, and you gave it something else to do."
+     ]
+    },
+    {
+     "id": "missed_far_piece",
+     "label": "Missed a piece far away",
+     "board_signs": [
+      "The reply comes from far off along a diagonal, file or rank, or is a move backwards.",
+      "The piece that did it had stood still for several moves, often a bishop or rook in a corner.",
+      "The enemy pieces close by were no danger to that square.",
+      "clock: anything."
+     ],
+     "says": [
+      "I didn't even see that bishop back there",
+      "where did that come from",
+      "I checked the knights, I thought that square was safe",
+      "I was only looking at the middle"
+     ],
+     "clarifying_question": "Which of their pieces can reach that square? Show me every one.",
+     "habit": [
+      "Last look before you move: the four corners and the long lines.",
+      "Follow every long line to its end, also the ones that start at the edge.",
+      "Bishops, rooks and queens do their damage from far away. Find them first.",
+      "Put a finger on each of their bishops, rooks and queens, and slide it along until it hits something.",
+      "Before you move, look once at the side of the board where nothing seems to happen.",
+      "When a square looks safe, check it from all eight directions, right to the edge."
+     ],
+     "about_you": [
+      "The piece that hit you stood far away, and you did not look that far.",
+      "You checked what was close by, but the trouble came from the other end of the line.",
+      "You looked at the pieces nearby, but it came from far away.",
+      "A piece at the other end of the board did it, and you had not looked there.",
+      "hit|{Foe}'s {striker} did it from {by}, and you had not followed the line that far.",
+      "hit|You had looked around your own pieces, but the {striker} stood on {by}.",
+      "The line was long, but you only looked at the near end of it."
+     ]
+    },
+    {
+     "id": "answered_wrong_threat",
+     "label": "Defended against the wrong thing",
+     "board_signs": [
+      "The move defends or retreats, but what it saves was not in real danger.",
+      "There were two threats and the move answers the smaller one.",
+      "The thing they feared had a simple answer, so there was no need to stop it.",
+      "clock: often slower than usual."
+     ],
+     "says": [
+      "I was scared of that knight coming in",
+      "I thought he was after my pawn so I protected it",
+      "I just didn't want to get forked again",
+      "I knew something was coming, I just thought it was over there"
+     ],
+     "clarifying_question": "What were you most afraid of there, and what would have happened if they had done it?",
+     "habit": [
+      "!real|List their threats, worst one first, and work out the scary one instead of only fearing it.",
+      "!real|When a move of theirs worries you, play it out in your head. Often it does nothing.",
+      "!real|Before you defend something, ask what happens if you do not.",
+      "!real|Ask of every threat: what if I let it happen? The one with the worst answer comes first.",
+      "When you have found one threat, look for a second one before you answer.",
+      "real|An answer to a threat is a move like any other: ask what they can do after it.",
+      "real standing|One threat answered: now go round the board once more, as if nothing had happened yet.",
+      "real standing|Count the threats first, and answer the biggest one.",
+      "real !standing|Before you run from something, look at the way out as carefully as at the danger.",
+      "real !standing|When you step out of one danger, look at your new position as if it were their move.",
+      "!real|Name the thing you are afraid of, and check whether it really works."
+     ],
+     "about_you": [
+      "!real|You defended against something, but it was not the thing that was really in danger.",
+      "!real|You dealt with a threat that was not the real one.",
+      "!real|You were worried about the wrong thing.",
+      "real !standing|You were right about the danger, but the way out had a danger of its own.",
+      "real !standing|You dealt with one threat, and your answer to it made another one possible.",
+      "real standing|You were right about that danger, but it was not the only one.",
+      "real standing|You dealt with one threat, and there was a second one on the board.",
+      "real|You saw a danger, and you were right. Then you stopped looking for more.",
+      "You were looking at one threat, and another one hit you.",
+      "hit|You dealt with one danger, and {foe}'s {striker} was the other one.",
+      "!real|You answered the first threat you saw, not the worst one.",
+      "!real|What you were afraid of was not what happened."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrong_calculation",
+   "label": "Wrong calculation",
+   "errors": [
+    {
+     "id": "stopped_early",
+     "label": "Stopped the line too soon",
+     "board_signs": [
+      "The idea works for a move or two, and the punishment comes right after the point where they stopped.",
+      "At that point there was still a check or a capture to be made.",
+      "clock: near or above the student's usual pace."
+     ],
+     "says": [
+      "I take, he takes, I take, and I'm up a pawn",
+      "I saw I win the knight and that was it",
+      "I didn't look after that",
+      "I thought that was the end of it"
+     ],
+     "clarifying_question": "At the end of that line, whose turn is it, and what would they do with it?",
+     "habit": [
+      "Go one move further than feels necessary, until nobody has a check or a capture left.",
+      "When a line looks good, that is the moment to look one move further.",
+      "Do not stop looking while something can still be taken.",
+      "At the end of a line, ask once more: and what now?",
+      "Give them the last word in every line: what do they do at the very end of it?",
+      "When you have seen three moves, see the fourth as well. It is often the one that matters.",
+      "A line is finished when nobody can take or give check any more, and not before."
+     ],
+     "about_you": [
+      "You followed the line, but you stopped one move too early.",
+      "You did look ahead, but only as far as the move before the trouble.",
+      "The line in your head was one move too short.",
+      "You saw the first moves of the line, but not the one that mattered.",
+      "You stopped at the point where it looked good for you.",
+      "hit|Your line ended before {foe}'s {striker} had its turn.",
+      "You had the beginning right, but the end was missing."
+     ]
+    },
+    {
+     "id": "assumed_reply",
+     "label": "Assumed the reply they wanted",
+     "board_signs": [
+      "The move is fine against one answer and bad against another that was just as easy to find.",
+      "The answer the student names is legal, but it is not the one that hurts.",
+      "clock: anything."
+     ],
+     "says": [
+      "I figured he'd take",
+      "he was supposed to move the queen",
+      "I was kind of hoping they wouldn't see it",
+      "everyone always takes there"
+     ],
+     "clarifying_question": "What else could they have played there?",
+     "habit": [
+      "Look for the reply you would like least, and answer that one first.",
+      "Do not ask what they will probably play. Ask what would hurt.",
+      "When you expect a move, look for a second one they could play instead.",
+      "Ask for a second reply before you trust the first one.",
+      "Give them the best move you can find, not the one that suits you.",
+      "Have two answers in your head before you move: the one you want, and the one you fear.",
+      "When you catch yourself thinking that they have to do something, check whether they really do."
+     ],
+     "about_you": [
+      "You counted on one particular reply, but there was another.",
+      "You had an answer in mind for them, but nobody has to give the answer you want.",
+      "You planned for the reply you were hoping for.",
+      "You were sure of the answer you would get, but there was another one.",
+      "You had prepared for one answer, but {foe} had another.",
+      "You played {foe}'s move for {him}, but {he} had a different one.",
+      "You looked at the answer you expected, but it was not the only one."
+     ]
+    },
+    {
+     "id": "miscounted_exchange",
+     "label": "Counted the captures wrong",
+     "board_signs": [
+      "Both sides aim several pieces at one square, and the captures there lose material.",
+      "One of the pieces that should have helped was pinned, or an extra enemy piece stood lined up behind another.",
+      "The number of captures was even, but the student paid with the more expensive piece.",
+      "clock: anything."
+     ],
+     "says": [
+      "I had two on it and he had two",
+      "I thought I had enough guys there",
+      "it was protected so I thought it was fine",
+      "I forgot the queen was behind the rook"
+     ],
+     "clarifying_question": "Who takes first on that square, and with what? Go through it for me.",
+     "habit": [
+      "Count it out loud, cheapest piece first, and add up what each side has lost.",
+      "Count the attackers, count the defenders, then look at who has to start.",
+      "Take it apart one capture at a time, and say who is ahead after each.",
+      "Before you count, find every piece that looks at the square, on both sides.",
+      "Count in pawns: three for a knight or a bishop, five for a rook, nine for the queen. Then compare both sides.",
+      "Go through it capture by capture, and after each one ask who would be happy to stop there.",
+      "behind|Do not forget the piece that stands behind another one on the same line. It counts, too."
+     ],
+     "about_you": [
+      "You counted who takes what, but the count was off.",
+      "You did count, but it did not come out right.",
+      "You trusted the count, but the count was wrong.",
+      "You went into the exchange before the counting was finished.",
+      "Counting was the right idea, but the sum came out wrong.",
+      "victim|On {land} the numbers were against you, but your count said something else."
+     ]
+    },
+    {
+     "id": "lost_track_of_board",
+     "label": "Lost track of where things stood",
+     "board_signs": [
+      "The student's line uses a piece that had already moved or been taken, or goes through an occupied square.",
+      "The first move or two are right and the slip comes deeper in.",
+      "clock: usually slower than their own pace."
+     ],
+     "says": [
+      "wait, that knight's gone by then",
+      "I thought my bishop was still there",
+      "I got lost halfway through",
+      "I had it in my head and then I didn't"
+     ],
+     "clarifying_question": "Show me the board as you saw it two moves in. What is standing where?",
+     "habit": [
+      "At the end of a line, say where the moved pieces stand now, then look at it as if someone had just shown you the position.",
+      "Two moves that you can really see are worth more than five that you cannot.",
+      "After every move in your head, stop and say what has moved.",
+      "Say each move of a line to yourself with its square. What you have said, you do not forget so easily.",
+      "When the picture gets blurred, stop there and judge that position. Do not go on in the fog.",
+      "Before you play a move you have calculated, look at the real board once more, not at the one in your head."
+     ],
+     "about_you": [
+      "Somewhere in the line you lost track of where the pieces stood.",
+      "The board in your head was not the board you would have got.",
+      "In your head one of the pieces stood somewhere else.",
+      "You judged a position that was not quite the one you would have got.",
+      "One piece in your line was not where you saw it.",
+      "Somewhere on the way the picture in your head and the real board went apart."
+     ]
+    },
+    {
+     "id": "missed_in_between",
+     "label": "Missed a move in between",
+     "board_signs": [
+      "Instead of taking back, the opponent had a check, a bigger capture or a bigger threat.",
+      "The rest of the student's line was right.",
+      "clock: anything."
+     ],
+     "says": [
+      "he didn't even take back",
+      "I thought he had to take back",
+      "he checked me first and then it all fell apart",
+      "I didn't know you could just ignore that"
+     ],
+     "clarifying_question": "When you took, did they have anything better than taking back?",
+     "habit": [
+      "At every step of a line, look for a check or a bigger capture before the answer you expect.",
+      "Nobody has to take back. Ask what else they could do first.",
+      "When you take something, look for their checks before you count on the recapture.",
+      "After every capture in your line, ask whether they must take back, or whether they have something bigger first.",
+      "Look for their checks in the middle of an exchange, not only at the end of it.",
+      "An exchange can be interrupted. Ask after each capture who could stop and do something else."
+     ],
+     "about_you": [
+      "You expected them to take back, but there was something better in between.",
+      "You took it for granted that they had to take back.",
+      "You were sure they would take back, but there was something else first.",
+      "You took something, and in your head it had already been taken back.",
+      "You had the recapture in mind, but {foe} was not obliged to play it.",
+      "hit|{Foe}'s {striker} had something better to do than to take back."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bad_plan",
+   "label": "Bad plan",
+   "errors": [
+    {
+     "id": "one_move_threat",
+     "label": "Made a threat and nothing else",
+     "board_signs": [
+      "The move attacks something. The opponent steps away or covers it, and the student's piece now stands worse.",
+      "The same piece has moved again while others have not moved at all.",
+      "The opponent's natural answer also improves their position.",
+      "clock: often quicker than usual."
+     ],
+     "says": [
+      "I was attacking his queen",
+      "I wanted to see if he'd notice",
+      "it was a threat so why not",
+      "at least it made him move"
+     ],
+     "clarifying_question": "Say they see it and step away. Are you happy with where your piece is?",
+     "habit": [
+      "Make a threat only if your piece is better placed even after they answer it.",
+      "Assume they see it. Is your piece still on a good square then?",
+      "The best threats are good moves that happen to threaten something.",
+      "When you threaten something, look at your own piece: would you want it there without the threat?",
+      "Count your threat as already answered. What has the move done for you then?",
+      "Look for a move that is useful twice: it threatens something, and it puts the piece on a better square.",
+      "Before you threaten something, find their simplest answer. If that answer helps them, look for another move."
+     ],
+     "about_you": [
+      "You made a threat, but once it is answered the piece stands no better than before.",
+      "You made a threat and did not ask what comes after the answer to it.",
+      "You wanted the threat, and the square came second.",
+      "You made a threat that could simply be answered.",
+      "Your {mover} went there for the threat, but a threat can be answered.",
+      "You asked what the move attacks, but not what it does once {foe} has answered.",
+      "The threat was the whole point of the move, but {foe} could deal with it."
+     ]
+    },
+    {
+     "id": "attacked_alone",
+     "label": "Attacked with too few pieces",
+     "board_signs": [
+      "One or two pieces, often the queen, are deep in enemy territory while others are still on their first squares.",
+      "After one or two threats the attack is over, and the attacker gets chased or trapped.",
+      "More enemy pieces guard the target than the student has attackers.",
+      "clock: anything."
+     ],
+     "says": [
+      "I was going for mate",
+      "I wanted to get my queen in there",
+      "I figured the others could come later",
+      "it worked last time"
+     ],
+     "clarifying_question": "Which of your pieces were helping with that attack?",
+     "habit": [
+      "Count the pieces on both sides near the target. If they have more, bring another one first.",
+      "Before you attack, ask which piece comes next. If there is none, wait.",
+      "Bring your last piece into play before the first one attacks.",
+      "Before the first check, count the pieces that can join in within two moves.",
+      "If the attack only works when they make a mistake, bring one more piece and ask again.",
+      "Put your pieces on good squares first. An attack that is ready is easy to play."
+     ],
+     "about_you": [
+      "You attacked with too few pieces.",
+      "You went in before the others were ready to help.",
+      "You went in, but nobody came along.",
+      "You attacked with one piece, but one piece was not enough.",
+      "You sent the {mover} ahead, but the rest did not follow.",
+      "The attack was one piece strong.",
+      "You started the attack before the pieces for it were there."
+     ]
+    },
+    {
+     "id": "traded_without_reason",
+     "label": "Traded without a reason",
+     "board_signs": [
+      "An even swap while behind in material.",
+      "A piece that was doing a lot went for one that was doing little.",
+      "The swap helped the opponent: it opened a line, brought a piece out or ended an attack that was working.",
+      "clock: often quick, because the trade was on offer."
+     ],
+     "says": [
+      "I like trading, it makes things simpler",
+      "he offered so I took",
+      "fewer pieces, fewer things to worry about",
+      "it was even so I thought why not"
+     ],
+     "clarifying_question": "After that swap, who was happier?",
+     "habit": [
+      "Before a swap, say who likes the board better afterwards. When you are ahead it is usually you, when you are behind it is usually them.",
+      "!pawn|Before you trade, compare the two pieces. Which one is doing more?",
+      "A swap is a move like any other: ask what it does for you.",
+      "Ask what is left on the board after the trade, not what comes off.",
+      "!pawn|Ask which of the two pieces you would rather keep. If it is yours, do not offer it.",
+      "!pawn|When you are ahead, trade pieces. When you are behind, keep them on.",
+      "Before you trade, look at who takes back, and where that piece ends up."
+     ],
+     "about_you": [
+      "You traded without asking who would be happier afterwards.",
+      "You swapped because you could, not because it did something for you.",
+      "You traded without asking what would be left.",
+      "The trade was there, so you took it.",
+      "!pawn|You swapped pieces without a look at what would be left.",
+      "The trade was possible, and that was the only reason for it.",
+      "!pawn|You gave and took without asking which of the two pieces was the better one."
+     ]
+    },
+    {
+     "id": "no_aim",
+     "label": "Moved without an aim",
+     "board_signs": [
+      "Nothing drops at once, but the position gets a little worse for several moves in a row.",
+      "A piece goes out and back, or an edge pawn moves, while another piece still sits at home.",
+      "There was no threat to answer and nothing to win, so the move was a free choice.",
+      "clock: very quick, or long with little to say about it."
+     ],
+     "says": [
+      "didn't know what to do so I pushed a pawn",
+      "just making a move",
+      "nothing was really happening",
+      "I ran out of ideas"
+     ],
+     "clarifying_question": "Which of your pieces is doing the least?",
+     "habit": [
+      "When nothing is going on, find your laziest piece and give it a job.",
+      "No plan? Look for the piece you would miss least, and bring it somewhere useful.",
+      "When you do not know what to do, ask which of your pieces is unhappy where it stands.",
+      "Finish this sentence before you move: I play this because. If you cannot, look for another move.",
+      "Three things to do when nothing is going on: bring out a piece, castle, put a rook on an open file.",
+      "Ask each of your pieces what it is doing. The one without an answer moves next."
+     ],
+     "about_you": [
+      "The move had no real job to do.",
+      "You moved because it was your turn.",
+      "There was no idea behind the move, and that happens to everybody.",
+      "You had no plan there, so the move had none either.",
+      "You looked for a move, not for something to do.",
+      "The move did not want anything, so it did not get anything.",
+      "You played a move that was possible, without asking what it was for."
+     ]
+    },
+    {
+     "id": "weakened_own_king",
+     "label": "Opened up their own king",
+     "board_signs": [
+      "A pawn in front of the castled king moved, and the reply uses the square or line it left.",
+      "Or the king stayed in the middle while lines were opening there.",
+      "clock: anything."
+     ],
+     "says": [
+      "I wanted to kick the bishop away",
+      "I was going to castle later",
+      "I thought I'd attack with those pawns",
+      "I didn't think that pawn mattered"
+     ],
+     "clarifying_question": "Whose king would you rather be after that move, and why?",
+     "habit": [
+      "Before you touch a pawn near your king, name the squares it stops guarding.",
+      "Pawns do not go back. Ask twice before you push one that stands near your king.",
+      "When you want to push a pawn near your king, look for another way first.",
+      "Before a pawn near your king moves, look at your king from the outside: which line would they like to have open?",
+      "Count the pawns in front of your king before one of them goes.",
+      "When a pawn move near your king looks harmless, ask which check it makes possible."
+     ],
+     "about_you": [
+      "The move opened up your own king.",
+      "You pushed a pawn that your king was glad to have where it was.",
+      "The pawn you pushed was covering your king.",
+      "That pawn was part of the shelter around your king.",
+      "pawn|The pawn from {start} cannot go back, and your king had been glad of it.",
+      "You looked at what the move does in front, but not at what it opens behind it.",
+      "Your king lost some of its cover with that move."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rushed_move",
+   "label": "Rushed move",
+   "errors": [
+    {
+     "id": "automatic_recapture",
+     "label": "Took back on autopilot",
+     "board_signs": [
+      "The move takes back on the square where something was just captured.",
+      "Something else was clearly better: a check, a bigger capture, or taking back with a different piece.",
+      "clock: far quicker than the student's usual pace."
+     ],
+     "says": [
+      "he took so I took",
+      "I just took back",
+      "didn't even think about it",
+      "you always take back, no?"
+     ],
+     "clarifying_question": "Did you have to take back straight away?",
+     "habit": [
+      "When something gets taken, hands off for one breath: is there anything better than taking back?",
+      "Taking back is usually right. Check it anyway, every time.",
+      "Before you take back, look for a check or a bigger capture.",
+      "When they take something, count to five before you touch anything.",
+      "A recapture can wait one look: first every check, then every other capture, then take back.",
+      "When there are two ways to take back, compare them. One of them is usually better."
+     ],
+     "about_you": [
+      "You took back without looking for anything else.",
+      "Something was taken, and your hand answered before you did.",
+      "You took back at once, as one does.",
+      "You took back before you had looked at anything else.",
+      "{Foe} took, you took back, and the rest of the board did not get a look.",
+      "The recapture was the first move you saw, and the last one you looked at.",
+      "You took back out of habit, but there was time to look."
+     ]
+    },
+    {
+     "id": "grabbed_material",
+     "label": "Grabbed something free",
+     "board_signs": [
+      "The move captures something, and the reply wins more than it gained.",
+      "The capture pulls a piece away from a job, or into a corner it cannot leave.",
+      "clock: quicker than the student's usual pace, in a position that was not simple."
+     ],
+     "says": [
+      "it was free",
+      "he just left it there",
+      "I couldn't believe my luck",
+      "I saw I could take it so I took it"
+     ],
+     "clarifying_question": "Why do you think it was left there?",
+     "habit": [
+      "Something free is a question: what do they get if you take it?",
+      "When a present lies on the board, look for the string that is tied to it.",
+      "Before you take something, look at where your piece ends up, and who is waiting there.",
+      "Before you take something for nothing, look for the reason it was left there. If you find none, take it.",
+      "After a capture your piece stands on a new square. Ask who can reach it there.",
+      "When something is free, look twice: once at the thing, once at everything that looks at it."
+     ],
+     "about_you": [
+      "You took something because it was free, without asking why it was free.",
+      "You saw it lying there and took it, without asking who had left it there.",
+      "It was there, so you took it. Why it was there did not come up.",
+      "took|The {taken} looked free, but you did not ask what it would cost.",
+      "took|You saw a {taken} to take, but not what {foe} would get for it.",
+      "into_guard|The {taken} on {land} had a protector, but you did not look for one."
+     ]
+    },
+    {
+     "id": "first_idea_only",
+     "label": "Played the first move that came up",
+     "board_signs": [
+      "A clearly better move was easy to find for a player of this level.",
+      "The move is natural and often right, but not in this position.",
+      "clock: quicker than the student's usual pace at a moment that offered a real choice."
+     ],
+     "says": [
+      "it looked good so I played it",
+      "I didn't really look at anything else",
+      "it's what I always do there",
+      "seemed fine"
+     ],
+     "clarifying_question": "What else were you choosing between?",
+     "habit": [
+      "When you like a move, sit on your hands and find a second one to compare it with.",
+      "One move is not a choice. Find a second one first.",
+      "Before you play a good move, ask whether there is a better one.",
+      "Name two moves before you play one. It does not matter how quickly.",
+      "Ask two things about your move: what is the best thing about it, and what is the worst?",
+      "The first move you see is a suggestion. Let a second one argue with it."
+     ],
+     "about_you": [
+      "You played the first move that came up and did not compare it with another.",
+      "The first idea was the only one you looked at.",
+      "You liked the move, and then you stopped looking.",
+      "You had one idea and played it.",
+      "The {mover} move was the first that came to mind, and you did not look for a second.",
+      "You found one move and stopped looking for others."
+     ]
+    },
+    {
+     "id": "relaxed_when_winning",
+     "label": "Relaxed when winning",
+     "board_signs": [
+      "The student was well ahead just before the move.",
+      "The mistake is a simple one, of a kind they had avoided earlier in the game.",
+      "clock: they sped up after getting ahead."
+     ],
+     "says": [
+      "I'd already won",
+      "I thought it was over",
+      "I was just trying to finish it off",
+      "I stopped looking at what he was doing"
+     ],
+     "clarifying_question": "How did the game feel to you just before that move?",
+     "habit": [
+      "After you win something, make the next look your longest: what do they still have?",
+      "When you are winning, ask what could still go wrong, and stop that first.",
+      "The further you are ahead, the more careful you can afford to be.",
+      "When you are ahead, look for their best move first, every time. Yours will still be there.",
+      "Being ahead is the best moment to be boring: protect everything, then trade pieces.",
+      "When it feels won, ask what they would need for a comeback, and do not let them have it."
+     ],
+     "about_you": [
+      "You were ahead and stopped looking so closely.",
+      "The game felt won, and you looked away for a moment.",
+      "You were winning, and it felt finished.",
+      "You were ahead, and you looked less closely than before.",
+      "You were ahead, so you stopped asking what {foe} could still do.",
+      "The lead was there, but the last look was missing."
+     ]
+    },
+    {
+     "id": "rushed_after_setback",
+     "label": "Rushed after a setback",
+     "board_signs": [
+      "The student lost something, or got a nasty surprise, one or two moves earlier.",
+      "The move tries to win it all back at once, or gives up something more.",
+      "clock: clearly quicker right after the setback."
+     ],
+     "says": [
+      "I was annoyed about the knight",
+      "I just wanted it back",
+      "whatever, I was losing anyway",
+      "I was still thinking about the last one"
+     ],
+     "clarifying_question": "Was your head on this move, or still on the one before?",
+     "habit": [
+      "After a setback, take one long look before anything else, as if someone had just handed you this position.",
+      "When something has gone wrong, do nothing for ten seconds. Then look at the board as it is now.",
+      "What is gone is gone. Start again from the position in front of you.",
+      "After something goes wrong, count the pieces on both sides once. Then you know what game you are playing now.",
+      "Get up, sit down again, and look at it as if it were somebody else's game.",
+      "The move after a mistake is the one to take your time over."
+     ],
+     "about_you": [
+      "Your head was still on the move before.",
+      "You were still busy with what had gone wrong before.",
+      "You were still annoyed about what had happened before.",
+      "Something had just gone wrong, and it was still on your mind.",
+      "The last thing that went wrong was still sitting at the board with you.",
+      "The move before had not let go of you yet."
+     ]
+    }
+   ]
+  }
+ ]
+}

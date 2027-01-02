@@ -1,0 +1,13 @@
+# everything personal or downloaded lives in data/
+data/
+.env
+*.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+web/dist/
+*.log
+.DS_Store

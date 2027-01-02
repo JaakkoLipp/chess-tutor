@@ -1,0 +1,47 @@
+[project]
+name = "luft"
+version = "0.1.0"
+description = "A private chess tutor that runs on your own computer and teaches you how to think."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.11"
+dependencies = [
+  "chess>=1.11",
+  "cryptography>=51.0.1",
+  "espeakng-loader>=0.2.4",
+  "fastapi>=0.115",
+  "httpx>=0.27",
+  "numpy>=1.26",
+  "onnx-asr>=0.13.0",
+  "onnxruntime>=1.19",
+  "phonemizer>=3.6.0",
+  "uvicorn[standard]>=0.30",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-xdist>=3.6", "ruff>=0.7", "zstandard>=0.23"]
+
+[project.scripts]
+luft = "luft.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["luft"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["SIM905", "E501", "E702", "SIM115"]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = ["slow: needs the models or takes more than a few seconds; run with -m slow"]
+addopts = "-m 'not slow'"
