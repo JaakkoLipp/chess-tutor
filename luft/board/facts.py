@@ -457,7 +457,15 @@ def _count(before: chess.Board, s: Story) -> Fact:
     """What the pieces on the board say after the part of the line that is told, compared with `before`."""
     end, names = s.boards[s.end + 1], s.names
     lost, got, both, fresh = _tally(before, end, names)
-    if text := _sum(end, lost, got, names):
+    last, worth = s.moves[s.end], lambda c: sum(VALUE[k] * n for k, n in c.items())  # noqa: E731
+    if end.is_checkmate() and s.end:  # the first move is not mate yet, and the king may still have an answer or two
+        text = hints.pick(list(hints.MATED_LATER), end.fen())[0]
+    elif not end.is_game_over() and s.boards[s.end].is_capture(last) and exchange(end, last.to_square, end.turn) > 0:  # somebody can still take back: then the sum is not the last word
+        again = f"{'You' if end.turn == names.you else names.foe} can take"
+        text = f"{again} there once more." if (end.turn == names.you) != s.lost else f"{again} back, but that does not make it good again." if s.lost else f"{again} back, and it was the best move all the same."
+    elif s.lost and lost and worth(got) >= worth(lost):  # "you give a knight, and you get a bishop and a pawn" sounds like a bargain
+        text = f"You keep {_pieces(got)}, but {_pieces(lost)} of yours goes for that, and there was more to have."
+    elif text := _sum(end, lost, got, names):
         pass
     elif fresh:
         text = f"After that {fresh.pop(0)}."

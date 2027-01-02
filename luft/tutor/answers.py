@@ -212,6 +212,21 @@ def _off(p: words.Spoken, text: str) -> bool:
     return p.whose == "foe" and bool(_OFF.search(after)) or p.whose != "me" and bool(_ONCE.search(before) and _LEAVES.search(after))
 
 
+_GUARDS = re.compile(r"\b(king|queen|rook|bishop|knight|horse|pawn)\b[^.?!]{0,30}\b(?:guard|protect|defend|cover|hold)", re.I)
+
+
+def names_guard(v: Verdict, text: str) -> chess.Square | None:
+    """"Is it maybe the knight that is guarding something?" It is, and that is the heart of the matter."""
+    board, blow = scene(v)
+    if v.idea.id != "defender" or v.kind == "missed" or blow is None or blow.to_square not in v.idea.targets or not board.is_capture(blow):
+        return None
+    kinds = {chess.PIECE_NAMES.index(m.group(1).lower().replace("horse", "knight")) for m in _GUARDS.finditer(text)}
+    return blow.to_square if board.piece_type_at(blow.to_square) in kinds else None
+
+
+LOOSE = re.compile(r"\b(?:loose|hanging|undefended|unprotected|unguarded)\b|\b(?:without|no) (?:a )?(?:protect|defen|guard)\w*", re.I)
+
+
 def parts(v: Verdict, text: str) -> Parts:
     board, blow = scene(v)
     if blow is None:

@@ -469,6 +469,7 @@ CALM: tuple[str, ...] = (
 )
 # The end of a line that is played out. {Who} is "You" or a name; {lost} and {got} are what each side has given.
 NO_RETAKE: tuple[str, ...] = ("{Who} cannot recapture.", "{Who} cannot take back there.", "There is nothing {who} can take back with.", "{Who} cannot take back.", "Nothing can take back there.", "No piece can recapture.")
+MATED_LATER: tuple[str, ...] = ("It ends in mate.", "In the end it is mate.", "There is no way out after that: it ends in mate.")
 MATED: tuple[str, ...] = ("That ends the game.", "And that ends the game.", "And the game is over.")
 LOST: tuple[str, ...] = ("After that you have {lost} less.", "When it is over, you have lost {lost}.", "That costs you {lost}.", "So you lose {lost}.", "In the end you have lost {lost}.", "The price is {lost}.")
 GOT: tuple[str, ...] = ("After that {foe} {has} {got} less.", "When it is over, {foe} {has} lost {got}.", "That costs {foe} {got}.", "In the end {foe} {has} lost {got}.")

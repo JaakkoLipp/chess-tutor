@@ -111,6 +111,8 @@ def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str
             if far := _out_of_reach(said, boards, names) or _no_such_check(said, boards, names):
                 yield replace(far, asked=raw.rstrip().endswith("?"))
                 continue
+            if _TAKES_BACK.search(said):
+                continue  # "nobody can take back" is about the board after the capture, and not about this one
             if len(said.split()) < 3 or _NOT_NOW.search(said):
                 continue
             for pattern, word in _TURN:
@@ -384,6 +386,7 @@ def _safe(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | N
     return None
 
 
+_TAKES_BACK = re.compile(r"\b(?:nobody|no one|nothing|none|no piece|not|n't|cannot)\b.{0,30}\b(?:take|takes|capture|captures) (?:it |him |her )?back\b|\b(?:nobody|no one|nothing|none|not|n't|cannot)\b.{0,30}\brecapture", re.I)
 _UNCOVERED = re.compile(r"^(?:nothing|no piece|none) of (?:yours|your pieces) (?:covers|protects|guards|defends|is covering|is protecting|is guarding|protect|cover|guard|defend) (?:your \w+ on )?([a-h][1-8])$", re.I)
 
 

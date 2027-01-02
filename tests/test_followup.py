@@ -1170,3 +1170,43 @@ async def test_taking_the_attacker_ends_a_check(analyst):  # noqa: F811
     await d.say("Wait, what? How's he getting my queen? Doesn't he have to deal with the check first?")
     said = _heard(d)
     assert "three ways out of a check" in said and "double check" not in said, said
+
+
+async def test_sums_that_are_not_the_last_word(analyst):  # noqa: F811
+    """"You have lost a queen", when the queen could be taken back. And a mate that is two moves away is not the end of the game yet."""
+    from luft.board.facts import mistake_facts
+    from luft.board.judge import judge
+    from luft.board.model import Names
+
+    for fen, move, text in (("r4rk1/pp2Qppp/n2N4/5q2/8/5b2/PPPP1PPP/R1B1K2R b KQ - 0 1", "f5f6", "take back"),
+                            ("rnbq1rk1/ppp2ppp/4p3/3p4/3PN3/3BPN2/PPPb1PPP/R2QK2R w KQ - 0 8", "e1d2", "there was more to have"),
+                            ("r1b1kb2/ppp2p1Q/4p1p1/3pP1N1/1n1P4/8/P1q1KPPP/5BNR w q - 8 17", "e2e1", "mate")):
+        board = chess.Board(fen)
+        count = next(f for f in mistake_facts(await judge(analyst, board, chess.Move.from_uci(move)), Names(board.turn, "Kwame", "he", "him", "his")) if f.id == "count")
+        assert text in count.text and "game is over" not in count.text, count.text
+
+
+async def test_the_guard_is_the_answer(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("r1b1k1nr/pp1pbppp/8/2p1n3/4P2B/2N5/PPP2PPP/R3KBNR w KQkq - 0 8", "g1f3"), 1)
+    await d.say("I keep staring at the bishop, but that feels off. Is it maybe the knight that's guarding something?")
+    assert "knight" in d.last and "part of it" not in d.last, d.last
+
+
+async def test_nobody_can_take_back_is_right(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("rnbqkbnr/pp3ppp/8/2pP4/3Q4/8/PPP2PPP/RNB1KBNR w KQkq c6 0 5", "d4c5"), 2)
+    await d.say("Oh, her bishop can take my queen on c5 and nobody can take back. I see it now.")
+    assert "omebody can" not in _heard(d)
+
+
+async def test_the_one_that_takes_is_not_the_loose_one(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("2b2rk1/2p3pp/p1p1p3/3pPnN1/8/7P/PqP2PP1/R2QR1K1 w - - 2 17", "g5e6"), 1)
+    await d.say("Maybe the bishop is the loose one?")
+    said = _heard(d)
+    assert "is the one that takes" in said or "does the taking" in said, (d.acts, said)
+
+
+async def test_what_cannot_be_stopped_is_not_asked_for(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("8/8/6p1/6P1/6k1/4K3/8/8 w - - 1 43", "e3e4"), 1)
+    await d.say("the king takes my pawn on g5")
+    said = _heard(d)
+    assert "cannot do that any more" not in said and "can't do that any more" not in said, said

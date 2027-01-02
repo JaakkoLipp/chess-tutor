@@ -305,7 +305,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "found_mate": (
         "Yes, and that is mate.",
         "That is mate, yes.",
-        "Yes. And nothing helps against it.",
+        "Yes. That move ends the game.",
     ),
     "found_asked": (  # the answer came as a question: "his bishop can take it, right?"
         "Yes.",
@@ -837,6 +837,8 @@ LINES: dict[str, tuple[str, ...]] = {
     "lesson_later": ("And {more} more with a hint or a second try: those count, too.", "You got {more} more after a second look."),
     "own_then": ("In that game you played {move} here. What could {foe} do after it?", "You have been here before, and you played {move}. What was wrong with that?"),
     "own_then_answer": ("After {move} the answer was {reply}. Which move does not allow that?", "You played {move}, and {foe} had {reply}. What do you play so that this does not work?"),
+    "takes_not_loose": ("The {piece} is the one that takes. The piece without a protector is one of yours: which of them can it reach?", "{foe}'s {piece} does the taking. What it takes is yours. Which of your pieces is on its way?"),
+    "now_least": ("Every move you have still allows that. So do not fight it: where does your next move do the most good?", "That cannot be stopped any more, whatever you play. So use your move for something else. Which one?"),
     "one_thing": ("One thing for your next game: {habit}", "Take this along into the next game: {habit}"),
     "how_to_see": ("{habit} That is the question that finds this one.", "By asking the same thing every time. Here it is this: {habit}"),
     "each_capture": (  # "do I need to go through every capture?"
@@ -1661,7 +1663,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "look_again_loses": (
         "That one costs you something.",
         "Not that one: you would lose something.",
-        "That does not hold either.",
+        "That one does not hold.",
         "You lose something with that one.",
     ),
     "look_again_check": (

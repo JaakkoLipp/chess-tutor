@@ -320,6 +320,8 @@ class Moment(Scene):
                 self.halves.add("guarded")
                 self.asking = says = self._fresh_line("something_does", square=chess.square_name(self.v.idea.targets[-1]))
                 return await self._tell("not_by", "hint", "", by_hand=True, facts=tuple(ladder(self.facts, self.level)[0]), fallback=(says,), now=self.scene_board, cues=[[CLEAR]], stage="hint")
+        if self.stage == "hint" and (guard := answers.names_guard(self.v, text)) is not None and not answers.has_it(self.v, heard, self.who, self.level >= 2) and await self._half(answers.Answer("partly", frozenset({guard}))):
+            return
         if self.stage == "hint" and "later" not in self.halves and (late := answers.finisher(self.v, text)):
             self.halves.add("later")
             return await self._tell("half", "hint", "", by_hand=True, facts=tuple(ladder(self.facts, self.level)[0]), fallback=self._lines("half_later", piece=chess.piece_name(late[0])), now=self.scene_board,
@@ -562,7 +564,21 @@ class Moment(Scene):
             return self._fresh_line(f"now_{kind}", **fill)
         if kind in ("before", "made") and fill["victim"] and self.v.idea.id == "loose" and (ways := self._ways_out()):
             return self._fresh_line("now_before", ways=ways)
+        if self._cannot_be_stopped():
+            return self._fresh_line("now_least")
         return self._fresh_line("now_two" if self.v.idea.id == "fork" and self.v.idea.ply == 0 else "now_any")
+
+    def _cannot_be_stopped(self) -> bool:
+        """"Find a move after which he cannot do that any more": only when there is one."""
+        board, blow = self.v.board, self.v.reply.moves[0]
+        if board.color_at(blow.to_square) != self.who.you or self.v.idea.ply:
+            return False
+        for m in board.legal_moves:
+            after = board.copy(stack=False)
+            after.push(m)
+            if m.from_square == blow.to_square or blow not in after.legal_moves or exchange(after, blow.to_square, after.turn) <= 0:
+                return False
+        return True
 
     def _ways_out(self) -> str:
         """Move it, protect it, take the attacker, get in between: only what some move here really does."""
@@ -766,17 +782,26 @@ class Moment(Scene):
                     board, blow = answers.scene(self.v)
                     named = {p.kind for p in words.read_pieces(s, board, self.who.you)}
                     hit = {board.piece_type_at(t) for t in got.targets}
-                    first = "" if named - hit and not got.striker else self._fresh_line("so_it_is")
+                    first = self._takes_not_loose(s) if got.striker and not got.targets and self._takes_not_loose(s) else "" if named - hit and not got.striker else self._fresh_line("so_it_is")
                     if self.v.idea.id == "fork" and blow and not self.missed and board.is_capture(blow) and got.targets == frozenset({blow.to_square}) and blow.to_square not in self.v.idea.targets:
                         first = self._fresh_line("not_of_the_two", piece=chess.piece_name(board.piece_type_at(blow.to_square)))
                     await self._hint(heard, first=first)
                     return True
         return False
 
+    def _takes_not_loose(self, said: str) -> str:
+        """"Maybe the bishop is the loose one?" It is the bishop, and it is the one that takes."""
+        board, blow = answers.scene(self.v)
+        if self.missed or self.v.idea.id != "loose" or not answers.LOOSE.search(said):
+            return ""
+        return self._fresh_line("takes_not_loose", piece=chess.piece_name(board.piece_type_at(blow.from_square)))
+
     def _not_by(self, guess: str) -> str:
         """"What kind of piece could do it?" "A knight, maybe?" A knight is what gets hit, and still the answer is no."""
         board, blow = answers.scene(self.v)
         named = [p.kind for p in words.read_pieces(guess, board, self.who.you)]
+        if self.v.idea.id == "defender" and blow and any(board.piece_type_at(t) in named for t in self.v.idea.targets):
+            return ""  # it is part of it, and she has said so
         if self.missed or not named or not self._asks_who() or answers.OWN.search(guess) or board.piece_type_at(blow.from_square) in named:
             return ""
         return self._neither() or self._fresh_line("not_with", piece=chess.piece_name(named[0]))
@@ -1060,7 +1085,9 @@ class Moment(Scene):
             yes, more = self._fresh_line("half_striker_yours" if self.missed else "half_striker", piece=piece), self._fresh_line("where_to_yours" if self.missed else "where_to")
             if sure := {k for s in re.split(r"(?<=[.?!\u2026])\s+", self.latest) if _SURE.search(s) for k in answers.parts(self.v, s).others}:  # "the pawn for sure, and maybe that bishop?"
                 yes = f"{answers.wrong_hand(self.v, sure, self.who, self.level >= 2)} {yes}".strip()
-            if not self.missed and self._aims_elsewhere():
+            if mixed := self._takes_not_loose(self.latest):
+                yes, more = mixed, ""
+            elif not self.missed and self._aims_elsewhere():
                 more = self._fresh_line("after_another")
             cues = [[CLEAR, {"do": "ring", "squares": [chess.square_name(blow.from_square)], "tone": "danger"}], []]
         else:
