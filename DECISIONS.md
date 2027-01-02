@@ -105,6 +105,19 @@ Calls made while building, without stopping to ask. **Review** marks the ones wh
 
 89. **A student who "took back" now sits in front of a real recapture.** About a third of the positions that the class used for this thinking error had no capture before the student's move. Two students said "they took, so I took back" when nothing had been taken, and the tutor was graded on finding an error that the board does not show. The board now has to bear it out, in the test and in the app.
 
+## After your playtest and the strict coach
+
+You played it and said that her replies are vague and general for a new learner. A fresh reviewer in the role of a strict chess coach had found much of the same. This is what changed.
+
+90. **A hint teaches now.** The first one says what kind of trouble it is, how much it costs, what the word means (the first three times), and how to look for it. The second names the piece and says why it is in trouble. When you have found it, she says what your next move has to do. Before, the first hint was often only a question. **Review**: she talks more than before. If it is too much, `teach` in `luft/room.py` is the place to shorten it.
+91. **A lesson explains its idea before the practice.** Two or three plain sentences, then one of your own mistakes of that kind is played out on the board, then the positions. The texts are in `luft/lessons/plan.py`.
+92. **No talk about a mistake without a reason she can show.** When the engine dislikes a move and nothing on the board explains it, she says nothing. A pawn that falls several moves later, while you still stand better, is not an explanation either.
+93. **She does not pick your move during a game.** "Just tell me the best move" gets a plain no and then the place where she would look.
+94. **You resign only with a clear, short word.** "Should I resign?" and "I give up, I am not made for chess" start a talk, and the game goes on.
+95. **A takeaway has to be about the lesson.** "When in doubt, attack the queen" was once accepted and came back on the front page. Now she asks once more, and then lends you a sentence of hers.
+96. **She stops you sooner when a whole piece is gone**, and when you are fed up with questions she shows you the answer at once.
+97. **What was cut from version 1** to keep to the schedule: splitting `luft/scenes/moment.py`, which has grown too long, one formatter for all files, more rounds with test students, and polishing single sentences.
+
 ## Process
 
 65. **The key you pasted in the chat** is kept in a file outside the repository and is not written to commits or logs. It expires on 3 January; delete it at OpenRouter if you want it gone sooner.
