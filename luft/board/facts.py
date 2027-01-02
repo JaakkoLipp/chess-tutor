@@ -704,6 +704,8 @@ def taken_back(v: Verdict, back: chess.Move, line: Line, names: Names, pick=lamb
     if move and idea.gain >= 1 and (takes or why or _after(after, move).is_checkmate()):
         then, end = _says(after, move, names), _after(after, move)
         text = pick((f"Your {piece} can take back, and then {then}.", f"You can take back with the {piece}, and then {then}.", f"If your {piece} takes back, {then}.", f"You take back with the {piece}, and {then}."))
+        if takes and move.to_square == back.to_square and exchange(taken, back.to_square, names.you, back.from_square) < 0:  # it only makes it worse, and then nobody does it
+            text = pick((f"You could take back with the {piece}, but then {then}. That costs you even more.", f"If your {piece} takes back, {then}, and that is worse.", f"Taking back with the {piece} makes it worse: {then}."))
         text = f"{text} {'' if takes else why}".strip()
         proof = [["before", "legal", back.uci()], *_end_proof(end), *([] if takes else proof)]
     else:

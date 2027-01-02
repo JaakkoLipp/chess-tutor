@@ -1118,3 +1118,48 @@ async def test_no_pawn_between_the_queen_and_the_end_of_the_file(analyst):  # no
     d.room.top.asking = "What stands between that queen and the ends of the e-file?"
     await d.say("Between the queen and the ends of the file... my own pawn, I think?")
     assert "pawn" in (said := _heard(d)) and "e-file" in said and "o pawn" in said, said
+
+
+# -- from the class with the new hints -----------------------------------------------------------------------------------------
+
+FORK_ON_C3 = ("rnb1kb1r/p2pp1pp/2p5/qp4B1/8/1P1P1Q2/P1P2PPP/RN2K1NR w KQkq - 1 9", "b1c3")
+KNIGHT_TO_G4 = ("r1bqk2r/1pp1nppp/1p1p1n2/1P2N3/4P3/2PP4/P4PPP/RN1QKB1R w KQkq - 0 10", "e5g4")
+PAWN_STANDS = ("4r1k1/pp4pp/8/2p1P3/8/8/P5PP/2K1R3 w - - 0 22", "e1e4")
+
+
+async def test_a_wrong_pair_is_not_right(analyst):  # noqa: F811
+    """The fork hits the king and a rook. "The knight and the bishop?" got "You see that right." """
+    d = await _hinted(analyst, FORK_ON_C3, 1)
+    await d.say("Sorry, I'm not seeing it. Maybe the knight and the bishop?")
+    said = _heard(d)
+    assert "knight" in said and not any(spoken(t) in said for t in compose.LINES["so_it_is"]), said
+
+
+async def test_a_guess_at_a_pawn_is_no_question_about_pawns(analyst):  # noqa: F811
+    d = await _hinted(analyst, PAWN_STANDS, 1)
+    await d.say("No idea, I really don't see it. Maybe pushing the pawn on the side where his are far away?")
+    said = _heard(d)
+    assert said and "can't go back" not in said, said
+
+
+async def test_every_capture_means_every_capture(analyst):  # noqa: F811
+    d = await _hinted(analyst, KNIGHT_TO_G4, 1)
+    await d.say("Do I need to go through every capture on the board, or just the one you're pointing at?")
+    said = _heard(d)
+    assert re.search(r"Every capture|all of them", said) and re.search(r"There (?:is|are)", said), said
+
+
+async def test_nobody_takes_back_into_something_worse(analyst):  # noqa: F811
+    """ "You take back with the queen, and the knight takes your queen. You have lost a knight." Which of the two now?"""
+    d = await _hinted(analyst, KNIGHT_TO_G4, 2)
+    await d.move("c8g4")
+    said = _heard(d)
+    assert "worse" in said or "even more" in said, said
+    assert said.count("lost a knight") + said.count("a knight less") + said.count("costs you a knight") + said.count("lose a knight") + said.count("price is a knight") == 1, said
+
+
+async def test_the_sum_is_said_once(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("1R6/4kppp/8/8/3p2P1/3Q1B2/q2r1P1P/6K1 w - - 2 30", "d3e3"), 2)
+    await d.say("Oh man, his pawn on d4 can just take my queen on e3, can't it.")
+    said = _heard(d)
+    assert said.count("a queen") == 1, said

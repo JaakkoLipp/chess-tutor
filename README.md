@@ -23,18 +23,19 @@ Most chess apps show you the best move. Luft is built around a person instead. *
 
 ## What a lesson feels like
 
-> **You** *(queen to g4)*<br>
-> **Maren:** What would you like to happen next on the board?<br>
-> **You:** I was looking at their bishop on c8 the whole time. What they'd do back, honestly didn't cross my mind.<br>
-> **Maren:** That move loses you something. Who protects the piece Rosa can take cheaply?<br>
-> **You:** Oh. Her bishop just takes my queen.<br>
-> **Maren:** Yes. *(she plays it on the board, then slides the pieces back)* It's yours again.
+> **You** *(queen to e3)*<br>
+> **Maren:** What made e3 the right square for the queen?<br>
+> **You:** It lines up on the knight. I was mostly looking at what I could do to it next.<br>
+> **Maren:** Pekka can win a lot now. One enemy move gives check and attacks something else at the same time. That's called a fork: one move, two targets, and time to save only one of them. Take Pekka's pieces one by one and ask where each could go. From where would it attack two of your pieces?<br>
+> **You:** Oh wait, his knight jumps to c2, and that's check.<br>
+> **Maren:** That's Pekka's move, yes. *(she plays it on the board, then slides the pieces back)* Your move has to prevent that: cover the square it comes from, or move one of the two out of the way in time. What do you play?
+
 
 * **She talks with you.** Type or speak at any time. Ask "why not knight to e5?" and she plays your idea out on the board.
-* **She asks before she tells.** The first hint is general. The next ones get closer only if you stay stuck. You can always take the move back.
+* **She asks before she tells.** The first hint says what kind of trouble it is and how to look for it. The next ones get closer only if you stay stuck. You can always take the move back.
 * **She picks her moments.** At most a few stops per game. The rest waits in her notebook for the talk afterwards.
 * **She remembers.** *"Same shape as Tuesday against Pekka."* Your games, your mistakes, your own words and your goals are stored on your computer, and she only mentions what is really there.
-* **Real lessons.** The first one finds your level and your weak spots. Later ones take about ten minutes: a recap, one goal, one sentence to keep, one small task she checks next time.
+* **Real lessons.** The first one finds your level and your weak spots. Later ones take about ten minutes: a recap, one goal, explained with a mistake of your own, a few positions, one sentence to keep, and one small task she checks next time.
 * **Your own mistakes come back** as puzzles after a day, a week and a month, mixed with positions in which nothing is going on. A real game gives no warning either.
 * **A map of your chess.** Skills are hills, and the fog over them lifts as you improve. Threat overlays appear later and fainter the better you see for yourself.
 
@@ -74,19 +75,20 @@ flowchart LR
   J --> F[Facts<br/>short true sentences,<br/>sorted by how much they reveal]
   MA[Maia-3<br/>what people do] --> D
   F --> D[Director<br/>ask, hint, show or stay silent]
-  D --> L[Language model<br/>finds the words]
+  D --> H[Written sentences<br/>filled with facts]
+  H --> V[Voice, text, board]
+  D -- small talk, feelings --> L[Language model<br/>finds the words]
   L --> C{Checks<br/>board, memory,<br/>leaks, style}
-  C -- passes --> V[Voice, text, board]
-  C -- fails twice --> H[Sentence written by code]
-  H --> V
+  C -- passes --> V
+  C -- fails twice --> H
   Y[You] --> LI[Language model<br/>reports what you said]
   LI --> DI[Diagnosis<br/>code decides the thinking error]
   DI --> D
 ```
 
 * **Stockfish decides what is true.** Code turns the position into short facts ("Her bishop on c8 can take your queen").
-* **The model only gets the facts it may use now.** A hint cannot give the answer away, because the model has not been told the answer.
-* **Every sentence is checked before you see or hear it**: claims about pieces against the board, memories against your stored games, hints against the answer. If a sentence fails twice, one written by code takes its place.
+* **What has to be true is written by code.** Hints, explanations and memories are sentences from a large stock, filled with those facts. In a talk about a mistake, that is nearly every line.
+* **The model listens, and it answers what is personal.** It only gets the facts it may use now, so it cannot give an answer away. Whatever it says is checked first: pieces against the board, memories against your stored games, hints against the answer. If a sentence fails twice, a written one takes its place.
 * **Your words are quoted, not guessed at.** The model marks what you said; code checks that you really said it, and decides what it means together with the board and the clock.
 
 **What leaves your computer:** the text of the conversation and those short facts go to the language model you chose. Chess analysis, speech in, speech out, your games and everything she remembers stay with you.

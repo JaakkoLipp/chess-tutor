@@ -374,7 +374,7 @@ def test_what_comes_after_taking_back(ladders):
                 if f is None:
                     continue
                 assert all(holds(f, claim) for claim in f.data["proof"]), f.text
-                assert f.data["before"] == taken.fen() and well_formed(f.text) and f.text.startswith(f"Your {chess.piece_name(taken.piece_type_at(back.from_square))} can take back"), f.text
+                assert f.data["before"] == taken.fen() and well_formed(f.text) and f"{chess.piece_name(taken.piece_type_at(back.from_square))}" in f.text.split(",")[0] and re.match(r"Your \w+ can take back|You could take back with", f.text), f.text
                 if uci := f.data["next"]:
                     follows += 1
                     end, victim, square = played(after, [uci]), after.piece_type_at(chess.Move.from_uci(uci).to_square), uci[2:4]

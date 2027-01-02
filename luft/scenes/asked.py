@@ -257,7 +257,7 @@ async def think(scene: Scene, board: chess.Board, text: str = "") -> None:
     if found and found[0].win - (100 - lines[0].win) >= THREAT:
         passed = board.copy(stack=False)
         passed.push(chess.Move.null())
-        return await _climb(scene, "think", board, threat_facts(chess.Board(passed.fen()), *found, names), "think_threat", "", lead)
+        return await _climb(scene, "think", board, threat_facts(chess.Board(passed.fen()), *found, names), "think_threat", "if_he_could", lead)
     level = scene.asked[1] + 1 if scene.asked and scene.asked[0] == board.fen() else 0
     scene.asked = board.fen(), level
     options = _nothing_on(board, names)

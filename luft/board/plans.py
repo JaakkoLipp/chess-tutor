@@ -301,6 +301,9 @@ def _simplify(look: _Look) -> Iterator[Reason]:
     if ahead < LEAD or prey in (None, chess.PAWN) or len(look.best) < 2 or look.best[1].to_square != m.to_square or VALUE[prey] != VALUE[look.before.piece_type_at(m.from_square)]:
         return
     was, was_proof = look.was
+    played = look.v.move
+    if look.before.piece_type_at(played.to_square) and VALUE[look.before.piece_type_at(played.to_square)] == VALUE[look.before.piece_type_at(played.from_square)]:
+        return  # they did trade, only not these two
     swap = _swap(look.before, m)
     yield Reason(
         "trade_when_ahead", 1.3, ("You have more on the board than " + n.foe + ". Then even trades help you: with fewer pieces left, your extra one counts more.", f"It is about a trade {_area(m.to_square)}.", was),

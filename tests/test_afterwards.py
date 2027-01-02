@@ -452,3 +452,23 @@ async def test_a_pawn_that_falls_later_is_no_reason(analyst):
     board = chess.Board("r1bqkb1r/pppp1ppp/2n2n2/1B2pQ2/4P3/8/PPPP1PPP/RNB1K1NR b KQkq - 5 4")
     v = await judge(analyst, board, chess.Move.from_uci("d7d6"))
     assert v.idea.id == "quiet" or v.kind == "missed" or v.idea.ply == 0
+
+
+async def test_which_piece_do_you_mean(analyst):
+    """She had asked about a piece, and when somebody asked which one, she said that she had not meant a piece."""
+    d = await _in_game(analyst, "r1b1kb1r/ppppqppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 5 5")
+    await d.say("what does he threaten?")
+    if d.room.top.pointed:
+        await d.say("Which piece do you mean?")
+        assert d.acts[-1] == "threat" and d.room.top.asked[1] == 2, d.last
+        await d.say("Just show me with an arrow please")
+        assert d.room.top.asked[1] == 4 and "takes" in d.last, d.last
+
+
+async def test_what_is_wrong_with_my_move(analyst):
+    from test_followup import _hinted
+
+    d = await _hinted(analyst, ("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9", "e3c5"), 1)
+    assert d.room.top.missed
+    await d.say("But what is wrong with my move?")
+    assert d.acts[-1] == "whats_wrong" and len(d.last.split()) > 8, d.last

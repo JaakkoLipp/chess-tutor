@@ -178,7 +178,7 @@ def misplaced(v: Verdict, text: str) -> chess.Square | None:
     if v.kind == "missed" or blow is None:
         return None
     kind = board.piece_type_at(blow.from_square)
-    for m in re.finditer(rf"\b(my )?(?:own )?{chess.piece_name(kind)} (?:on|at|from) ([a-h][1-8])\b", text, re.I):
+    for m in re.finditer(rf"\b(my )?(?:own )?{chess.piece_name(kind)} (?:(?:way |all the way |over |far )*(?:from |over |down |up )*)?(?:on|at|from) ([a-h][1-8])\b", text, re.I):
         square = chess.parse_square(m[2].lower())
         if not m[1] and square not in (blow.from_square, blow.to_square) and board.piece_type_at(square) != kind:
             return square
@@ -493,6 +493,9 @@ OWN = re.compile(r"\bmy\b|\b(?:hanging|loose|in trouble|in danger|undefended|unp
 def strikes(text: str) -> bool:
     """Do they say that something gets taken?"""
     return bool(re.search(rf"\b{_STRIKES}\b", text, re.I))
+
+
+PERHAPS = re.compile(r"(?:^|[.?!,]\s+)(?:so |or |is it |then )?(?:maybe|perhaps|i guess|probably)\b(?![^.?!]*\b(?:what|why|how|when|which)\b)", re.I)
 
 
 def pushes(text: str) -> bool:

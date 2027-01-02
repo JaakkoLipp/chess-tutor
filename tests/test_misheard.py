@@ -47,7 +47,7 @@ TRADE = ("r1bqk2r/ppp3pp/3p1p1n/2b1p3/2B1P3/2PPBQ2/PP3PPP/RN3RK1 w kq - 2 9", "e
 
 @pytest.mark.parametrize(("talk", "said", "stage", "answers"), [
     # The right move, and a recapture they count on: it is played out for them.
-    (GREEDY, "Pekka's bishop can just take my knight on g4, and my queen takes back... so I'm losing a knight for a bishop?", "retry", "Pekka's knight takes your queen on g4."),
+    (GREEDY, "Pekka's bishop can just take my knight on g4, and my queen takes back... so I'm losing a knight for a bishop?", "retry", "Pekka's knight takes your queen on g4"),
     (PIN, "Her bishop takes on f6, and I take back with the pawn", "retry", "Rosa's queen takes your bishop on g4."),
     # The right piece on the wrong square: right, and where it really stands.
     (PIN, "Oh, the bishop on g4 could take on f6, right? It's on the diagonal from there.", "retry", "The bishop on g4 is yours. Rosa's is on g5."),

@@ -820,9 +820,25 @@ LINES: dict[str, tuple[str, ...]] = {
         "It is on {square}, that {piece}.",
         "The {piece} you mean is on {square}.",
     ),
+    "wrong_with_it": (  # they want to know about their move, and she has been asking for a better one
+        "After your move, this can happen: {blow} And there was something better for you on the board.",
+        "This is what it allows: {blow} And you had a better move.",
+    ),
+    "nothing_wrong": (
+        "Your move loses nothing. It is only that you could have had more, and that is what I am asking about.",
+        "Nothing falls because of it. Another move would have got you more, and that is the one to look for.",
+    ),
+    "each_capture": (  # "do I need to go through every capture?"
+        "Every capture {foe} has, yes. {them}, so it does not take long.",
+        "Yes, all of them. {them}. For each one ask whether you can take back.",
+    ),
+    "not_of_the_two": (  # a fork that begins with a capture: they name what is captured
+        "Your {piece} is the first thing to fall, but I mean the two that are attacked after that.",
+        "The {piece} belongs to it. But two other pieces are attacked at the same moment.",
+    ),
     "after_another": (  # the right piece, and they think it is after another one
         "But it is after something else. What?",
-        "Only, it wants something else. What?",
+        "Only, it goes for something else. What else can it get to?",
         "But look what else it can get at.",
     ),
     "something_does": (  # "what protects your queen?" "Nothing, really."
@@ -853,7 +869,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "right_question": (  # they ask back just what they are to find out
         "That is the question, yes.",
         "That is what we are looking for.",
-        "Good question. Let us find out.",
+        "Not sure is fine. Let us find out.",
         "That is just what I would like you to find out.",
     ),
     "answered_it": ("You have answered it already.", "That was the question, and you have answered it.", "You are past that one. You have told me."),
@@ -1605,8 +1621,8 @@ LINES: dict[str, tuple[str, ...]] = {
         "Very good. And now back to the board.",
     ),
     "aside_joy": (
-        "You like that one.",
         "That was fun, yes.",
+        "I am glad you can laugh about it.",
         "It is nice when that happens.",
     ),
     "no_better": ("No other move does much better.", "The other moves are not much better.", "Nothing else does much better there."),  # it costs something, but so does everything else
@@ -2108,7 +2124,7 @@ COST_SIZED = (  # how much it is, and not what: a new learner cannot tell "a cat
     "{Foe} can win {size} now, though.",
     "There is a problem with it, though: you can lose {size}.",
     "{Foe} can win {size} after that move.",
-    "It has a price, though: {size}.",
+    "Now {foe} can take {size} from you, though.",
 )
 SIZES = ((6, "a lot"), (3, "about a whole piece"), (1, "a little material"))
 MISSED_SIZED = (

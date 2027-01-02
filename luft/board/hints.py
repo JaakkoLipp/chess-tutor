@@ -92,7 +92,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "!alone cheaper|Look for a place where something small attacks something bigger. Where is that?",
         "!alone cheaper lost|For each of your pieces: what is the cheapest thing that attacks it? Where is that cheaper than your piece?",
         "!alone outnumbered|On each square where something can be taken, count the attackers and the protectors. Where are there more attackers?",
-        "!alone !cheaper !outnumbered|Look at every square where something can be taken and taken back. On which one does {V} come out behind?",
+        "!alone !cheaper !outnumbered|Look at every square where something can be taken and taken back. Which of them costs {V} more than it brings?",
         "!alone !cheaper !outnumbered|Play each capture through to the end: one takes, the other takes back. Which one ends badly for {V}?",
         "!now|Think one move further than usual: what could {H} do first, so that something can be taken after it?",
         "held !pawn|Which of {Vs} pieces has only one protector, and what happens if that protector has to leave?",

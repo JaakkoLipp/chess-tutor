@@ -141,6 +141,8 @@ class Heard:
 
 
 # "I didn't think about what she would do" expects nothing.
+_NO_CLUE = re.compile(r"\b(?:not (?:\w+ )?sure|no idea|no clue|don'?t (?:\w+ )?know|dunno|can'?t say) (?:what|which|how|where)\b", re.I)
+_EXPECTED = re.compile(r"\b(?:was|were|am|'m) (?:\w+ )?(?:expecting|waiting for|counting on) (?:you|him|her|them|\w+) to (?:go|play|take|move|push|answer|recapture|respond)\b", re.I)
 _NO_THOUGHT = re.compile(r"\b(?:not|n'?t|never|nothing|no)\b.{0,24}\b(?:think|thinking|thought|picture|imagine|consider|look|expect|ask|check)", re.I)
 
 
@@ -202,7 +204,9 @@ async def listen(llm: LLM, text: str, context: str) -> Heard:
     reasons = {}
     for r in form["reasons"]:
         if said(r["quote"], text):
-            kind = "own_side" if r["kind"] == "expected" and _NO_THOUGHT.search(r["quote"]) else r["kind"]
+            if r["kind"] == "expected" and _NO_CLUE.search(r["quote"]):  # "I'm not sure what she will play" expects nothing
+                continue
+            kind = "own_side" if r["kind"] == "expected" and _NO_THOUGHT.search(r["quote"]) else "expected" if _EXPECTED.search(r["quote"]) else r["kind"]
             reasons.setdefault(kind, r["quote"])
     goal = form["goal"] if len(_words(form["goal"])) >= 2 and set(_words(form["goal"])) <= set(_words(text)) and _WISH.search(text) else ""
     intent = "answers" if form["intent"] == "takeback" and RETAKES.search(text.replace("’", "'")) else form["intent"]

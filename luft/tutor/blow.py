@@ -35,8 +35,7 @@ async def answered(analyst, rng, who: Names, was: chess.Board, blow: chess.Move,
         line = (await analyst.lines(board, 1, only=(blow,)))[0]
         if 100 - line.win < floor:
             return None
-        doing = does.replace("take", "taking").replace("go", "going")
-        still = rng.choice((f"{their} can still {does}.", f"{their} can {does} as before.", f"Nothing stops {their} from {doing}."))
+        still = rng.choice((f"{their} can still {does}.", f"{their} can {does} as before.", f"It is still possible for {their} to {does}."))
         there = board.copy(stack=False)
         there.push(blow)
         answer = line.moves[1:2] or (() if there.is_game_over() else (await analyst.lines(there, 1))[0].moves[:1])  # a line can end with the blow

@@ -164,7 +164,7 @@ async def judge(analyst, board: chess.Board, move: chess.Move, nodes: int | None
             own = await plain(analyst, here, best[0], nodes)
             chance = find_idea(here, own)
             # What the move did win is not something they walked past.
-            if chance.ply < HORIZON and chance.gain - _took(board, move, reply) > (0 if far else idea.gain):
+            if chance.ply < HORIZON and chance.gain - _took(board, move, reply) > (0 if far else idea.gain + (idea.ply == 0 and idea.gain >= 2)):  # what falls at once comes before a slightly bigger chance
                 idea, kind, best[0] = chance, "missed", own
             elif far:
                 idea = Idea("quiet", 0, idea.by)

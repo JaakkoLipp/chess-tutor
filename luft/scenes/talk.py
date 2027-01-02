@@ -94,6 +94,13 @@ async def joke(scene: Scene, heard: Heard) -> None:
                                 heard=heard.text, mood="amused", ask=False, words=14, lines=1, forbid=_NOT_HERS, fallback=compose.lines("their_joke")))
 
 
+async def _otherwise(scene: Scene) -> bool:
+    """She has just read out this very paragraph. Saying it again helps nobody, so she comes back to what she was asking."""
+    if text := scene.rephrase():
+        await asked.say(scene, "again", text)
+    return bool(text)
+
+
 async def reply(scene: Scene, heard: Heard) -> None:
     """Answer the student and leave everything on the board as it is."""
     room, view = scene.room, scene.view()
@@ -135,6 +142,8 @@ async def reply(scene: Scene, heard: Heard) -> None:
                 entries = [near]
             if entries:  # word for word: half a rule is a wrong one
                 e = room.explained = entries[0]
+                if e.text in room.store.recent(n=4) and not e.more and not e.ways and await _otherwise(scene):
+                    return
                 await room.tell(Brief(act="answer", job="", by_hand=True, facts=(Fact(e.id, "general", e.text),), fallback=(e.text, *e.more, *e.ways), **base))
                 return await room.show()
             known, secret = scene.held_back()

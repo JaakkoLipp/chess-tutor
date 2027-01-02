@@ -32,10 +32,30 @@ async def at_once(scene: Scene, text: str) -> bool:
         return True
     if offer and _NO.match(said):
         return await _say(scene, "as_you_like")
-    for step in (_voice, _herself, recall.answer, _wish, _drawing, _look, _rule, remarks.answer):
+    for step in (_closer, _voice, _herself, recall.answer, _wish, _drawing, _look, _rule, remarks.answer):
         if await step(scene, said):
             return True
     return False
+
+
+async def _closer(scene: Scene, said: str) -> bool:
+    """"Which piece do you mean?" and "just show me" are about what she has just said. "What is wrong with my move?" is about the move."""
+    if scene.name == "moment" and scene.stage in ("hint", "retry") and _WHATS_WRONG.search(said):
+        return await scene.whats_wrong()
+    act = scene.room.store.last_act()
+    if scene.name != "game" or act not in ("think", "threat") or not scene.pointed or not scene.asked or scene.asked[0] != scene.view().board.fen():
+        return False
+    if _SHOW_IT.search(said):
+        scene.asked = scene.asked[0], 3
+    elif not _WHICH_ONE.search(said):
+        return False
+    await (asked.threat if act == "threat" else asked.think)(scene, scene.view().board)
+    return True
+
+
+_WHICH_ONE = re.compile(r"^\W*(?:(?:but|and|ok|okay|sorry)\W+)*(?:which|what) (?:piece|one|pawn|square)\b.{0,12}\b(?:you mean|is it|is that|are you (?:talking|thinking))|^\W*(?:which (?:one|piece|pawn|square)|where)\W*$", re.I)
+_SHOW_IT = re.compile(r"^\W*(?:(?:but|and|ok|okay|please|can you|could you|just|then)\W+)*(?:show|tell) (?:me|it)\b(?!.{0,12}\bmove\b)", re.I)
+_WHATS_WRONG = re.compile(r"\bwhat(?:'s| is| was)? (?:so )?(?:wrong|bad) (?:with|about) (?:it|that|this|(?:my|the|that|this) move)\b|\bwhy (?:is|was) (?:it|that|this|my move) (?:so )?(?:bad|wrong|a mistake)\b", re.I)
 
 
 async def _say(scene: Scene, kind: str, act: str = "", **fill: str) -> bool:
@@ -356,6 +376,8 @@ async def _rule(scene: Scene, said: str) -> bool:
     if m := _WORTH.search(said):
         n = _POINTS[next(g for g in m.groups() if g).lower().replace("horse", "knight")]
         return await _say(scene, "piece_worth", "answer", n=n)
+    if scene.name == "moment" and scene.stage == "hint" and answers.PERHAPS.search(said):  # "maybe pushing the pawn?" is a guess
+        return False
     entry = next(iter(glossary.find(said, 1)), None)
     scene.room.explained = entry or scene.room.explained
     general = (m := _WHAT_IS.search(said)) and not _HERE.search(m["topic"])
