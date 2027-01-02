@@ -119,9 +119,29 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), the look in [docs/DESIGN.m
 
 Two tests decide whether Maren is any good. Both run the real app, not a copy of it.
 
-**Chess test**: 300 puzzles from Lichess, rated 600 to 1000. In each, the first move is a real mistake and the second the best reply. **Tutor test**: 30 simulated students with a hidden thinking error play and talk with her.
+**Chess test.** 300 puzzles from Lichess, rated 600 to 1000. In each, the first move is a real mistake and the second the best reply. A hundred of them stayed hidden until the code was finished and were run once.
 
-Results are being measured and will be listed here.
+| | Goal | 200 open | 100 hidden |
+|---|---|---|---|
+| The first move is flagged as a mistake | 95 % | 100 % | **99 %** |
+| No alarm on the second move | 98 % | 100 % | **100 %** |
+| The idea behind the first hint matches the puzzle | 90 % | 95.5 % | **92 %** |
+| First hints that give the move away | 0 | 0 | **0** |
+| Sentences flagged as false | 0 | 0 of 2,734 | **1 of 1,339**, a false alarm: on the board the sentence is true |
+
+**Tutor test.** 30 simulated students, each with a hidden thinking error and a few old games, play and talk with her. The language model plays the students.
+
+| | Goal | 30 new students, first run |
+|---|---|---|
+| She finds the hidden error, one of twenty | 80 % | **24 of 30 = 80 %** |
+| She asks before she explains | every time | **25 of 25 talks** |
+| Every old game she mentions is a stored game | every time | **19 of 19** |
+
+In the other five games the mistake was a quiet one. She had no reason that she could show on the board, so she said nothing, and that counts as not found. A reader who went through the 25 talks found no stock phrases within a talk, but a handful of wrong sentences that the automatic check had let through. Those are fixed and have tests now. A second run after that found 22 of 30, and the right family of errors in 24: the students are played by a language model, and no two evenings are the same.
+
+Three of the talks are in [docs/conversations.md](docs/conversations.md).
+
+To repeat them: `python -m bench.chess.run open.csv --out result.json` and `python -m bench.tutor.run --out talks --students third`. The unit tests need no key:
 
 ```bash
 uv run pytest

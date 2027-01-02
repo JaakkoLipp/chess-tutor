@@ -122,6 +122,10 @@ You played it and said that her replies are vague and general for a new learner.
 100. **Whoever names a trouble gets a first rule for it**, written by hand, where the language model used to answer with a friendly but empty sentence.
 101. **Notes from the second reviewer that I did not take**: an evaluation bar and a comment on every move (that is the Chess.com way, and you asked for a tutor who picks her moments), and a confirmation before resigning. **Review** the last one: a misplaced click on "Resign" ends the game.
 
+102. **A sum that can still change is no last word.** "You have lost a queen" is not said while you can still take the queen back, and "the game is over" only when it is mate on that move. A reader found such lines, and the automatic check had not.
+103. **Quiet mistakes stay quiet, also where it costs points in the test.** In 5 of 30 games with new students she never spoke about the mistake, because she had no reason she could show on the board. A vague remark would have raised the score. **Review**: this is the price of your one rule.
+104. **Which code was tested.** The first run with 30 new students was on commit `0eec390`. The wrong sentences found there were fixed, and both halves of the chess test ran on the result, `d902d36`. After that one thing changed: a "why not this move?" that is not possible gets that answer, and no longer brings back hints you have already solved. It does not touch what the chess test measures.
+
 ## Process
 
 65. **The key you pasted in the chat** is kept in a file outside the repository and is not written to commits or logs. It expires on 3 January; delete it at OpenRouter if you want it gone sooner.

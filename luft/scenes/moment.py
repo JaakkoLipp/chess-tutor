@@ -408,8 +408,24 @@ class Moment(Scene):
         """"I just take back." It is an answer, too, when her last question was what they could take back with."""
         return answers.takes_back(self.v, text, self.stage == "hint" and bool(answers.ASKS_BACK.search(self.asking)), self.stage == "hint" and self.level >= 2)
 
+    def _not_from_here(self, text: str) -> str:
+        """"Why not queen to g6?" It could go there from where it stands now, but the other move is taken back first."""
+        said = [m for m in words.read_moves(text, self.v.board, self.who) if m.whose != "foe"]
+        if len(said) != 1 or said[0].own_moves or not said[0].illegal:
+            return ""
+        again = self.after.copy(stack=False)
+        again.turn = self.who.you
+        if any(m.from_square == self.v.move.to_square for x in words.read_moves(text, again, self.who) for m in x.own_moves):
+            piece, home = chess.piece_name(self.v.board.piece_type_at(self.v.move.from_square)), chess.square_name(self.v.move.from_square)
+            return f"your {piece} starts from {home} again, and from there it cannot get to that square"
+        return said[0].illegal
+
     async def _wish(self, heard: Heard) -> bool:
         """The student wants something other than to answer."""
+        if heard.intent == "why_not" and not self._own_move(heard) and (why := self._not_from_here(heard.text)):
+            text = self.room.pick(compose.lines("illegal", why=why))
+            await self._tell("illegal", "hint", "", by_hand=True, now=self.scene_board, fallback=(text,), cues=[[CLEAR]], stage=self.stage)
+            return True
         match heard.intent:
             case "takeback" | "play_on":
                 await self.on_act(heard.intent, {})

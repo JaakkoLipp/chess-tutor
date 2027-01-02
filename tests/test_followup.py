@@ -1210,3 +1210,17 @@ async def test_what_cannot_be_stopped_is_not_asked_for(analyst):  # noqa: F811
     await d.say("the king takes my pawn on g5")
     said = _heard(d)
     assert "cannot do that any more" not in said and "can't do that any more" not in said, said
+
+
+async def test_a_move_that_is_not_possible_does_not_bring_the_hints_back(analyst):  # noqa: F811
+    """They had found it, asked "why not queen to g6?", and were asked once more what can take the queen."""
+    d = await _hinted(analyst, ("rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2", "d8g5"), 1)
+    await d.say("oh, his knight can take my queen on g5")
+    if d.room.top.stage == "split":
+        await d.say("no")
+    _heard(d)
+    await d.say("why not queen to g6?")
+    said = _heard(d)
+    assert d.room.top.stage == "retry" and "starts from d8" in said and "take" not in said, said
+    await d.say("why not queen to f6?")
+    assert d.room.top.name == "explore"
