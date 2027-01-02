@@ -88,9 +88,10 @@ async def _voice(scene: Scene, said: str) -> bool:
 
 # -- about her, and about what she has just said -------------------------------------------------------------------------------
 
+_MY_KING = _re(r"\b(?:is|how) (?:is )?my king (?:\w+ )?(?:safe|ok|okay|in danger|doing|all right)\b|\bhow safe is my king\b")
 _HOW_ARE = _re(r"\bhow (?:are|r) (?:you|u)(?: (?:doing|today|feeling|this \w+|maren))*\W*$|\bhow(?:'s| is) (?:it going|life|your day)\b|\bhow (?:do you do|are things)\b")
 _WHY_ASK = _re(r"\bwhy (?:do|are|would|did) you (?:always |keep )?(?:ask\w*|want(?:ing)? to know|care)\b|\bwhy (?:is that|does (?:it|that)) (?:important|matter)\b|\bwhat does (?:it|that) matter\b")
-_CONFUSED = _re(r"^\W*(?:sorry[, ]+|um+[, ]+|but |maren[, ]+)*(?:i (?:do not|don'?t|didn'?t|did not) (?:really |quite )?(?:understand|get|follow)(?: (?:you|it|that|this|the (?:question|hint|task)|your (?:question|hint)|what (?:you|that|this) (?:mean|means|meant|want|wants|said)))?|what (?:do|did) you mean(?: by (?:that|this))?|what (?:does|did) (?:that|this|it) mean"
+_CONFUSED = _re(r"^\W*(?:sorry[, ]+|um+[, ]+|but |maren[, ]+)*(?:(?:i (?:do not|don'?t|didn'?t|did not) (?:really |quite )?(?:understand|get|follow)(?: (?:you|it|that|this))?\W+)?(?:please )?(?:explain|say|put) (?:it|that|this)(?: to me)?(?: again)? (?:more )?(?:simpl\w+|easier|differently|slowly|in simpler words)(?: please)?|i (?:do not|don'?t|didn'?t|did not) (?:really |quite )?(?:understand|get|follow)(?: (?:you|it|that|this|the (?:question|hint|task)|your (?:question|hint)|what (?:you|that|this) (?:mean|means|meant|want|wants|said)))?|what (?:do|did) you mean(?: by (?:that|this))?|what (?:does|did) (?:that|this|it) mean"
                 r"|(?:can|could) you (?:please )?(?:explain|say|put|ask|phrase) (?:it|that|this|the question) (?:differently|again differently|in (?:other|simpler) words|another way|(?:more )?simply|more simple)|huh|rephrase(?: (?:it|that|the question))?(?: please)?|i'?m (?:confused|lost)|(?:that|this) (?:is|was) (?:confusing|unclear)|what question)\W*$")
 _AGAIN = _re(r"\b(?:say|ask) (?:that|it|this) (?:again|once more|one more time)\b|\brepeat (?:that|it|please|yourself|the question|the hint)\b|\bwhat did you (?:just )?(?:say|ask)\b|\bi (?:didn'?t|did not|couldn'?t) (?:hear|catch) (?:that|you|it|the question)\b|^\W*(?:pardon|come again|once more please|say again)\W*$")
 _LANGUAGE = _re(r"\b(?:speak|talk|understand|know|answer|reply)\b[^.?!]*\b(?:finnish|swedish|norwegian|danish|german|french|spanish|italian|portuguese|dutch|russian|polish|estonian|chinese|japanese|suomea|suomeksi|(?:an)?other languages?|my language)\b|\bpuhutko\b|\bsuomeksi\b")
@@ -287,6 +288,9 @@ async def _look(scene: Scene, said: str) -> bool:
     if scene.name == "moment" and scene.stage in ("ask", "probe", "split", "why") and not (lookup.OPENS.match(said) and lookup.INVERTED.search(said)):
         return False  # she has asked them something, and this may well be the answer
     board, names = scene.view().board, scene.names
+    if _MY_KING.search(said) and not board.is_check() and (king := board.king(names.you)) is not None:
+        await asked.say(scene, "looked", hearsay.king(board, king, names), cues=[ring((king,))])
+        return True
     found = lookup.look_up(said, board, names)
     if found is None:
         return await _statement(scene, said)
@@ -353,6 +357,7 @@ async def _rule(scene: Scene, said: str) -> bool:
         n = _POINTS[next(g for g in m.groups() if g).lower().replace("horse", "knight")]
         return await _say(scene, "piece_worth", "answer", n=n)
     entry = next(iter(glossary.find(said, 1)), None)
+    scene.room.explained = entry or scene.room.explained
     general = (m := _WHAT_IS.search(said)) and not _HERE.search(m["topic"])
     if entry and (entry.exact or general and not entry.more) and not words.read_squares(said):
         await asked.say(scene, "answer", scene.room.pick((entry.text, *entry.ways)))

@@ -3,6 +3,7 @@
 import json
 import random
 
+import chess
 import pytest
 from test_room import Desk, analyst  # noqa: F401
 
@@ -89,6 +90,33 @@ async def test_a_lesson_from_hello_to_homework(analyst):  # noqa: F811
     assert json.loads(row["steps"]) and homework.open_task(d.room.store)
     kept = [m["act"] for m in d.got if m["t"] == "tutor"]
     assert kept[-2:] == ["kept", "homework"]
+
+
+async def test_she_explains_before_she_asks_and_shows_their_own_move(analyst):  # noqa: F811
+    from luft.lessons import plan
+    from luft.tutor import compose
+
+    d = await _lesson(analyst, 3)
+    s, lesson = d.room.store, d.room.top
+    fen = "rnbqkb1r/p2ppnpp/2p5/1p6/8/1P1P1Q2/P1P2PPP/RNB1K1NR b KQkq - 0 7"
+    game = s.add("games", started=s.stamp(), foe="rosa", foe_rating=740, you="black", moves=[], start_fen=fen, result="lost")
+    s.add("mistakes", game=game, ply=0, at=s.stamp(), source="game", fen=fen, played="f7g5", reply="c1g5", idea="loose", kind="allowed", win_before=50, win_after=10, pieces=[["knight", "g5"]])
+    lesson.goal = plan.Goal("loose", *plan.GOALS["loose"], lesson.goal.why, False)
+    lesson.at, lesson.stage = 1, "choose"
+    await d.room.handle({"t": "act", "name": "choose", "args": {"own": False}})
+    await d.quiet()
+    said = [b["text"] for b in [m for m in d.got if m["t"] == "tutor"][-1]["beats"]]
+    assert "nothing of yours could take back" in said[0] and "against Rosa" in said[1] and "bishop takes your knight on g5" in said[2], said
+    assert lesson.stage == "ready" and d.room.top is lesson and lesson.view().you == chess.BLACK
+    await d.press("next")
+    assert d.room.top.name == "cards"
+    lesson.at, lesson.stage = 3, "words"
+    d.room.stack.pop()
+    await d.say("When in doubt, attack the queen.")
+    assert lesson.stage == "words" and d.acts[-1] == "own_words"
+    await d.say("When I move a piece I look what it was protecting.")
+    assert lesson.stage == "over"
+    assert set(plan.EXPLAIN) == set(plan.GOALS) and not any(compose._STOCK.search(t) for t in plan.EXPLAIN.values() if hasattr(compose, "_STOCK"))
 
 
 async def test_the_first_lesson_puts_what_she_saw_next_to_what_they_said(analyst):  # noqa: F811

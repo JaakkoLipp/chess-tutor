@@ -32,6 +32,22 @@ GOALS: dict[str, tuple[str, str]] = {
     "opening": ("the first ten moves", "Bring a new piece out with every move, and castle before you attack."),
     "endgame": ("kings and pawns when the board is nearly empty", "When the queens are gone, walk your king to the middle."),
 }
+# What she explains before the practice: what it is, why it matters, and how to look for it.
+EXPLAIN: dict[str, str] = {
+    "loose": "A piece is loose when nothing of yours could take back if it were taken. It can stand there for ten moves and nothing happens, and then one check attacks it as well. So before you let go of a piece, go round the others once: if this one is taken, what takes back?",
+    "fork": "A fork is one move that attacks two things at once. You have one move to answer it, so usually one of the two is lost. Look for it when two of your pieces have no protector, and whenever a check is possible.",
+    "pin": "A pinned piece stands between an attacker and something bigger behind it. When your king is behind it, it may not move at all. It still looks like a protector, so do not count it as one.",
+    "skewer": "In a skewer the bigger piece stands in front. It is attacked and has to step away, and then the one behind it is taken. Look for two of your big pieces on the same row, file or diagonal.",
+    "backrank": "Three pawns in front of the king look safe. But when a rook or a queen gives check along the last row, the king has no square to go to. So keep a rook at home, or move one of those pawns a step while there is time.",
+    "mate": "Mate means three things: the king cannot step away, nothing can be put in between, and nothing can take the attacker. So for every check ask those three questions, one after the other.",
+    "discovered": "Sometimes the piece that moves is not the one that attacks. It steps aside, and the one behind it has a free line. So when a piece moves, look also at what stood behind it.",
+    "threats": "Before you think about your own plan, ask two things about their last move. What does that piece attack now? And what did it protect before, that it does not protect any more?",
+    "calculation": "A line is finished when nobody has a check or a capture left, and not sooner. Go step by step: I play this, which checks and captures do they have, and what do I do then?",
+    "planning": "When there is nothing to take and nothing to save, make a piece better. Find the one that does the least, and look for a square where it attacks something. For a rook that is a file without pawns.",
+    "patience": "The first move you see is often good, and sometimes it is not. So keep your hand still for one question: if I play this, what can they take?",
+    "opening": "Three things to do in the first ten moves: put a pawn in the middle, bring out the knights and bishops, and castle. Every time you move the same piece twice, another one stays at home.",
+    "endgame": "With few pieces left, a king has much less to fear and becomes a strong piece. Bring it towards the middle early, and use it to help your own pawns forward.",
+}
 PRACTICE = {"threats": ("fork", "loose", "backrank"), "calculation": ("defender", "discovered", "mate"), "patience": ("loose", "fork", "mate"), "planning": ("quiet",), "opening": ("quiet", "loose")}  # skills without puzzles of their own
 
 
@@ -123,6 +139,12 @@ def last_time(store: Store, skill: str, rng: random.Random) -> str:
     seconds = round((m["ms"] or 0) / 1000)
     quick = f"the move took you {number(seconds)} second{'s' * (seconds > 1)}, and " if skill == "patience" and 1 <= seconds <= 8 else ""
     return f"The last time was {memory.when(m['at'], store.now())}, against {memory.foe_name(m['foe'], inside=True)}: {quick}{rng.choice(memory.happened(m['idea'], json.loads(m['pieces'])))}."
+
+
+def latest(store: Store, skill: str) -> dict | None:
+    """The latest mistake of theirs that shows what this is about."""
+    cost = _cost(store).get(skill)
+    return cost[max(cost)] if cost else None
 
 
 def materials(skill: str) -> tuple[str, ...]:

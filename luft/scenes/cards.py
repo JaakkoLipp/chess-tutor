@@ -256,7 +256,7 @@ class Cards(Scene):
         elif avoided := await self._avoided(before, v.move):
             facts, text = (avoided,), avoided.text
         else:
-            calm = task.source != "theme" and (there.id == "quiet" or there.gain < 1)
+            calm = task.source != "theme" and (there.id == "quiet" or there.gain < 1) and not (len(v.best) > 1 and v.best[0].win - v.best[1].win >= 8)  # one move was clearly better than all others: that is no quiet position
             facts = (Fact("quiet" if calm else "also", "verdict", self._pick(compose.LINES["quiet_solved" if calm else "as_good"]), 4, before.fen()),)
             text = facts[0].text
         if task.source == "own" and clean and task.card and task.card.get("foe"):

@@ -14,11 +14,15 @@ import re
 
 import chess
 
-from luft.board.model import Fact
+from luft.board import words
+from luft.board.facts import mistake_facts
+from luft.board.judge import judge
+from luft.board.model import Fact, Names
 from luft.lessons import homework, level, plan, positions, skills
-from luft.opponents.roster import REGULARS
+from luft.opponents.roster import EVERYONE, REGULARS
 from luft.scenes import talk
-from luft.scenes.base import Button, Scene, View
+from luft.scenes.base import CLEAR, Button, Scene, View, draw, place, play
+from luft.scenes.moment import LOOKED
 from luft.store import memory
 from luft.store.memory import number
 from luft.tutor import compose
@@ -76,6 +80,8 @@ class Lesson(Scene):
         self.results: list[dict] = []
         self.asked = 0
         self.sentence, self.question = "", ""  # what they took home last time, and what she asked about it
+        self.shown: chess.Board | None = None  # a position of theirs that she explains something with
+        self.again = False  # she has asked once more for a sentence that fits today
         self.told: str | None = None  # the skill they named when she asked how they usually lose
         self.how = False  # and whether they have told her that at all
         self.id = s.add("lessons", started=s.stamp(), number=self.number, goal=self.goal.skill if self.goal else None, why=self.goal.why.text if self.goal else None)
@@ -92,7 +98,7 @@ class Lesson(Scene):
         return self.at - (self.first and self.at > 2)
 
     def view(self) -> View:
-        return View(chess.Board(), chess.WHITE)
+        return View(self.shown, self.shown.turn) if self.shown else View(chess.Board(), chess.WHITE)
 
     def extra(self) -> dict:
         title = "The first lesson" if self.first else f"Lesson {self.number}"
@@ -162,6 +168,9 @@ class Lesson(Scene):
         await self._tell("recap", homework.check(s, task).text if task else "", self._line(self.question, quote=self.sentence.rstrip(".")), ask=True)
 
     async def _next(self, first: str = "", named: bool = False) -> None:
+        if not self.first and self.at == 2 and self.stage == "ready":  # it has been explained
+            self.shown = None
+            return await self._practice()
         self.at += 1
         await (self._first_step() if self.first else self._later_step(first, named))
 
@@ -169,7 +178,7 @@ class Lesson(Scene):
         if self.at == 1:
             await self._today(first, named)
         elif self.at == 2:
-            await self._practice()
+            await self._explain()
         elif self.at == 3:
             self.stage = "words"
             await self._tell("own_words", self._score(), self._line("own_words"))
@@ -223,8 +232,8 @@ class Lesson(Scene):
             for p in positions.themed(s, skill, 650 + 70 * i, 1):
                 out.append(Task(p["fen"], "theme", skill, ref=p["id"], rating=p["rating"]))
         calm = [Task(p["fen"], "quiet", "quiet", ref=p["id"], rating=p["rating"]) for p in positions.quiet(s, 850, 2)]
-        for place, task in zip((2, 5), calm, strict=False):
-            out.insert(place, task)
+        for at, task in zip((2, 5), calm, strict=False):
+            out.insert(at, task)
         return out
 
     def _own(self) -> list[dict]:
@@ -232,6 +241,25 @@ class Lesson(Scene):
         ideas = plan.materials(self.goal.skill)
         rows = self.room.store.rows("select c.*, m.game, m.at, m.played, m.reply, m.kind, g.foe, g.you from cards c join mistakes m on m.id = c.mistake left join games g on g.id = m.game order by c.due limit 60")
         return [r for r in rows if skills.of(r["idea"]) in {skills.of(i) for i in ideas} | {self.goal.skill}][:2]
+
+    async def _explain(self) -> None:
+        """What today is about, in plain words, and where it happened to them: their own move and the answer to it, on the board."""
+        room, self.stage = self.room, "ready"
+        beats, cues, facts = [plan.EXPLAIN[self.goal.skill]], [[CLEAR]], ()
+        if (m := plan.latest(room.store, self.goal.skill)) and m["foe"] in EVERYONE:
+            board, foe = chess.Board(m["fen"]), EVERYONE[m["foe"]]
+            names = Names(board.turn, foe.name, foe.he, foe.him, foe.his)
+            v = await judge(room.analyst, board, chess.Move.from_uci(m["played"]))
+            blow = next((f for f in mistake_facts(v, names) if f.id == "answer"), None)
+            if v.is_mistake and v.kind == "allowed" and blow and v.idea.id != "quiet":
+                after = board.copy(stack=False)
+                after.push(v.move)
+                self.shown, facts = board, (blow,)
+                own = words.say(board, v.move)
+                beats += [self._line("here_is_yours", when=memory.when(m["at"], room.store.now()), foe=memory.foe_name(m["foe"], inside=True), move=own), blow.text]
+                cues += [[place(board, "game"), {"do": "wait", "ms": 900}, play(board, v.move)], [play(after, v.reply.moves[0]), *draw((blow,))]]
+        await room.tell(Brief(act="explain", job="", by_hand=True, facts=facts, fallback=("\n".join([*beats, self._line("explained")]),)), cues=[*cues, []])
+        await room.show()
 
     async def _practice(self) -> None:
         from luft.scenes import cards as scene
@@ -371,6 +399,11 @@ class Lesson(Scene):
     async def _own_words(self, heard: Heard) -> None:
         s, text = self.room.store, heard.text
         own = heard.intent not in ("no_idea", "tell_me", "hint", "question") and len(text.split()) >= 4
+        if own and not (self.goal.skill in skills.all_named(text) or compose.lasting(text, LOOKED) and not talk.joking(heard)):  # "When in doubt, attack the queen." That is not what today was about
+            if not self.again:
+                self.again = True
+                return await self._tell("own_words", self._line("not_from_today", what=self.goal.what), ask=True)
+            own = False
         line = text if own else self.goal.habit
         s.add("notes", at=s.stamp(), kind="takeaway", text=line, source=f"lesson {self.number}")
         s.set("lessons", self.id, takeaway=line, own_words=int(own))

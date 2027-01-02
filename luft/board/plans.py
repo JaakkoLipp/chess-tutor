@@ -263,7 +263,7 @@ def _free_road_foe(look: _Look) -> Iterator[Reason]:
         return
     who, who_proof = look.starts
     yield Reason(
-        "their_free_pawn", 0.9, (f"{n.foe} can push a pawn that none of your pawns can stop any more.", f"It is about {look.doer}.", who),
+        "their_free_pawn", 0.9, (f"{n.foe} can push a pawn that your pawns can no longer stop.", f"It is about {look.doer}.", who),
         (("Where is the road to the last row open?", "Who has the shortest way to the last row?", "What could still be done to hold it up?", "Which of your pieces is close enough to stop it?"),
          (f"What stands in front of {look.doer}?", f"How many steps does {look.doer} need?", "Which of your pieces can get in front of it, and how fast?", "Can your king still catch it?"), look.ask_doer()),
         why=f"None of your pawns can stop it, and it has {words.number(left)} step{'s' if left > 1 else ''} to go.",
@@ -367,7 +367,7 @@ def _from_their_aim(look: _Look, s: chess.Square, two: Step) -> tuple[Step, Step
     that = "a pawn" if kind == "pawn" else f"{whose} {kind}"
     proof = [["after", [look.v.move.uci()], "attacks", chess.square_name(to), chess.square_name(t)]]
     if t == m.to_square:  # it could have been taken
-        return Step("Your move only gets ready to take something. You could have taken it at once.", ("Which captures did you have before you moved? Go through them one by one.", "Look at your captures first. Which ones were there?"), [*proof, ["legal", m.uci()]]), two
+        return Step("Your move only gets ready to take something. You could have taken it at once.", ("Go through your captures one by one, as they were before you moved. Which of them wins something?", "Look at your captures first. Which ones were there?"), [*proof, ["legal", m.uci()]]), two
     if t == s:
         return (Step(f"Attacking {that} was a good aim. Another of your pieces does it better.", (f"Your move attacks {that}. What else of yours could have attacked it?", f"You went for {that}. Which of your other pieces could do that?",
                                                                                              f"There is another way to attack {that}. Which one?", f"Who else of yours could go for {that}?"), proof), _way_there(look, s, words.piece_at(b, s, n)))
@@ -477,7 +477,7 @@ def _free_road(look: _Look) -> Iterator[Reason]:
     was, was_proof = look.was
     it = look.mine(look.before, m.from_square)
     yield Reason(
-        "free_pawn", 1.1, (f"You have a pawn that none of {n.owner(look.foe)} pawns can stop any more, and this move leaves it standing.", f"It is about {it}.", was),
+        "free_pawn", 1.1, (f"You have a pawn that {n.owner(look.foe)} pawns can no longer stop, and this move leaves it standing.", f"It is about {it}.", was),
         (("Where is the road to the last row open?", "Who has the shortest way to the last row?", f"What does {n.foe} have to stop at all costs?", "Which of your pieces gets stronger with every step?"),
          (f"What stands in the way of {it}?", f"How many steps does {it} need?", f"Which of {n.owner(look.foe)} pieces can still stop it?", f"What happens if {it} just walks?"), look.ask_mine()),
         better=f"None of {n.owner(look.foe)} pawns can stop it, and it has {words.number(left)} step{'s' if left > 1 else ''} to go." if left else "", rings=(m.from_square,),

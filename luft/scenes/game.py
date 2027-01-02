@@ -11,6 +11,7 @@ import time
 import chess
 
 from luft.board import lookup, overlay, words
+from luft.board.facts import aloud
 from luft.board.judge import judge
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.board.motifs import exchange, material
@@ -456,8 +457,15 @@ class Game(Scene):
 
     def rephrase(self) -> str:
         last = self.room.store.last_act()
+        if last == "answer" and (told := self.room.explained):  # a rule or an idea she has explained
+            other = [t for t in (*told.more, *told.ways) if t not in self.room.store.recent(n=3)]
+            return self.room.pick(other) if other else ""
         if self.result:
             return ""
+        if last in ("think", "threat") and self.pointed and self.asked and self.asked[0] == self.board.fen():  # where to look, asked another way
+            ways = aloud(self.pointed) if self.pointed.reveals >= 2 else [f"{self.pointed.text} {q}" for q in self.pointed.data["ask"]]
+            before = self.room.store.recent(n=1)[0]
+            return f"{asked.line(self, 'in_other_words')} {self.room.pick([w for w in ways if w not in before] or ways)}"
         return asked.line(self, "aloud_again" if last == "aloud" else "ask_precisely")
 
     def _aloud(self, heard) -> bool:

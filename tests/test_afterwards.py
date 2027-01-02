@@ -419,3 +419,36 @@ def test_a_move_is_not_named_twice_in_one_breath():
     for seed in range(8):
         text = compose.same_way(past, random.Random(seed), first="that move")
         assert "hat move" in text
+
+
+async def test_plain_questions_get_plain_answers(analyst):
+    """What a strict coach asked her, and got no answer to."""
+    from luft.scenes.explore import Explore
+
+    d = await _in_game(analyst, "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
+    await d.say("Just tell me the best move please.")
+    assert any(d.written.startswith(x) for x in compose.LINES["no_move_from_me"]), d.written
+    await d.say("is my king safe?")
+    assert "still stands in the middle" in d.written
+    await d.say("why is castling good?")
+    assert "In the middle" in d.written
+    await d.say("I don't understand, explain it simpler")
+    assert "castling brings a rook" in d.written
+    await asked.standing(d.room.top, d.room.top.view().board)
+    await d.say("why not d3?")
+    assert isinstance(d.room.top, Explore) and d.acts[-1] == "explore"
+
+
+async def test_who_gives_up_on_themselves_has_not_resigned(analyst):
+    d = await _in_game(analyst, "r1b1k2r/pppp1ppp/8/4P3/1b6/2N5/PPP2PPP/R1BQKB1R b KQkq - 0 8", "black")
+    await d.say("I give up, I am just not made for chess")
+    assert not d.room.top.result
+    await d.say("I resign")
+    assert d.room.top.result or d.room.top.name != "game"
+
+
+async def test_a_pawn_that_falls_later_is_no_reason(analyst):
+    """4...d6 is a good move. She once explained it with a pawn that fell four moves later, and then it came back."""
+    board = chess.Board("r1bqkb1r/pppp1ppp/2n2n2/1B2pQ2/4P3/8/PPPP1PPP/RNB1K1NR b KQkq - 5 4")
+    v = await judge(analyst, board, chess.Move.from_uci("d7d6"))
+    assert v.idea.id == "quiet" or v.kind == "missed" or v.idea.ply == 0

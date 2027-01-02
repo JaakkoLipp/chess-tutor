@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import chess
 
 from luft.board import lookup, words
-from luft.board.facts import aloud, nothing_free, position_facts, purpose, threat_facts
+from luft.board.facts import aloud, nothing_free, point, position_facts, purpose, threat_facts
 from luft.board.judge import follow, judge, standing_threat
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.board.motifs import exchange, find_idea
@@ -234,15 +234,19 @@ async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], 
         blow = next(f for f in steps if f.reveals == 4)
         return await say(scene, act, f"{line(scene, tells)} {blow.text}", (blow,), draw((blow,)))
     fact = next(f for f in steps if f.reveals == min(level, 3))
+    scene.pointed = fact
     text = f"{lead or line(scene, opens)} {scene.room.first_hint(fact, scene.room.pick(fact.data['ask']))}" if level == 1 else f"{lead} {scene.room.pick(aloud(fact))}"
     await say(scene, act, text.strip(), (fact,), draw((fact,)) if level >= 2 else [])
+
+
+BEST_MOVE = re.compile(r"\b(?:best|right|correct|good) (?:move|one)\b|\bwhat (?:should|do|must|would) (?:i|you) (?:play|move|do)\b|\bwhich (?:move|piece) (?:should|do|would) (?:i|you)\b|\btell me (?:the|a|what|which)\b", re.I)
 
 
 async def think(scene: Scene, board: chess.Board, text: str = "") -> None:
     """"Help me think." What matters most here, as a question: something to find, something to stop, or a piece without a job.
     No move is ever suggested. `text`: who asks for a plan hears that something else comes before it."""
     room, names = scene.room, scene.names
-    lead = line(scene, "before_a_plan") if re.search(r"\bplans?\b|\baim for\b", text, re.I) else ""
+    lead = line(scene, "before_a_plan") if re.search(r"\bplans?\b|\baim for\b", text, re.I) else line(scene, "no_move_from_me") if BEST_MOVE.search(text) else ""
     lines = await room.analyst.lines(board, 3)
     if len(lines) > 1 and lines[0].win - lines[1].win >= THREAT:
         first = await follow(room.analyst, board, lines[0])
@@ -258,7 +262,7 @@ async def think(scene: Scene, board: chess.Board, text: str = "") -> None:
     scene.asked = board.fen(), level
     options = _nothing_on(board, names)
     text, rings = options[level % len(options)]
-    await say(scene, "think", text if "?" in text and "{" not in text else line(scene, text), (), [{"do": "ring", "squares": [chess.square_name(s) for s in rings], "tone": "you"}] if rings else [])
+    await say(scene, "think", f"{lead} {text if '?' in text and '{' not in text else line(scene, text)}".strip(), (), [{"do": "ring", "squares": [chess.square_name(s) for s in rings], "tone": "you"}] if rings else [])
 
 
 def _nothing_on(board: chess.Board, names: Names) -> list[tuple[str, list[chess.Square]]]:
@@ -271,12 +275,21 @@ def _nothing_on(board: chess.Board, names: Names) -> list[tuple[str, list[chess.
     if at_home and board.fullmove_number <= 15:
         who = [f"your {chess.piece_name(board.piece_type_at(s))} on {chess.square_name(s)}" for s in at_home]
         out.append((f"Still at home: {words.join(who)}. {'Where should it go?' if len(who) == 1 else 'Which of them do you bring out next, and where to?'}", at_home))
+    if not board.queens and max(sum(len(board.pieces(k, c)) for k in (chess.KNIGHT, chess.BISHOP, chess.ROOK)) for c in chess.COLORS) <= 2:
+        out.append(("think_endgame", [king]))
     if board.has_castling_rights(you) and board.queens and board.fullmove_number >= 4:
         out.append(("think_king", [king]))
     idle = [r for r in board.pieces(chess.ROOK, you) if any(board.piece_type_at(q) == chess.PAWN and board.color_at(q) == you for q in chess.SquareSet(chess.BB_FILES[chess.square_file(r)]))]
     if idle and board.fullmove_number >= 8 and any(not board.pawns & f for f in chess.BB_FILES):
         out.append(("think_file", idle))
-    return [*out, ("think_last", []), ("think_lazy", []), ("think_two", [])]
+    if board.move_stack:
+        was = board.copy()
+        last = was.pop()
+        if aim := point(was, last, names):  # what the move they have just seen is after, in so many words
+            out.insert(0, (f"{aim.text} What do you do about it?", [s for _, s in aim.arrows[:1]]))
+        else:
+            out.append(("think_last", []))
+    return [*out, ("think_lazy", []), ("think_two", [])]
 
 
 # -- how am I doing? -------------------------------------------------------------------------------------------------------

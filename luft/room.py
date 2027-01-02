@@ -36,6 +36,8 @@ Send = Callable[[dict], Awaitable[None]]
 
 DEFAULTS = {"name": "", "voice": True, "pace": 1.0, "interrupts": "some", "overlays": "auto", "theme": "auto", "sounds": 0.6}
 
+_WHY_NOT = re.compile(r"^\W*(?:(?:and|but|so|ok|okay|hm+)\W+)*(?:why (?:not|can'?t i|couldn'?t i)|what if i|what about)\b", re.I)
+
 
 class Room:
     def __init__(self, store: Store, analyst: Analyst, people: People, llm: LLM, voice=None, seed: int | None = None):
@@ -50,6 +52,7 @@ class Room:
         self.mood, self.face, self.busy = "calm", "calm", False
         self.recalled: set[int | None] = set()  # the games in which she has already brought up an old mistake
         self.played_out: set[tuple[str, str]] = set()  # ideas she has shown to fail: (position, move)
+        self.explained = None  # the glossary entry she read out last
         self.picked: list[str] = []  # lines chosen for what she says next
         self.aside = ""  # a word to the person that goes before whatever comes next
         self.asides: set[tuple[str, int]] = set()  # which of them there have been in this game
@@ -307,6 +310,8 @@ class Room:
         await self.look("listening", True)
         heard = await listen(self.llm, text, context)
         heard.mentions = words.moves_in(text, boards, self.top.names)
+        if heard.intent not in ("why_not", "takeback") and _WHY_NOT.match(text) and any(m.own_moves for m in heard.mentions):
+            heard.intent = "why_not"
         here = [b for b in (tried, *boards) if b]
         heard.hearsay = hearsay.weigh(text, [*here, *hearsay.ahead(here, heard.mentions)], self.top.names, next(iter(self.store.recent(n=1)), ""))
         if heard.mood in ("frustrated", "tired", "amused", "unsure"):

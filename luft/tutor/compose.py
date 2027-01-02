@@ -579,6 +579,22 @@ LINES: dict[str, tuple[str, ...]] = {
         "~Keep that sentence. I have.",
         "~That is worth more coming from you than from me.",
     ),
+    "not_from_today": (
+        "That one is not what we worked on. Today it was {what}. Once more: before you move, what do you look at from now on?",
+        "I do not think the positions showed us that. They were about {what}. What do you want to check before your next move?",
+    ),
+    "here_is_yours": (
+        "Here is one of yours, {when}, against {foe}. You played {move}.",
+        "This was you, {when}, against {foe}. You played {move}.",
+    ),
+    "explained": ("Now you. Ready?", "Shall we try it?", "Now a few positions. Ready?"),
+    "no_move_from_me": (
+        "I will not pick your move for you, but I can tell you where to look.",
+        "The move is yours to find. I will show you where to look.",
+        "No move from me while you are playing. But here is where I would look.",
+    ),
+    "in_other_words": ("In other words:", "Put differently:", "Another way to say it:"),
+    "his_last": ("{What} What do you do about it?", "{What} Does your next move have to deal with that?"),
     "own_sentence": (
         "Then that is your sentence.",
         "That one goes home with you.",
@@ -1112,6 +1128,10 @@ LINES: dict[str, tuple[str, ...]] = {
         "Your rooks stand behind their own pawns. Is there a better place for one of them?",
     ),
     "think_last": ("What does {foe} want with that last move?", "What has changed on the board since your last move?", "What did {his} last move stop protecting?", "If {foe} could move twice in a row, what would {he} do?"),
+    "think_endgame": (
+        "With so few pieces left your king can fight, too. Where could it go to attack a pawn of {his} or to help one of yours?",
+        "Few pieces are left, so the pawns decide. Which of yours could still get through, and can your king help it?",
+    ),
     "think_lazy": (
         "Which of your pieces does the least at the moment?",
         "Which of your pieces have you not touched for a long time?",
@@ -1445,7 +1465,7 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "quiet_solved": (
         "There was no trick here.",
-        "There was nothing to win in this one, and you did not invent anything.",
+        "Nothing could be won by force here, and you did not invent anything.",
         "This one was quiet. A sound move is all it wanted.",
         "No trick in this one, and your move is fine.",
         "Nothing to win here. Your move keeps everything in order.",
@@ -2271,6 +2291,7 @@ WALKS_PAST = (
 )
 
 # The same when it is no small thing that they leave lying there.
+WALKS_PAST_BEHIND = ("You are worse after it. You would be less so with something better.", "{Foe} stands better then. There was a better move for you.", "After that {foe} is clearly better. Something else gives you more.")
 WALKS_PAST_A_LOT = (
     "That one lets a big chance go by.",
     "You leave something big lying on the board with that.",
@@ -2282,7 +2303,7 @@ STANDS_BETTER = ("After that {foe} stands better.", "And {foe} is the one who st
 def walks_past(pick, v, foe: str) -> str:
     """An honest word about a move that misses something: whether that is a small thing or a big one, and who stands better then."""
     if v.drop < 20:
-        return pick(WALKS_PAST)
+        return pick(filled(WALKS_PAST_BEHIND, foe=foe)) if v.win_after < 30 else pick(WALKS_PAST)
     return f"{pick(WALKS_PAST_A_LOT)} {pick(filled(STANDS_BETTER, foe=foe))}" if v.win_after < 40 else pick(WALKS_PAST_A_LOT)
 
 

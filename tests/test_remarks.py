@@ -66,6 +66,12 @@ async def test_what_is_no_remark(analyst, where, text):
     assert not await remarks.answer(d.room.top, text), d.last
 
 
+def _had_a_lesson(d):
+    """Before the first lesson she offers that, whatever they name."""
+    s = d.room.store
+    s.add("lessons", number=1, started=s.stamp(days=-1), ended=s.stamp(days=-1))
+
+
 @pytest.mark.parametrize("where,talk", [
     ("playing", [("my plan is to attack the king", "with_whom"), ("with the queen and the bishop", "and_meanwhile"), ("he castles i guess", "then_decide")]),
     ("playing", [("do you think he saw it?", "assume_so"), ("he blocks it", "if_it_is_stopped")]),
@@ -79,6 +85,8 @@ async def test_what_is_no_remark(analyst, where, text):
 ])
 async def test_she_remembers_what_she_has_asked(analyst, where, talk):
     d = await _at(analyst, where)
+    if ("i hung my rook", "weakness") in talk:
+        _had_a_lesson(d)
     for text, act in talk:
         await d.say(text)
         assert d.acts[-1] == act, (text, d.last)
@@ -239,5 +247,6 @@ async def test_what_they_confess_leads_to_the_game_it_was_in(analyst):
 
 async def test_a_habit_they_name_is_worked_on(analyst):
     d = await _at(analyst, "lobby")
+    _had_a_lesson(d)
     await d.say("i always forget to look at his move")
     assert d.acts[-1] == "weakness" and "what the other side wants" in d.last

@@ -227,6 +227,7 @@ async def test_her_voice_and_when_she_speaks(analyst):  # noqa: F811
                                         ("i'm really bad at endgames", "endgame"), ("I often miss threats", "threats")])
 async def test_a_weakness_they_name_becomes_the_plan(analyst, text, skill):  # noqa: F811
     d = Desk(analyst)
+    d.room.store.add("lessons", number=1, started=d.room.store.stamp(days=-1), ended=d.room.store.stamp(days=-1))  # before the first lesson she offers that
     await d.room.push(Lobby(d.room))
     await d.say(text)
     assert d.room.offer == ("start_cards", {"skill": skill})

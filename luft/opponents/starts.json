@@ -91,11 +91,9 @@
   "r1bqkbnr/1pp2ppp/p1n1p3/1B1p4/3PP3/2N5/PPP2PPP/R1BQK1NR w KQkq - 0 5",
   "r5k1/pp4pp/2p1p1q1/4n3/3bP2B/2Q4P/P1P2PP1/R4RK1 w - - 3 19",
   "R4B2/5p1p/4b1k1/6p1/P2n4/7P/2r3PK/4R3 w - - 0 31",
-  "r3kbnr/pp1n1pp1/1q2p2p/3pP3/3P1P2/1Pp1BN1P/P1PQ2P1/RN2K2R w KQkq - 0 12",
   "r2qkb1r/pp3ppp/n1p1p1b1/4P3/2P5/2Q1N1P1/PP2PP1P/R1B1KB1R w KQkq - 5 13",
   "r1b1kb1r/ppp1qppp/2np1n2/8/3Q4/BP2P3/P1P2PPP/RN2KBNR w KQkq - 0 6",
   "rnbq2Q1/pppkbp1p/6pB/3p4/3PP3/8/PPP2PPP/RN2KBNR b KQ - 0 9",
-  "2k3r1/ppp2n2/4p3/3p1p2/3P1N1P/2P1P1r1/PP2KQP1/8 w - - 1 33",
   "rnb1kbnr/pp1ppppp/8/8/3p1B2/4P3/PqPN1PPP/R2QKBNR w KQkq - 0 5",
   "rn1qkb1r/ppp2ppp/3p1n2/4p3/4P1b1/2NB1N2/PPPP1PPP/R1BQK2R w KQkq - 2 5"
  ],
@@ -107,7 +105,6 @@
   "r1bqk2r/ppp2ppp/4pn2/8/1bPn4/2N2N2/P2BPPPP/R2QKB1R w KQkq - 0 8",
   "r1bqkb1r/ppp2ppp/2n2n2/4p3/3pP3/P2P1N2/1PP1NPPP/R1BQKB1R w KQkq - 1 8",
   "r1bqk2r/pp3ppp/2np1n2/2b1p3/2B2B2/2N1PN2/PPP2PPP/R2QK2R w KQkq - 0 8",
-  "rnbqk2r/pppp1ppp/5n2/2b5/3NP3/2PB4/PP3PPP/RNBQ1RK1 b kq - 2 8",
   "r1bq1rk1/ppp2ppp/2n2n2/8/2NPp3/P3P1P1/1P2NPBP/R2QK2R b KQ - 0 10"
  ]
 }

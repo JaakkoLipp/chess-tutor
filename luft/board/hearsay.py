@@ -353,6 +353,17 @@ def _can_get(board: chess.Board, side: chess.Color, kind: chess.PieceType, squar
 _SAFE = re.compile(r"^(?:is |so )?your (king|queen|rook|bishop|knight|pawn)(?: on ([a-h][1-8]))?(?: (?:is|really|still|now|completely))* (safe|ok|okay|in danger|hanging|loose)$", re.I)
 
 
+def king(b: chess.Board, square: chess.Square, names: Names) -> str:
+    """How a king stands: in the middle or not, and how many pawns it has in front of it. No promise that it is safe."""
+    you, file = names.you, chess.square_file(square)
+    if b.has_castling_rights(you):
+        return "No check at the moment, but your king still stands in the middle, where it is easiest to attack. It is safer once you have castled."
+    ahead = chess.square_rank(square) + (1 if you else -1)
+    front = sum(b.piece_at(chess.square(f, rank)) == chess.Piece(chess.PAWN, you) for f in range(max(0, file - 1), min(7, file + 1) + 1) for rank in (ahead, ahead + (1 if you else -1)) if 0 <= rank <= 7)
+    pawns = "no pawn" if not front else "one pawn" if front == 1 else f"{words.number(front)} pawns"
+    return f"No check at the moment. Your king has {pawns} of its own close in front of it" + (", and that is a good wall." if front >= 3 else ", and that is not much.") + f" Before each move, go through the checks {names.foe} can give."
+
+
 def _safe(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
     """"Is my bishop safe?" The answer is who looks at it and who protects it, and not a promise."""
     m = _SAFE.match(said)
@@ -364,6 +375,8 @@ def _safe(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | N
         squares = [s for s in squares if b.is_attacked_by(not names.you, s)] if len(squares) > 1 else squares  # nobody worries about the other one
         if len(squares) != 1:
             continue
+        if kind == chess.KING and not b.is_check():
+            return Hearsay(_sentence(said), True, king(b, squares[0], names), False, False, True, b)
         bad, good = in_danger(b, squares[0], names), safe_because(b, squares[0], names)
         if found := bad or good:
             return Hearsay(_sentence(said), (m.group(3).lower() in ("safe", "ok", "okay")) == (bad is None), found.text, bool(_ASKS.match(said)), False, True, b)

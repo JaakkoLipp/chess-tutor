@@ -39,6 +39,7 @@ class Scene:
     heading = ""  # what the conversation is called when somebody reads it later
 
     on_board = True  # is there a position that a question can be about?
+    pointed: Fact | None = None  # the hint she gave them then
     asked: tuple[str, int] | None = None  # the position in which they last asked for the threat, and how far she went
 
     def __init__(self, room: Room):

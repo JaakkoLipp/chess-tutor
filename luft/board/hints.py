@@ -92,6 +92,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "!alone cheaper|Look for a place where something small attacks something bigger. Where is that?",
         "!alone cheaper lost|For each of your pieces: what is the cheapest thing that attacks it? Where is that cheaper than your piece?",
         "!alone outnumbered|On each square where something can be taken, count the attackers and the protectors. Where are there more attackers?",
+        "!alone !cheaper !outnumbered|Look at every square where something can be taken and taken back. On which one does {V} come out behind?",
         "!alone !cheaper !outnumbered|Play each capture through to the end: one takes, the other takes back. Which one ends badly for {V}?",
         "!now|Think one move further than usual: what could {H} do first, so that something can be taken after it?",
         "held !pawn|Which of {Vs} pieces has only one protector, and what happens if that protector has to leave?",
@@ -112,6 +113,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
         "now|Look along the rows, files and diagonals. Which two of {Vs} pieces stand on one line, one behind the other?",
         "king check|Look at every check {H} can give. When the king steps aside, what stands behind it?",
         "king !now|Where could {Vs} king be driven to, and what would stand behind it then?",
+        "king !now|Look at the checks {H} can give, and at where {Vs} king goes after each of them. When does something stand behind it on the same line?",
         "!king|Which of {Vs} big pieces could be attacked along a line, and what stands behind it?",
     ),
     "backrank": (
@@ -131,7 +133,7 @@ IDEA_ASK: dict[str, tuple[str, ...]] = {
     ),
     "trapped": (
         "For each of {Vs} pieces: if something cheap attacked it, where could it go? Which one has no good answer?",
-        "Which of {Vs} pieces has the fewest safe squares? Count them for the big pieces first.",
+        "Count the safe squares of {Vs} big pieces. Which one has the fewest?",
     ),
     "defender": (
         "taken|Which of {Vs} pieces is the only protector of something, and can {H} take that protector?",
@@ -420,7 +422,7 @@ WHO_HIDDEN_BREATH: tuple[str, ...] = (
     "one_taker beside|The piece that takes on {sq} stands on a square right beside it. What is it?",
     "one_taker beside|Look only at the squares around {sq}. Which of {Hs} pieces stands there and can take?",
     "!one_taker|{N_takers} of {Hs} pieces can take on {sq}. Which ones are they?",
-    "!one_taker|{N_takers} of {Hs} pieces can take on {sq}. Name them, and then say which one you would use.",
+    "!one_taker|{N_takers} of {Hs} pieces can take on {sq}. Name them. Which one would you use first if you were {him}?",
 )
 WHO_QUIET: tuple[str, ...] = ("It was a move with {better_piece}.", "{Better_piece} could have done more.", "I was thinking of {better_piece}.", "The piece for it was {better_piece}.", "The better move belonged to {better_piece}.", "Look at {better_piece}.")
 WHO_QUIET_ASK: tuple[str, ...] = (

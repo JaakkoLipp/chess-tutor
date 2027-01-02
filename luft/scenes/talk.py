@@ -103,7 +103,7 @@ async def reply(scene: Scene, heard: Heard) -> None:
         text, cues = weighed(scene, heard.hearsay)
         await room.tell(Brief(act="weighed", job="", by_hand=True, fallback=(text,), **base), cues=[[CLEAR, *cues]] if cues else [[]])
         return await room.show()
-    if scene.on_board and room.store.last_act() == "standing" and asked.WHY.search(heard.text):  # "why is that better?"
+    if scene.on_board and room.store.last_act() == "standing" and heard.intent != "why_not" and asked.WHY.search(heard.text):  # "why is that better?"
         return await asked.standing(scene, board)
     if heard.intent in ("question", "why_not") and scene.on_board and _LATER.search(heard.text) and not any(m.own_moves or m.foe_moves for m in heard.mentions) and not glossary.find(heard.text):
         from luft.scenes.explore import (
@@ -134,7 +134,7 @@ async def reply(scene: Scene, heard: Heard) -> None:
             if not entries and heard.intent == "question" and (near := await glossary.nearest(room.llm, heard.text)):
                 entries = [near]
             if entries:  # word for word: half a rule is a wrong one
-                e = entries[0]
+                e = room.explained = entries[0]
                 await room.tell(Brief(act="answer", job="", by_hand=True, facts=(Fact(e.id, "general", e.text),), fallback=(e.text, *e.more, *e.ways), **base))
                 return await room.show()
             known, secret = scene.held_back()
