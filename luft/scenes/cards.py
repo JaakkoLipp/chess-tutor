@@ -86,6 +86,11 @@ def _names(you: chess.Color, foe: str | None) -> Names:
     return Names(you, p.name, p.he, p.him, p.his) if p else Names.colours(you)
 
 
+_MY_MOVE = re.compile(r"\b(?:wrong|bad) (?:with|about) (?:my|mine|it|that)\b|\bwhy (?:is|was|isn't|wasn't) (?:my|mine)\b|\bwhat about my\b", re.I)
+_HOW_TO_SEE = re.compile(r"\bhow (?:could|can|should|do|would|am|was) i\b.{0,20}\b(?:seen?|known?|spot|spotted|find|found|notice|noticed|see)\b|\bwhat (?:should|must|do|could) i (?:have )?(?:look|looked|check|checked)\b", re.I)
+_HABIT = {"trapped": "threats", "defender": "loose", "promotion": "endgame", "quiet": "planning"}
+
+
 class Cards(Scene):
     name = "cards"
     offered = False  # that they may try one again
@@ -171,7 +176,7 @@ class Cards(Scene):
         self.board = chess.Board(self.task.fen)
         self.wrong = self.hints = self.level = self.ms = 0
         self.done, self.facts, self.found = False, [], []
-        self.slipped = None
+        self.slipped = self.fell = self.miss = None
         self._clear()
         await self.room.show()
         self.room.spawn(self.room.analyst.lines(self.board.copy(), 3))
@@ -255,6 +260,8 @@ class Cards(Scene):
                 text += "\n" + self._pick(compose.LINES[f"named_{name}"])
         elif avoided := await self._avoided(before, v.move):
             facts, text = (avoided,), avoided.text
+        elif does := point(before, v.move, self.names):  # no trick, but a move that wants something
+            facts, text = (does,), does.text
         else:
             calm = task.source != "theme" and (there.id == "quiet" or there.gain < 1) and not (len(v.best) > 1 and v.best[0].win - v.best[1].win >= 8)  # one move was clearly better than all others: that is no quiet position
             facts = (Fact("quiet" if calm else "also", "verdict", self._pick(compose.LINES["quiet_solved" if calm else "as_good"]), 4, before.fen()),)
@@ -284,7 +291,7 @@ class Cards(Scene):
 
     async def _avoided(self, before: chess.Board, move: chess.Move) -> Fact | None:
         """There was nothing to win, but there was something to walk into."""
-        trap = chess.Move.from_uci(self.task.avoid) if self.task.avoid else None
+        trap = self.fell or (chess.Move.from_uci(self.task.avoid) if self.task.avoid else None)
         if trap in (None, move) or not (v := await judge(self.room.analyst, before, trap)).is_mistake:
             return None
         that = words.say(before, trap)
@@ -317,7 +324,7 @@ class Cards(Scene):
     async def _noted(self, v: Verdict, after: chess.Board) -> None:
         """In the first lesson a miss is just information. Say what happens then, or what was there, and go on."""
         self._record(False, None)
-        self.done, self.mine = True, v.move
+        self.done, self.mine, self.miss = True, v.move, v
         best = await self._told(self.board, v.best[0])
         there = find_idea(self.board, best)
         if v.kind == "allowed" and v.reply.moves and (self.calm or there.id == "quiet" or there.gain < 1):  # where there was something to find, that is what they want to know
@@ -476,6 +483,11 @@ class Cards(Scene):
                     await asked.say(self, "it_can", asked.line(self, "it_can"))
                 return await self.room.push(Explore(self.room, board, move, self.names))
         said = text.replace("\u2019", "'")
+        if self.miss and _MY_MOVE.search(said):
+            return await self.room.push(Explore(self.room, boards[0], self.miss.move, self.names))
+        if _HOW_TO_SEE.search(said):
+            idea = self.miss.idea.id if self.miss else self.found[0] if self.found else find_idea(boards[0], (await self.room.analyst.lines(boards[0], 1))[0]).id
+            return await asked.say(self, "how_to_see", asked.line(self, "how_to_see", habit=plan.GOALS[_HABIT.get(idea, idea if idea in plan.GOALS else "calculation")][1]))
         if self.told and _ONCE_MORE.search(said) and not _RIGHT_ONE.search(said):
             await self.room.tell(self.told[0], cues=self.told[1])
             return await self.room.show()
@@ -493,7 +505,7 @@ class Cards(Scene):
         """The same position, for them alone: it has been counted already."""
         self.board, self.done, self.open, self.retry = self.seen[0].copy(), False, False, True
         self.wrong = self.hints = self.level = 0
-        self.facts, self.found = [], []
+        self.facts, self.found, self.fell = [], [], self.mine
         await self.room.show()
         await asked.say(self, "look_again", asked.line(self, "look_again"))
 

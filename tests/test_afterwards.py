@@ -472,3 +472,58 @@ async def test_what_is_wrong_with_my_move(analyst):
     assert d.room.top.missed
     await d.say("But what is wrong with my move?")
     assert d.acts[-1] == "whats_wrong" and len(d.last.split()) > 8, d.last
+
+
+async def test_after_a_miss_in_the_first_lesson(analyst):
+    """How could I have seen it, the same position again, and what was wrong with mine: each gets its own answer."""
+    d = await one(analyst, QUIET, "quiet")
+    await d.move("b3d5")
+    await d.say("how could I have seen that before I took the pawn?")
+    assert d.acts[-1] == "how_to_see" and len(d.last.split()) > 12, d.last
+    await d.press("again")
+    await d.move("h2h3")
+    assert "Queen takes d5" in d.written or "queen takes d5" in d.written, d.written  # not "There was no trick here"
+    d = await one(analyst, QUIET, "quiet")
+    await d.move("b3d5")
+    await d.say("what was wrong with my move?")
+    assert d.room.top.name == "explore"
+
+
+async def test_why_it_is_mate(analyst):
+    d = await one(analyst, "6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1", "backrank")
+    await d.move("e1e8")
+    await d.say("why cant the king run away to f8?")
+    assert d.acts[-1] == "why_mate" and "covers f8 and h8" in d.last, d.last
+
+
+async def test_she_knows_the_answer_to_her_own_hint(analyst):
+    """"The bishop on c4?" was a right answer, and she asked what it was doing there."""
+    d = await _in_game(analyst, "r1bqk2r/pppp1ppp/2n2n2/2b1p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4", "black")
+    await d.say("what does he want?")
+    await d.say("the pawn on a7?")
+    assert d.acts[-1] == "threat" and ("Not that one" in d.last or "isn't it" in d.last), d.last
+    await d.say("the pawn on f7?")
+    assert d.acts[-1] == "hint_right" and "takes your pawn on f7" in d.last, d.last
+
+
+@pytest.mark.parametrize("fen, move, reply, ways", [
+    ("rnbqkbnr/ppp1pppp/8/3p4/4P1b1/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3", "b1c3", "g4d1", "put something in between"),  # taking on g4 would cost the queen
+    ("r7/pp5p/8/8/2b5/P3R3/3R1PPP/2k3K1 w - - 2 33", "e3c3", "c1d2", "move your rook to a safe square"),  # nobody takes a king
+    ("r2qk1r1/ppp2p2/2n1bB2/4p3/5p2/3P4/PPP5/R2QKBR1 b Qq - 0 16", "d8f6", "g1g8", "move your rook to a safe square, protect it or take the rook"),
+])
+def test_only_ways_out_that_work(fen, move, reply, ways):
+    from types import SimpleNamespace as N
+
+    board = chess.Board(fen)
+    v = N(board=board, move=chess.Move.from_uci(move), reply=N(moves=[chess.Move.from_uci(reply)]))
+    assert Moment._ways_out(N(v=v, who=N(you=board.turn))) == ways
+
+
+def test_a_question_is_not_a_goal():
+    from luft.store.db import Store
+
+    s = Store(":memory:")
+    memory.keep(s, "goal", "how do I get better at it, what exactly should I do in my next game", "said")
+    assert not memory.notes(s, "goal", 1)
+    memory.keep(s, "goal", "I want to reach 1000 by summer", "said")
+    assert memory.notes(s, "goal", 1)

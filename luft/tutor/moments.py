@@ -20,6 +20,8 @@ PER_GAME = {"none": 0, "few": 1, "some": 3, "many": 6}
 APART = {"none": 0, "few": 16, "some": 8, "many": 4}  # half moves between two interruptions
 BAR = {"none": 99.0, "few": 1.5, "some": 1.0, "many": 0.7}
 
+BIG = 5  # a whole rook or more, gone on the next move. She says so, however short ago she spoke last
+
 
 @dataclass(frozen=True)
 class Common:
@@ -87,6 +89,8 @@ def choose(v: Verdict, c: Common | None, *, setting: str = "some", stops: list[i
         limit += 1
     if mood in ("frustrated", "tired"):
         limit, apart = max(1, limit - 2), 2 * apart
+    if setting != "none" and v.kind == "allowed" and v.idea.gain >= BIG and v.idea.ply <= 1 and len(stops) < limit + 2:
+        return Choice(True, True, value, "a queen, a rook or the king: nobody watches that in silence")
     if len(stops) >= limit:
         return Choice(False, True, value, "enough interruptions for one game")
     if 3 <= v.idea.gain < MATE_GAIN and v.idea.ply <= 1 and v.kind == "allowed" and mood not in ("frustrated", "tired"):

@@ -25,7 +25,7 @@ NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight",
 # What went wrong, as the end of the sentence "On Tuesday, against Rosa, ...".
 # What was wrong in an old moment, for the end of a sentence. {a} and {b} are pieces with their squares, from the stored row.
 HAPPENED = {
-    "loose": ("your {a} had too little protection", "you left your {a} without enough protection", "your {a} needed more protection than it had", "you left a piece without enough protection"),
+    "loose": ("your {a} could be taken, and you got too little for it", "you left your {a} where it could be taken", "you left a piece where it could be taken"),
     "fork": ("one move hit your {a} and your {b} at once", "your {a} and your {b} were hit by one and the same move", "your {a} and your {b} could be attacked with a single move", "one enemy move hit two of your pieces at once"),
     "pin": ("your {a} was pinned and could not help you", "your {a} was tied to its line", "your {a} could not leave its line", "a pinned piece could not help you"),
     "skewer": ("your {a} had to step aside, and there was something behind it", "your bigger piece had to step aside and the one behind it fell"),
@@ -248,6 +248,8 @@ def last_lesson(store: Store) -> Memory | None:
 def keep(store: Store, kind: str, text: str, source: str) -> None:
     """A sentence of theirs for the notebook, once: what stands there already is not written down again."""
     text = about_them(text) or text if kind == "about" else text
+    if kind == "goal" and (text.rstrip().endswith("?") or re.match(r"\W*(?:how|what|why|which|where|when|can|should|do|is)\b", text, re.I)):
+        return  # a question wants an answer. It is nothing to read back to them as their goal
     new = " ".join(re.findall(r"\w+", text.lower()))
     for r in store.rows("select text from notes where kind = ? order by id desc limit 60", kind):
         old = " ".join(re.findall(r"\w+", r["text"].lower()))

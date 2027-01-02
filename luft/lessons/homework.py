@@ -70,5 +70,5 @@ def check(store: Store, task: dict) -> Fact:
         g = store.row("select result from games where result is not null and lesson is null and started >= ? and foe = ? order by id limit 1", task["at"], json.loads(task["data"])["foe"])
         text = f"The homework was a game with {foe}, and you {'won it' if g['result'] == 'won' else 'lost it' if g['result'] == 'lost' else 'drew it'}." if g else f"The homework was a game with {foe}. It has not been played yet."
     else:
-        text = f"The homework was {number(target)} positions" + (f", and you solved {'all of them' if done == target else number(done)}." if done else ". None of them is solved yet.")
+        text = f"The homework was {number(target)} positions" + (f", and you solved {'all of them' if done == target else number(done)}." if done else ". They are still waiting for you.")
     return Fact("homework", "memory", text, 0, data={"done": done, "target": target})

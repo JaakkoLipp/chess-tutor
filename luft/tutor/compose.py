@@ -213,8 +213,8 @@ LINES: dict[str, tuple[str, ...]] = {
         "When a piece steps off a line, something else can come through. What do you play instead?",
     ),
     "now_before": (
-        "The threat was there before your move, so your move has to answer it: bring your {victim} to safety, protect it, or take the {striker} if you can. What do you choose?",
-        "Deal with the threat first. There are three usual ways: move your {victim}, protect it, or take the {striker}. What do you play?",
+        "The threat was there before your move, so your move has to answer it. Here you can {ways}. What do you choose?",
+        "Deal with the threat first. What works here: {ways}. What do you play?",
     ),
     "now_two": (
         "Your move has to prevent that: cover the square it comes from, or move one of the two out of the way in time. What do you play?",
@@ -633,7 +633,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "it_did_not": ("It takes a few weeks before that comes by itself.", "Then we take it along once more.", "That is normal. It comes with the games."),
     "noted": ("I have written that down.", "I will remember that.", "I have made a note of it."),
     "change_plan": ("Then I change my plan.", "Then that comes first today.", "I had something else in mind. Yours is better."),
-    "noted_it": ("I have made a note of that.", "That stands on my list now.", "I have written that down, it will get its turn."),
+    "noted_it": ("That is on my list now: {what}. It gets a lesson of its own.", "I have put that down for one of the next lessons: {what}."),
     # -- what today is about --
     "today": ("Today is about {what}.", "Today we work on {what}.", "The subject today: {what}."),
     "today_same": ("And that is what today is about: {what}.", "Then we think alike. Today is about {what}.", "That is just what I have for you today: {what}."),
@@ -828,6 +828,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "Your move loses nothing. It is only that you could have had more, and that is what I am asking about.",
         "Nothing falls because of it. Another move would have got you more, and that is the one to look for.",
     ),
+    "hint_right": ("Yes, that is the one. If you do nothing:", "Yes. This is what would come next:"),
+    "hint_right_mine": ("Yes, that one. And what is your move?", "Yes, it is about that one. What do you do with it?"),
+    "hint_wrong": ("Not that one.", "No, that one is not it."),
+    "one_thing": ("One thing for your next game: {habit}", "Take this along into the next game: {habit}"),
+    "how_to_see": ("{habit} That is the question that finds this one.", "By asking the same thing every time. Here it is this: {habit}"),
     "each_capture": (  # "do I need to go through every capture?"
         "Every capture {foe} has, yes. {them}, so it does not take long.",
         "Yes, all of them. {them}. For each one ask whether you can take back.",
@@ -1282,7 +1287,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "illegal": ("That move is not possible: {why}.", "The rules say no: {why}.", "It would be nice, but it is not allowed: {why}.", "That one does not work, by the rules: {why}."),
     "mine_too": (
         "That is one of mine too.",
-        "I stopped there as well.",
+        "I had marked that one as well.",
         "That one is on my list. We start with it.",
         "Then we start there. I had it on my list.",
         "I had that one too.",
@@ -1933,7 +1938,7 @@ LINES: dict[str, tuple[str, ...]] = {
     "gets_through": ("{It} gets through now.", "Nobody catches {it} any more.", "Nothing stops {it} now.", "And {it} runs.", "{It} becomes a queen. Nobody can stop that."),
     # What it was, by its name, once they have played it to the end.
     "named_fork": ("One piece, two targets. That is a fork.", "That was a fork. One of the two always falls.", "Two at once, and only one move to save them. That is a fork."),
-    "named_pin": ("That was a pin. The piece in front could not move, because of the one behind it.", "One piece stood in front of another and could not step aside. That is a pin."),
+    "named_pin": ("It began with a pin: you attacked a piece, and it was shielding the one behind it on the same line.", "Two pieces on one line, and the one in front shields the one behind. Attacking it there is called a pin."),
     "named_skewer": ("That was a skewer. The one in front had to go, and the one behind it fell.", "The one in front had to step aside. That is a skewer, a pin the other way round."),
     "named_discovered": ("One piece stepped aside, and the one behind it did the work. That is a discovered attack.", "That was a discovered attack. The piece that moved was not the one that hit."),
     "named_defender": ("First the piece that guarded it, then the piece itself. That order wins a lot of games.", "Take away the guard, and the rest falls by itself."),

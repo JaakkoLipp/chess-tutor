@@ -17,7 +17,7 @@ import chess
 from luft.board import lookup, words
 from luft.board.facts import aloud, nothing_free, point, position_facts, purpose, threat_facts
 from luft.board.judge import follow, judge, standing_threat
-from luft.board.model import VALUE, Fact, Names, Verdict
+from luft.board.model import VALUE, Fact, Idea, Line, Names, Verdict
 from luft.board.motifs import exchange, find_idea
 from luft.lessons import homework, plan, skills, today
 from luft.opponents.roster import REGULARS
@@ -222,8 +222,38 @@ async def threat(scene: Scene, board: chess.Board, text: str = "") -> None:
     if found[0].win - (100 - now) < THREAT:
         return await say(scene, "threat", line(scene, "small_threat"))
     steps = threat_facts(chess.Board(passed.fen()), *found, names)
+    _expects(scene, steps, *found, False)
     meant = TACTICS.get(skills.named(text) or "")
     await _climb(scene, "threat", board, steps, "threat_yes", "if_he_could", line(scene, "not_that_but", what=meant) if meant and meant != TACTICS.get(found[1].id) else "")
+
+
+def _expects(scene: Scene, steps: list[Fact], found: Line, idea: Idea, mine: bool) -> None:
+    """What would be a right answer to the hint that comes now."""
+    blow = next((f for f in steps if f.reveals == 4), None)
+    scene.answer = ((*idea.targets, found.moves[0].from_square, found.moves[0].to_square), blow, mine) if blow else None
+
+
+_PIECE = re.compile(r"\b(king|queen|rook|bishop|knight|horse|pawn)s?\b", re.I)
+
+
+async def hint_answered(scene: Scene, text: str) -> bool:
+    """"The bishop on c4?" after "For which piece is the answer no?" She asked, so she says whether it is right."""
+    board = scene.view().board
+    squares = [chess.parse_square(s) for s in re.findall(r"\b[a-h][1-8]\b", text.lower())]
+    kinds = {chess.PIECE_NAMES.index(k.lower().replace("horse", "knight")) for k in _PIECE.findall(text)}
+    if not scene.answer or len(text.split()) > 12 or not (squares or kinds) or re.match(r"^\W*(?:but |and |so )?(?:what|why|how|can|could|should|who|where|do|does|did|will|would|is (?!it\b|that\b)|are|isn't (?!it\b|that\b))", text, re.I):
+        return False
+    about, blow, mine = scene.answer
+    if squares and kinds and not any(board.piece_type_at(s) in kinds for s in squares):
+        return False  # there is no such piece there: that is for the ears to sort out
+    if any(s in about for s in squares) if squares else any(board.piece_type_at(s) in kinds for s in about):
+        if mine:
+            await say(scene, scene.room.store.last_act(), line(scene, "hint_right_mine"))
+        else:
+            await say(scene, "hint_right", f"{line(scene, 'hint_right')} {blow.text} {line(scene, 'do_about_it')}", (blow,), draw((blow,)))
+        return True
+    await say(scene, scene.room.store.last_act(), f"{line(scene, 'hint_wrong')} {scene.room.pick(aloud(scene.pointed)) if scene.pointed.reveals >= 2 else scene.room.pick(scene.pointed.data['ask'])}", (scene.pointed,))
+    return True
 
 
 async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], opens: str, tells: str, lead: str = "") -> None:
@@ -252,12 +282,16 @@ async def think(scene: Scene, board: chess.Board, text: str = "") -> None:
         first = await follow(room.analyst, board, lines[0])
         idea = find_idea(board, first)
         if idea.id != "quiet" and idea.gain >= 2:
-            return await _climb(scene, "think", board, threat_facts(board, first, idea, names), "think_chance", "", lead)
+            steps = threat_facts(board, first, idea, names)
+            _expects(scene, steps, first, idea, True)
+            return await _climb(scene, "think", board, steps, "think_chance", "", lead)
     found = await standing_threat(room.analyst, board)
     if found and found[0].win - (100 - lines[0].win) >= THREAT:
         passed = board.copy(stack=False)
         passed.push(chess.Move.null())
-        return await _climb(scene, "think", board, threat_facts(chess.Board(passed.fen()), *found, names), "think_threat", "if_he_could", lead)
+        steps = threat_facts(chess.Board(passed.fen()), *found, names)
+        _expects(scene, steps, *found, False)
+        return await _climb(scene, "think", board, steps, "think_threat", "if_he_could", lead)
     level = scene.asked[1] + 1 if scene.asked and scene.asked[0] == board.fen() else 0
     scene.asked = board.fen(), level
     options = _nothing_on(board, names)
@@ -296,6 +330,7 @@ def _nothing_on(board: chess.Board, names: Names) -> list[tuple[str, list[chess.
 
 WHO_NEXT = re.compile(r"\b(?:who|whom|which (?:one|opponent|player)|against who\w*) (?:should|shall|do|can|could|would|will) (?:i|you)\b[^.?!]*\b(?:play|face|take on|recommend|suggest)|\bwho(?:'s| is) (?:next|good for me|right for me)\b", re.I)
 _LAST_TIME = re.compile(r"\blast (?:time|lesson|session|week|game)\b|\bdid we\b|\byesterday\b", re.I)
+_WENT_WRONG = re.compile(r"\b(?:wrong|mistakes?|blunder\w*|happened|lost?|lose)\b.*\b(?:yesterday|last (?:time|game|lesson))\b|\b(?:yesterday|last (?:time|game))\b.*\b(?:wrong|mistakes?|blunder\w*|happened|lose|lost)\b", re.I)
 _REMEMBER = re.compile(r"\bremember\b|\b(?:i|i've|have i) (?:told|said)\b|\bknow about me\b|\bmy goals?\b", re.I)
 _BETTER = re.compile(r"\bbetter\b|\bimprov\w*|\bprogress\b|\bhow am i\b|\bstrong\w*|\bgood at\b|\bbest at\b", re.I)
 
@@ -309,6 +344,8 @@ async def progress(scene: Scene, text: str) -> None:
         due = homework.owed(s)
         p = due or min(REGULARS, key=lambda p: abs(p.rating - level))
         facts = [Fact("foe", "memory", line(scene, "play_homework" if due else "play_next", who=p.name, rating=str(p.rating)), 0, data={"foe": p.id})]
+    elif _WENT_WRONG.search(text) and (row := s.row("select m.id from mistakes m join games g on g.id = m.game where g.result is not null order by g.id desc, m.win_before - m.win_after desc limit 1")):
+        memories = [m for m in (_last_game(s), memory.of(s, row["id"])) if m]
     elif _REMEMBER.search(text):
         memories = [*memory.notes(s, "goal", 1), *memory.notes(s, "about", 1), *memory.notes(s, "takeaway", 1)][:2]
     elif _LAST_TIME.search(text):
@@ -338,7 +375,7 @@ def needs_work(s) -> list[Fact]:
     if not s.value("select count(*) from mistakes") and not s.value("select count(*) from attempts"):
         return []
     goal = plan.next_goal(s)
-    return [Fact("plan", "memory", f"What needs work most is {goal.what}. {goal.why.text}", 0, data=goal.why.data)]
+    return [Fact("plan", "memory", f"What needs work most is {goal.what}. {goal.habit}", 0, data=goal.why.data)]
 
 
 def free(scene: Scene) -> bool:

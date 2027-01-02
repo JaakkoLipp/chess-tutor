@@ -40,6 +40,7 @@ class Scene:
 
     on_board = True  # is there a position that a question can be about?
     pointed: Fact | None = None  # the hint she gave them then
+    answer: tuple[tuple[int, ...], Fact, bool] | None = None  # the squares that hint is about, what would happen there, and whether it is the student who would do it
     asked: tuple[str, int] | None = None  # the position in which they last asked for the threat, and how far she went
 
     def __init__(self, room: Room):

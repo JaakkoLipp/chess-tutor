@@ -245,7 +245,7 @@ class Lesson(Scene):
     async def _explain(self) -> None:
         """What today is about, in plain words, and where it happened to them: their own move and the answer to it, on the board."""
         room, self.stage = self.room, "ready"
-        beats, cues, facts = [plan.EXPLAIN[self.goal.skill]], [[CLEAR]], ()
+        beats, cues, facts = [plan.EXPLAIN[self.goal.skill]], [[CLEAR]], ()  # the board comes first when there is one: nobody likes to be talked to over an empty table
         if (m := plan.latest(room.store, self.goal.skill)) and m["foe"] in EVERYONE:
             board, foe = chess.Board(m["fen"]), EVERYONE[m["foe"]]
             names = Names(board.turn, foe.name, foe.he, foe.him, foe.his)
@@ -255,9 +255,10 @@ class Lesson(Scene):
                 after = board.copy(stack=False)
                 after.push(v.move)
                 self.shown, facts = board, (blow,)
+                cues = [[CLEAR, place(board, "game")]]
                 own = words.say(board, v.move)
                 beats += [self._line("here_is_yours", when=memory.when(m["at"], room.store.now()), foe=memory.foe_name(m["foe"], inside=True), move=own), blow.text]
-                cues += [[place(board, "game"), {"do": "wait", "ms": 900}, play(board, v.move)], [play(after, v.reply.moves[0]), *draw((blow,))]]
+                cues += [[{"do": "wait", "ms": 900}, play(board, v.move)], [play(after, v.reply.moves[0]), *draw((blow,))]]
         await room.tell(Brief(act="explain", job="", by_hand=True, facts=facts, fallback=("\n".join([*beats, self._line("explained")]),)), cues=[*cues, []])
         await room.show()
 
@@ -328,7 +329,7 @@ class Lesson(Scene):
     # -- talk and buttons -----------------------------------------------------------------------------------------------------
 
     async def on_say(self, text: str) -> None:
-        heard = await self.room.hear(text, self._context())
+        heard = await self.room.hear(text, self._context(), *([self.shown] if self.shown else []))
         match self.stage:
             case "talk":
                 await self._listen(heard)
@@ -340,7 +341,8 @@ class Lesson(Scene):
                 self.own_first = own
                 await self._next()
             case "choose" | "ready":
-                if heard.intent in ("question", "why_not", "goal", "feeling") and self.asked < 4:
+                asks = "?" in text and len(text.split()) >= 4 or bool(heard.hearsay)  # "but it was protected by my knight, or not?"
+                if (asks or heard.intent in ("question", "why_not", "goal", "feeling")) and self.asked < 4:
                     self.asked += 1
                     return await talk.reply(self, heard)
                 if self.first and self.at == 4 and (agree := _agrees(text)) is not None:
@@ -384,7 +386,7 @@ class Lesson(Scene):
         if well:
             first = self._line("it_did")
         elif named:
-            first = "" if self.goal.skill in named else self._line("noted_it")
+            first = "" if self.goal.skill in named else self._line("noted_it", what=plan.GOALS[named[0]][0])
         elif self.question in ("recap_sentence", "recap_lent") and (came := False if _NOTHING.search(text) else _agrees(text)) is not None:
             first = self._line("it_did" if came else "it_did_not")
         elif says:

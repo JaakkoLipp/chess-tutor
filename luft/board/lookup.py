@@ -381,7 +381,7 @@ def _one(said: str, board: chess.Board, names: Names) -> chess.Square | None:
 _OWNER, _MAN = r"(?:my|his|her|their|the|that|\w+'s)", r"(?:king|queen|rook|bishop|knight|pawn)"
 _WHO = r"(?P<who>i|we|he|she|they|you|there|my king|his king|her king|their king|the king|[a-z]+)"
 _QUESTIONS: tuple[tuple[re.Pattern, Answer], ...] = tuple((re.compile(p, re.I), f) for p, f in (
-    (r"\b(?:whose|whos|who's) (?:turn|move|go)\b|\bwho(?:'s| is|s)? (?:to (?:move|play)|next to move|it)\b|\bis it (?:my|your|his|her|their|\w+'s|white|black)(?:'s)? (?:turn|move|go)\b|\bmy (?:turn|move|go)(?: now)?\?|\bam i (?:to move|on)\b|\bwho (?:moves|plays|goes) (?:now|next|first)\b|\bdo i (?:have to )?(?:move|play) now\b", _turn),
+    (r"\b(?:whose|whos|who's) (?:turn|move|go)\b|\bwho(?:'s| is|s)? (?:to (?:move|play)|next to move|it)\b|\bis it (?:my|your|his|her|their|\w+'s|white|black)(?:'s)? (?:turn|move|go)\b|^\W*(?:so |ok |and )?my (?:turn|move|go)(?: now)?\?|\bam i (?:to move|on)\b|\bwho (?:moves|plays|goes) (?:now|next|first)\b|\bdo i (?:have to )?(?:move|play) now\b", _turn),
     (r"\bhow many moves (?:have|has|did|are|were|is)\b|\b(?:what|which) move (?:are we|is (?:it|this)|number)\b|\bhow long (?:is|has) (?:the|this) game\b", _move_number),
     (r"\b(?:what|which) (?:was|is) (?:his|her|their|the|\w+'s) (?:last|previous|latest) move\b|\bwhat did (?:he|she|they|[a-z]+) (?:just )?(?:play|move|do)(?: (?:last|there|now|just now))?\W*$|\bwhere did (?:he|she|they|[a-z]+) (?:just )?(?:move|go)(?: to)?\W*$", _last),
     (r"\b(?:have|has|hold\w*|control\w*|own\w*|got|won?|(?:how many|whose|which) pawns? (?:are |stand )?in) the (?:cent(?:er|re)|middle)\b", _centre),

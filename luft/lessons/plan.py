@@ -34,7 +34,7 @@ GOALS: dict[str, tuple[str, str]] = {
 }
 # What she explains before the practice: what it is, why it matters, and how to look for it.
 EXPLAIN: dict[str, str] = {
-    "loose": "A piece is loose when nothing of yours could take back if it were taken. It can stand there for ten moves and nothing happens, and then one check attacks it as well. So before you let go of a piece, go round the others once: if this one is taken, what takes back?",
+    "loose": "A piece is safe on its square when two things are true. Something of yours can take back, and nothing cheaper attacks it: a queen that a knight can take is lost, protected or not. So before you let go of a piece, go round your own pieces once and ask both questions.",
     "fork": "A fork is one move that attacks two things at once. You have one move to answer it, so usually one of the two is lost. Look for it when two of your pieces have no protector, and whenever a check is possible.",
     "pin": "A pinned piece stands between an attacker and something bigger behind it. When your king is behind it, it may not move at all. It still looks like a protector, so do not count it as one.",
     "skewer": "In a skewer the bigger piece stands in front. It is attacked and has to step away, and then the one behind it is taken. Look for two of your big pieces on the same row, file or diagonal.",

@@ -667,6 +667,27 @@ def _pressure(after: chess.Board, to: chess.Square, names: Names) -> Why | None:
     return None
 
 
+def no_way_out(board: chess.Board, names: Names) -> str:
+    """Why it is mate: every square next to the king, and what is wrong with it."""
+    side = board.turn
+    king, whose = board.king(side), "Your" if side == names.you else f"{names.foe}'s"
+    bare = board.copy(stack=False)
+    bare.remove_piece_at(king)  # a king cannot hide behind itself
+    own, by = [], {}
+    for s in chess.SquareSet(chess.BB_KING_ATTACKS[king]):
+        if board.color_at(s) == side:
+            own.append(chess.square_name(s))
+        else:
+            guard = min(bare.attackers(not side, s), key=lambda a: VALUE[bare.piece_type_at(a)] or 99)
+            by.setdefault(guard, []).append(chess.square_name(s))
+    other = "your" if side != names.you else f"{names.foe}'s"
+    out = [f"{other} {chess.piece_name(board.piece_type_at(a))} on {chess.square_name(a)} covers {words.join(squares)}" for a, squares in by.items()]
+    if own:
+        out.append(f"{'your' if side == names.you else names.his} own {'piece stands' if len(own) == 1 else 'pieces stand'} on {words.join(own)}")
+    check = words.join([f"the {chess.piece_name(board.piece_type_at(a))} on {chess.square_name(a)}" for a in board.checkers()])
+    return f"{whose} king on {chess.square_name(king)} is in check from {check}. Where could it go? {_cap('; '.join(out))}. And nothing can take what gives check or step in between."
+
+
 def point(board: chess.Board, move: chess.Move, names: Names) -> Fact | None:
     """The student's move and the threat it makes, if it makes one."""
     after = _after(board, move)

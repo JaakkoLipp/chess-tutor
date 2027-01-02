@@ -131,8 +131,9 @@ class Moment(Scene):
     name = "moment"
 
     def __init__(self, room, verdict: Verdict, names: Names, *, ms: int | None = None, usual_ms: int | None = None, game: int | None = None,
-                 source: str = "game", row: int | None = None, setback: bool = False, share: float | None = None):
+                 source: str = "game", row: int | None = None, setback: bool = False, share: float | None = None, already: str = ""):
         super().__init__(room)
+        self.already = already  # what they said about the move when they named it in the review: nobody is asked twice
         self.v, self.who, self.ms, self.game, self.source, self.row = verdict, names, ms, game, source, row
         self.after = verdict.board.copy()
         self.after.push(verdict.move)
@@ -228,6 +229,9 @@ class Moment(Scene):
         if self.row is None:
             self.row = memory.note(store, v, self.source, self.game, self.ms)
         store.set("mistakes", self.row, told=1)
+        if self.already:
+            await self.room.show()
+            return await self.on_say(self.already)
         await self.room.look("leaning", True)
         rng, taken = self.room.rng, v.board.piece_type_at(v.move.to_square)
         kind = self._character() if rng.random() < 0.6 else "ask" if rng.random() < 0.6 else "ask_later" if self.later else "ask_now"
@@ -556,10 +560,31 @@ class Moment(Scene):
             return self._fresh_line("now_mate")
         if kind in ("into", "into_guard", "left", "opened"):
             return self._fresh_line(f"now_{kind}", **fill)
-        if kind in ("before", "made") and fill["victim"] and self.v.idea.id == "loose":
-            text = self._fresh_line("now_before", **fill)
-            return re.sub(r", protect it, or take the king(?: if you can)?", " or protect it", text).replace("three usual ways", "two ways") if fill["striker"] == "king" else text  # nobody takes a king
+        if kind in ("before", "made") and fill["victim"] and self.v.idea.id == "loose" and (ways := self._ways_out()):
+            return self._fresh_line("now_before", ways=ways)
         return self._fresh_line("now_two" if self.v.idea.id == "fork" and self.v.idea.ply == 0 else "now_any")
+
+    def _ways_out(self) -> str:
+        """Move it, protect it, take the attacker, get in between: only what some move here really does."""
+        board, you, blow = self.v.board, self.who.you, self.v.reply.moves[0]
+        home, foe = blow.to_square, blow.from_square
+        if board.color_at(home) != you or foe not in board.attackers(not you, home):
+            return ""
+        piece, striker, does = chess.piece_name(board.piece_type_at(home)), chess.piece_name(board.piece_type_at(foe)), set()
+        for m in board.legal_moves:
+            after = board.copy(stack=False)
+            after.push(m)
+            lost = exchange(after, m.to_square, not you) - VALUE[board.piece_type_at(m.to_square) or 0] if board.piece_type_at(m.to_square) else exchange(after, m.to_square, not you)
+            if lost > 0:
+                continue
+            if m.to_square == foe:
+                does.add("take")
+            elif m.from_square == home:
+                does.add("move")
+            elif exchange(after, home, not you) <= 0:
+                does.add("protect" if foe in after.attackers(not you, home) else "between")
+        ways = {"move": f"move your {piece} to a safe square", "protect": "protect it" if "move" in does else f"protect your {piece}", "between": "put something in between", "take": f"take the {striker}"}
+        return words.join([ways[k] for k in ways if k in does]).replace(" and ", " or ")
 
     def _plainly(self, answered: bool = False) -> str:
         """That the move fails is said straight away and only once, with what was right about the idea. Why, and what instead, is

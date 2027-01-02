@@ -10,7 +10,7 @@ import chess
 from luft.board import words
 from luft.board.judge import judge
 from luft.board.model import Fact, Names
-from luft.lessons import skills
+from luft.lessons import plan, skills
 from luft.opponents.roster import EVERYONE
 from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, place
@@ -28,6 +28,9 @@ _SPOT = re.compile(r"\b(?:when|where|after|before|opening|end ?game|middle ?game
 _THAT_ONE = re.compile(r"\b(?:again|once more|this one|that one|the same)\b", re.I)
 _EVERYTHING = re.compile(r"^\W*(?:(?:oh|well|hm+|um+|honestly|uh|probably|i think|maybe|like)\W+)*(?:all of (?:it|them)|everything|the (?:whole|entire) (?:game|thing)|every move|everywhere|all(?: the time)?|(?:from )?start to finish)\b", re.I)
 _NOT_FINE = re.compile(r"\b(?:not|n't|never|bad|badly|lost|wrong|worse)\b[^.?!]{0,20}\bopening\b|\bopening\b[^.?!]{0,20}\b(?:not|n't|bad|badly|lost|wrong|worse)\b", re.I)
+
+
+_BECAUSE = re.compile(r"\b(?:because|forgot|did(?:n'?t| not) (?:see|look|notice|think|check|realis|realiz)|missed|overlooked|thought|wanted|was (?:trying|planning|going))\b", re.I)
 
 
 class Review(Scene):
@@ -155,7 +158,7 @@ class Review(Scene):
         n = self.board_at(max(0, level)).fullmove_number - 1
         return self._line("start_fine", n=words.number(n)) if n >= 8 else ""
 
-    async def _about(self, i: int) -> None:
+    async def _about(self, i: int, said: str = "") -> None:
         """They name a move of the game. Go there and say what it was worth. A real mistake becomes a talk of its own."""
         before, move = self.board_at(i), self.moves[i]
         self.ply = i + 1
@@ -167,7 +170,7 @@ class Review(Scene):
                 self.moments.remove(row)
                 self.at = min(self.at, len(self.moments) - 1)
             await self._tell("review_answer", self._line("mine_too" if row else "had_let_go"))
-            return await self.room.push(Moment(self.room, v, self.who, ms=row["ms"] if row else None, game=self.g["id"], source="review", row=row["id"] if row else None))
+            return await self.room.push(Moment(self.room, v, self.who, ms=row["ms"] if row else None, game=self.g["id"], source="review", row=row["id"] if row else None, already=said))
         whose = "" if before.turn == self.you else f"{self.who.owner(before.turn)} "
         text = f"{self._line('here_is', n=words.number(before.fullmove_number), move=whose + words.say(before, move))} {asked.worth(self, v, asked.swapped(before, self.moves[i:]), over=True)}"
         if self.moments and self.at < 0:
@@ -231,7 +234,9 @@ class Review(Scene):
         keep = next((r for r in rows if r["id"] != newest), None)
         last = self._line("takeaway", words=keep["text"].rstrip(".")) if keep else "" if self.rest else self._line("review_end")
         rest = self._line("the_rest", n=number(self.rest), are="is" if self.rest == 1 else "are", them="it" if self.rest == 1 else "them") if self.rest else ""
-        await self._tell("review_end", f"{last} {rest}".strip(), cues=[[CLEAR]])
+        worst = max((r for r in self.all if r["kind"] == "allowed" and skills.of(r["idea"]) in plan.GOALS), key=lambda r: r["win_before"] - r["win_after"], default=None)
+        one = f"\n{self._line('one_thing', habit=plan.GOALS[skills.of(worst['idea'])][1])}" if worst and not rest else ""  # the last word is something to do in the next game
+        await self._tell("review_end", f"{last} {rest}".strip() + one, cues=[[CLEAR]])
 
     async def resume(self, result: dict) -> None:
         if "solved" in result:
@@ -265,7 +270,7 @@ class Review(Scene):
         if (old := (self._theirs(text, solved) if i is None else next((r for r in solved if r["fen"] == self.board_at(i).fen()), None))) and not self._theirs(text) and heard.intent not in ("quiet", "goal", "progress", "standing", "play_on"):
             return await self._been_through(old)
         if i is not None and not (self.at < 0 and self._theirs(text)):
-            return await self._about(i)
+            return await self._about(i, text if set(heard.reasons) - {"idea", "line"} or _BECAUSE.search(text) else "")
         if self.at < 0 and self.moments and _EVERYTHING.search(text):
             await self._tell("review_answer", self._line("all_of_it"))
             return await self._go_on()

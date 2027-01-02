@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import chess
 
 from luft.board import hearsay, lookup, words
+from luft.board.facts import no_way_out
 from luft.board.leaks import given_away
 from luft.lessons import cards, homework, level, plan, skills, today
 from luft.opponents.roster import EVERYONE, REGULARS
@@ -32,10 +33,22 @@ async def at_once(scene: Scene, text: str) -> bool:
         return True
     if offer and _NO.match(said):
         return await _say(scene, "as_you_like")
-    for step in (_closer, _voice, _herself, recall.answer, _wish, _drawing, _look, _rule, remarks.answer):
+    for step in (_mated, _closer, _what_to_do, _voice, _herself, recall.answer, _wish, _drawing, _look, _rule, remarks.answer):
         if await step(scene, said):
             return True
     return False
+
+
+async def _mated(scene: Scene, said: str) -> bool:
+    """"Why can't the king run away?" about a mate on the board: square by square."""
+    board = scene.view().board
+    if not board.is_checkmate() or not _WHY_MATE.search(said):
+        return False
+    await asked.say(scene, "why_mate", no_way_out(board, scene.names), cues=[ring((board.king(board.turn),))])
+    return True
+
+
+_WHY_MATE = re.compile(r"\bking\b.{0,40}\b(?:run|go|move|escape|get (?:away|out)|step|flee|take)\b|\b(?:why|how) (?:is|was) (?:it|that|this) (?:check ?)?mate\b|\bwhy (?:can'?t|couldn'?t|doesn'?t) (?:he|she|it|they|i)\b.{0,20}\b(?:run|go|move|escape|get (?:away|out)|block|take)\b", re.I)
 
 
 async def _closer(scene: Scene, said: str) -> bool:
@@ -48,11 +61,20 @@ async def _closer(scene: Scene, said: str) -> bool:
     if _SHOW_IT.search(said):
         scene.asked = scene.asked[0], 3
     elif not _WHICH_ONE.search(said):
-        return False
+        return await asked.hint_answered(scene, said)
     await (asked.threat if act == "threat" else asked.think)(scene, scene.view().board)
     return True
 
 
+async def _what_to_do(scene: Scene, said: str) -> bool:
+    """"How do I get better at it, what should I do in my next game?" One thing to do, the one that helps most."""
+    if not _NEXT_GAME.search(said) or scene.name == "moment" or not (work := asked.needs_work(scene.room.store)):
+        return False
+    await asked.say(scene, "progress", work[0].text, tuple(work))
+    return True
+
+
+_NEXT_GAME = re.compile(r"\bhow (?:do|can|could|should) i (?:get|become|be) (?:any |much )?better\b|\bhow (?:do|can|could|should) i (?:improve|fix|work on|practi[cs]e|stop)\b(?!.{0,15}\b(?:him|her|them|it from)\b)|\bwhat (?:exactly )?(?:should|can|do|must) i (?:do|work on|practi[cs]e|watch|focus on)\b.{0,25}\b(?:game|now on|at home|better|tomorrow)\b", re.I)
 _WHICH_ONE = re.compile(r"^\W*(?:(?:but|and|ok|okay|sorry)\W+)*(?:which|what) (?:piece|one|pawn|square)\b.{0,12}\b(?:you mean|is it|is that|are you (?:talking|thinking))|^\W*(?:which (?:one|piece|pawn|square)|where)\W*$", re.I)
 _SHOW_IT = re.compile(r"^\W*(?:(?:but|and|ok|okay|please|can you|could you|just|then)\W+)*(?:show|tell) (?:me|it)\b(?!.{0,12}\bmove\b)", re.I)
 _WHATS_WRONG = re.compile(r"\bwhat(?:'s| is| was)? (?:so )?(?:wrong|bad) (?:with|about) (?:it|that|this|(?:my|the|that|this) move)\b|\bwhy (?:is|was) (?:it|that|this|my move) (?:so )?(?:bad|wrong|a mistake)\b", re.I)

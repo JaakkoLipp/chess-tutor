@@ -38,3 +38,16 @@ def test_a_quiet_mistake_needs_a_reason_and_a_high_price():
     told = [moments.simple_enough(v) for v in quiet if v.plain]
     silent = [moments.simple_enough(v) for v in quiet if not v.plain]
     assert told and min(told) > max(silent, default=0)
+
+
+def test_a_queen_is_never_lost_in_silence():
+    """She had stopped the game for a pawn two moves before, and then the queen went without a word."""
+    from dataclasses import replace
+
+    v = verdict(idea="loose", kind="allowed")
+    v = replace(v, idea=replace(v.idea, gain=6, ply=0))
+    ply = v.board.ply()
+    assert moments.choose(v, EVERYONE, stops=[ply - 60, ply - 40, ply - 2]).stop
+    assert moments.choose(v, EVERYONE, stops=[ply - 2], mood="tired").stop
+    assert not moments.choose(v, SEEN, stops=[ply - k for k in (50, 40, 30, 20, 10)]).stop
+    assert not moments.choose(v, SEEN, setting="none").stop
