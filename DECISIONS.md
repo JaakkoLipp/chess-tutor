@@ -117,6 +117,10 @@ You played it and said that her replies are vague and general for a new learner.
 95. **A takeaway has to be about the lesson.** "When in doubt, attack the queen" was once accepted and came back on the front page. Now she asks once more, and then lends you a sentence of hers.
 96. **She stops you sooner when a whole piece is gone**, and when you are fed up with questions she shows you the answer at once.
 97. **What was cut from version 1** to keep to the schedule: splitting `luft/scenes/moment.py`, which has grown too long, one formatter for all files, more rounds with test students, and polishing single sentences.
+98. **A queen or a rook is never lost in silence.** A tester lost the queen twice and the tutor only made a note, because she had spoken two moves before. Now she always speaks up when a rook or more can be taken on the next move, up to five times in a game. With interruptions set to "none" she still stays quiet.
+99. **Ways out of a threat are checked on the board before she lists them.** "Protect it" and "take the bishop" used to be said as a rule of thumb, also where they lost the queen.
+100. **Whoever names a trouble gets a first rule for it**, written by hand, where the language model used to answer with a friendly but empty sentence.
+101. **Notes from the second reviewer that I did not take**: an evaluation bar and a comment on every move (that is the Chess.com way, and you asked for a tutor who picks her moments), and a confirmation before resigning. **Review** the last one: a misplaced click on "Resign" ends the game.
 
 ## Process
 
