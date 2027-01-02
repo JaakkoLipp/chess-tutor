@@ -13,6 +13,7 @@ from luft.board.facts import position_facts
 from luft.board.hearsay import Hearsay
 from luft.board.leaks import given_away
 from luft.board.model import Fact
+from luft.lessons import plan, skills
 from luft.scenes import asked, remarks
 from luft.scenes.base import CLEAR, draw
 from luft.store import memory
@@ -77,7 +78,11 @@ _NOT_HERS = (r"\b(?:we|you)(?:'ll|'re going| will| can| could| should| are going
 
 
 async def take_up(scene: Scene, heard: Heard, job: str) -> None:
-    """An answer to what they have said about themselves. This is the one thing that needs somebody who understands them."""
+    """An answer to what they have said about themselves. Where they name a trouble she knows, the
+    answer is a first rule for it. Anything else needs somebody who understands them: that is for the model."""
+    if (skill := skills.named(heard.text)) in plan.GOALS and not joking(heard):
+        what, habit = plan.GOALS[skill]
+        return await asked.say(scene, "taken_up", asked.line(scene, "first_rule", what=what, What=what[:1].upper() + what[1:], habit=habit))
     await scene.room.tell(Brief(act="taken_up", job=f"{job} Take it up in one short line, like somebody who has listened: say what you make of it, not what they said once more. No advice, no question, nothing about a position.",
                                 heard=heard.text, noted=True, echo=True, ask=False, words=16, lines=1, forbid=_NOT_HERS, fallback=compose.lines("noted")))
 

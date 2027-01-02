@@ -121,7 +121,7 @@ class Review(Scene):
 
     def _theirs(self, text: str, rows: list[dict] | None = None) -> dict | None:
         """The moment they have in mind, if it is one of hers: by its number, by the move they name, or by what happened there ("when he forked me")."""
-        idea = skills.named(text)
+        idea = None if re.search(r"\blost (?:my|a|the)\b", text, re.I) else skills.named(text)  # "when I lost my queen" is one certain move, and the board knows which
         for r in self.moments if rows is None else rows:
             if idea and idea == r["idea"]:
                 return r

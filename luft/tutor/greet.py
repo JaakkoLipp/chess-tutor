@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import NamedTuple
 
 from luft.board import hints
+from luft.lessons import skills
 from luft.lessons.plan import GOALS
 from luft.opponents.roster import EVERYONE
 from luft.store import memory
@@ -48,6 +49,9 @@ def hello(room) -> Brief | None:
     name = room.settings["name"] or ""
     text = room.pick(hints.usable(compose.lines(f"hello_{away}", n=number(days), weeks=number(round(days / 7)), name=name), {part, "name"} if name else {part}))
     known = [r for r in _remarks(room) if r.about != s.get("hello_about")]
+    if (it := _what_cost_most(room)) and it.about != s.get("hello_about"):
+        s.put("hello_about", it.about)
+        return Brief(act="hello", job="", by_hand=True, recall=it.recall, fallback=(f"{text}\n{room.pick(it.options)}",))
     if text.endswith("?") or not known or room.rng.random() < 0.2:
         return Brief(act="hello", job="", by_hand=True, fallback=(text,))
     r = room.rng.choice(known)
@@ -55,6 +59,16 @@ def hello(room) -> Brief | None:
     if r.note:
         s.put("hello_note", r.note)
     return Brief(act="hello", job="", by_hand=True, recall=r.recall, fallback=(f"{text}\n{room.pick(r.options)}",))
+
+
+def _what_cost_most(room) -> Remark | None:
+    """The dearest moment of the last game, if it was lost, and the question that would have helped."""
+    row = room.store.row("select m.id, m.idea from mistakes m join games g on g.id = m.game where g.id = (select max(id) from games where result is not null and lesson is null) "
+                         "and g.result = 'lost' and m.kind = 'allowed' and m.win_before - m.win_after >= 20 order by m.win_before - m.win_after desc limit 1")
+    if not row or skills.of(row["idea"]) not in GOALS:
+        return None
+    was = memory.of(room.store, row["id"])
+    return Remark(f"moment {row['id']}", compose.lines("hello_moment", was=was.text.rstrip("."), habit=GOALS[skills.of(row["idea"])][1]), was)
 
 
 def _remarks(room) -> list[Remark]:

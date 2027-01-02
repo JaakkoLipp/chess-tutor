@@ -831,6 +831,12 @@ LINES: dict[str, tuple[str, ...]] = {
     "hint_right": ("Yes, that is the one. If you do nothing:", "Yes. This is what would come next:"),
     "hint_right_mine": ("Yes, that one. And what is your move?", "Yes, it is about that one. What do you do with it?"),
     "hint_wrong": ("Not that one.", "No, that one is not it."),
+    "first_rule": ("{What}: that can be trained, and we will. A first rule for it: {habit}", "Then we work on {what}. You can start with this today: {habit}"),
+    "hello_moment": ("{was}. For the next game: {habit}", "{was}. So today: {habit}"),
+    "own_other": ("A good rule, and I have written it down in your words. Put today's next to it: {habit}", "That one helps you in every game, so it stays as you said it. And the one from today: {habit}"),
+    "lesson_later": ("And {more} more with a hint or a second try: those count, too.", "You got {more} more after a second look."),
+    "own_then": ("In that game you played {move} here. What could {foe} do after it?", "You have been here before, and you played {move}. What was wrong with that?"),
+    "own_then_answer": ("After {move} the answer was {reply}. Which move does not allow that?", "You played {move}, and {foe} had {reply}. What do you play so that this does not work?"),
     "one_thing": ("One thing for your next game: {habit}", "Take this along into the next game: {habit}"),
     "how_to_see": ("{habit} That is the question that finds this one.", "By asking the same thing every time. Here it is this: {habit}"),
     "each_capture": (  # "do I need to go through every capture?"
@@ -1008,10 +1014,8 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "calm_1": (  # a hint in a position without a trick does not say so yet
         "What can each side take right now, and what happens after it?",
-        "Which checks are there, for you and for the other side?",
         "What would the other side play if it were their turn?",
         "Is any of your pieces in danger?",
-        "Which moves would the other side have to answer?",
     ),
     "calm_2": (
         "There is nothing to win here by force. Which of your pieces could stand better?",

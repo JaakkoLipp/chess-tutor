@@ -17,10 +17,10 @@ import chess
 from luft.board import words
 from luft.board.facts import mistake_facts
 from luft.board.judge import judge
-from luft.board.model import Fact, Names
+from luft.board.model import VALUE, Fact, Names
 from luft.lessons import homework, level, plan, positions, skills
 from luft.opponents.roster import EVERYONE, REGULARS
-from luft.scenes import talk
+from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, place, play
 from luft.scenes.moment import LOOKED
 from luft.store import memory
@@ -65,6 +65,9 @@ def _cap(s: str) -> str:
     return s[:1].upper() + s[1:]
 
 
+_PROTECTED = re.compile(r"\b(?:un)?(?:protected|defended|guarded|covered|protects?|defends?|guards?)\b|\btake (?:it )?back\b", re.I)
+
+
 class Lesson(Scene):
     name = "lesson"
     heading = "Lesson"
@@ -81,6 +84,7 @@ class Lesson(Scene):
         self.asked = 0
         self.sentence, self.question = "", ""  # what they took home last time, and what she asked about it
         self.shown: chess.Board | None = None  # a position of theirs that she explains something with
+        self.hit: tuple[chess.Board, chess.Move] | None = None  # what was taken there, and with what
         self.again = False  # she has asked once more for a sentence that fits today
         self.told: str | None = None  # the skill they named when she asked how they usually lose
         self.how = False  # and whether they have told her that at all
@@ -199,7 +203,9 @@ class Lesson(Scene):
         right, n = sum(r["right"] for r in self.results), len(self.results)
         if n < 2:
             return ""
-        return self._line("lesson_all" if right == n else "lesson_some" if right else "lesson_none", right=number(right), n=number(n))
+        later = sum(bool(r.get("solved")) and not r["right"] for r in self.results)
+        more = f" {self._line('lesson_later', more=number(later))}" if later else ""
+        return self._line("lesson_all" if right == n else "lesson_some" if right else "lesson_none", right=number(right), n=number(n)) + more
 
     async def _first_step(self) -> None:
         from luft.scenes.cards import Cards
@@ -254,13 +260,26 @@ class Lesson(Scene):
             if v.is_mistake and v.kind == "allowed" and blow and v.idea.id != "quiet":
                 after = board.copy(stack=False)
                 after.push(v.move)
-                self.shown, facts = board, (blow,)
+                self.shown, self.hit, facts = board, (after, v.reply.moves[0]), (blow,)
                 cues = [[CLEAR, place(board, "game")]]
                 own = words.say(board, v.move)
                 beats += [self._line("here_is_yours", when=memory.when(m["at"], room.store.now()), foe=memory.foe_name(m["foe"], inside=True), move=own), blow.text]
                 cues += [[{"do": "wait", "ms": 900}, play(board, v.move)], [play(after, v.reply.moves[0]), *draw((blow,))]]
         await room.tell(Brief(act="explain", job="", by_hand=True, facts=facts, fallback=("\n".join([*beats, self._line("explained")]),)), cues=[*cues, []])
         await room.show()
+
+    def _was_it_protected(self) -> str:
+        """"But my queen was protected, or not?" About the piece that is taken in the example."""
+        board, blow = self.hit
+        you, home = not board.turn, blow.to_square
+        piece, striker = (chess.piece_name(board.piece_type_at(s)) for s in (home, blow.from_square))
+        by = [f"your {chess.piece_name(board.piece_type_at(s))} on {chess.square_name(s)}" for s in board.attackers(you, home)]
+        if not by:
+            return f"No: nothing of yours can take back on {chess.square_name(home)}."
+        yes = f"Yes, {words.join(by)} {'looks' if len(by) == 1 else 'look'} after your {piece}."
+        if VALUE[board.piece_type_at(blow.from_square)] < VALUE[board.piece_type_at(home)]:
+            return f"{yes} But you would get a {striker} for a {piece}, and that is too little. Protection only helps when the attacker is worth at least as much as the piece."
+        return f"{yes} But that is not enough here: play the captures through, one after the other, and count."
 
     async def _practice(self) -> None:
         from luft.scenes import cards as scene
@@ -344,6 +363,8 @@ class Lesson(Scene):
                 asks = "?" in text and len(text.split()) >= 4 or bool(heard.hearsay)  # "but it was protected by my knight, or not?"
                 if (asks or heard.intent in ("question", "why_not", "goal", "feeling")) and self.asked < 4:
                     self.asked += 1
+                    if self.hit and _PROTECTED.search(text):
+                        return await asked.say(self, "answer", self._was_it_protected())
                     return await talk.reply(self, heard)
                 if self.first and self.at == 4 and (agree := _agrees(text)) is not None:
                     await self._tell("agreed", self._line("sounds_right" if agree else "sounds_wrong"))
@@ -401,15 +422,16 @@ class Lesson(Scene):
     async def _own_words(self, heard: Heard) -> None:
         s, text = self.room.store, heard.text
         own = heard.intent not in ("no_idea", "tell_me", "hint", "question") and len(text.split()) >= 4
-        if own and not (self.goal.skill in skills.all_named(text) or compose.lasting(text, LOOKED) and not talk.joking(heard)):  # "When in doubt, attack the queen." That is not what today was about
+        if own and not (skills.all_named(text) or compose.lasting(text, LOOKED) and not talk.joking(heard)):  # "When in doubt, attack the queen." That is not what today was about
             if not self.again:
                 self.again = True
                 return await self._tell("own_words", self._line("not_from_today", what=self.goal.what), ask=True)
             own = False
+        other = own and self.goal.skill not in skills.all_named(text) and bool(skills.all_named(text))
         line = text if own else self.goal.habit
         s.add("notes", at=s.stamp(), kind="takeaway", text=line, source=f"lesson {self.number}")
         s.set("lessons", self.id, takeaway=line, own_words=int(own))
-        await self._tell("kept", self._line("own_sentence") if own else self._line("lend", habit=self.goal.habit))
+        await self._tell("kept", self._line("own_other", habit=self.goal.habit) if other else self._line("own_sentence") if own else self._line("lend", habit=self.goal.habit))
         await self._next()
 
     async def on_act(self, name: str, args: dict) -> bool:

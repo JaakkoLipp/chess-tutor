@@ -345,7 +345,9 @@ async def progress(scene: Scene, text: str) -> None:
         p = due or min(REGULARS, key=lambda p: abs(p.rating - level))
         facts = [Fact("foe", "memory", line(scene, "play_homework" if due else "play_next", who=p.name, rating=str(p.rating)), 0, data={"foe": p.id})]
     elif _WENT_WRONG.search(text) and (row := s.row("select m.id from mistakes m join games g on g.id = m.game where g.result is not null order by g.id desc, m.win_before - m.win_after desc limit 1")):
-        memories = [m for m in (_last_game(s), memory.of(s, row["id"])) if m]
+        was = memory.of(s, row["id"])
+        habit = plan.GOALS.get(skills.of(was.data["idea"]), ("", ""))[1]
+        return await say(scene, "progress", f"{was.text} {habit}".strip())
     elif _REMEMBER.search(text):
         memories = [*memory.notes(s, "goal", 1), *memory.notes(s, "about", 1), *memory.notes(s, "takeaway", 1)][:2]
     elif _LAST_TIME.search(text):

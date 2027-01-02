@@ -18,7 +18,7 @@ from luft.store.memory import number
 
 # What the goal is, as the end of "Today is about ...", and the habit it is meant to build.
 GOALS: dict[str, tuple[str, str]] = {
-    "loose": ("pieces that nobody protects", "Before every move, look for the piece nobody protects, yours and theirs."),
+    "loose": ("pieces left where they can be taken", "Before every move, go round your pieces: which one can be taken, and what do you get back for it?"),
     "fork": ("one move that hits two things", "Before you move, look for squares from which one piece reaches two of yours."),
     "pin": ("pieces that cannot move because of what stands behind them", "When a piece stands on a line with your king or queen, ask whether it can still move."),
     "skewer": ("big pieces with something behind them on the same line", "Look along the lines: what stands behind your queen, your rook, your king?"),

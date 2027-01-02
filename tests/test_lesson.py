@@ -106,7 +106,7 @@ async def test_she_explains_before_she_asks_and_shows_their_own_move(analyst):  
     await d.room.handle({"t": "act", "name": "choose", "args": {"own": False}})
     await d.quiet()
     said = [b["text"] for b in [m for m in d.got if m["t"] == "tutor"][-1]["beats"]]
-    assert "nothing of yours could take back" in said[0] and "against Rosa" in said[1] and "bishop takes your knight on g5" in said[2], said
+    assert "Something of yours can take back" in said[0] and "against Rosa" in said[1] and "bishop takes your knight on g5" in said[2], said
     assert lesson.stage == "ready" and d.room.top is lesson and lesson.view().you == chess.BLACK
     await d.press("next")
     assert d.room.top.name == "cards"
@@ -247,7 +247,7 @@ async def test_what_first(text, own):
 async def test_homework_that_was_not_done_is_said_plainly():
     s = Store(":memory:")
     task = homework.give(s, 1, "fork", random.Random(1))
-    assert homework.check(s, task).text == "The homework was three positions. None of them is solved yet."
+    assert homework.check(s, task).text == "The homework was three positions. They are still waiting for you."
     s.add("attempts", at=s.stamp(), source="theme", skill="fork", right=1)
     assert homework.check(s, task).text == "The homework was three positions, and you solved one."
 

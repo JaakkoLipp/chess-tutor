@@ -297,6 +297,8 @@ class Cards(Scene):
         that = words.say(before, trap)
         That = that[:1].upper() + that[1:] + ("," if ", " in that else "")  # "Queen takes b7, check, would have been a mistake."
         text = self._pick([t.format(that=that, That=That) for t in compose.AVOIDED])
+        if v.kind == "allowed" and (blow := next((f for f in mistake_facts(v, self.names) if f.id == "answer"), None)):  # and why
+            text += f" This is what happens then: {blow.text}"
         return Fact("avoided", "verdict", text, 4, before.fen(), data={"move": trap.uci(), "proof": [["worse", v.win_before, v.win_after]]})
 
     async def _not_yet(self, v: Verdict, asked: bool = False) -> None:
@@ -381,11 +383,25 @@ class Cards(Scene):
         fact = next((f for f in known if f.reveals == self.level), None)
         if fact:
             text = self.room.first_hint(fact, self._pick(fact.data["ask"])) if self.level == 1 else self._pick(aloud(fact))
+        elif self.level < 3 and (was := self._then()):  # they have been here before
+            text = was
         else:  # nothing to find here. The first hint does not say so: in a game nobody would
             text = self._pick(compose.LINES[f"calm_{self.level}"])
         await self.room.tell(Brief(act=f"hint{self.level}", job="", by_hand=True, facts=(fact,) if fact else (), known=known, secret=secret, names=self.names, now=self.board, before=self.board, fallback=(text,)),
                              cues=[[CLEAR, *draw((fact,))] if fact and self.level >= 2 else [CLEAR]])
         await self.room.show()
+
+    def _then(self) -> str:
+        """An old moment of their own: what they played in that game is a better hint than any question out of a book."""
+        c, board = self.task.card, self.board
+        if not c or c.get("kind") != "allowed" or not c.get("reply") or board.fen() != self.task.fen:
+            return ""
+        played = chess.Move.from_uci(c["played"])
+        after = board.copy(stack=False)
+        after.push(played)
+        if self.level == 1:
+            return asked.line(self, "own_then", move=words.say(board, played), foe=self.names.foe)
+        return asked.line(self, "own_then_answer", move=words.say(board, played), reply=words.say(after, chess.Move.from_uci(c["reply"])), foe=self.names.foe)
 
     async def _chance(self) -> list[Fact]:
         """The hint ladder for a position nobody has moved in yet."""
@@ -438,7 +454,7 @@ class Cards(Scene):
         skills.learn(s, skill, clean and not self.hints, t.rating or self.room.rating)
         if t.card:
             cards.answered(s, t.card, clean, self.hints)
-        self.log.append({"source": t.source, "right": clean and not self.hints, "clean": clean})
+        self.log.append({"source": t.source, "right": clean and not self.hints, "clean": clean, "solved": ms is not None})
 
     async def on_say(self, text: str) -> None:
         if self.done:

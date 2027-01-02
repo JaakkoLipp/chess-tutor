@@ -527,3 +527,14 @@ def test_a_question_is_not_a_goal():
     assert not memory.notes(s, "goal", 1)
     memory.keep(s, "goal", "I want to reach 1000 by summer", "said")
     assert memory.notes(s, "goal", 1)
+
+
+def test_was_it_protected_or_not():
+    """"But the queen was protected by my knight and the pawn, or not?" It was, and it does not help."""
+    from types import SimpleNamespace as N
+
+    from luft.scenes.lesson import Lesson
+
+    board = chess.Board("rnb1kbnr/pppp1ppp/5q2/4p3/4P1N1/8/PPPP1PPP/RNBQKB1R w KQkq - 0 1")
+    said = Lesson._was_it_protected(N(hit=(board, chess.Move.from_uci("g4f6"))))
+    assert said.startswith("Yes, your pawn on g7 and your knight on g8") and "a knight for a queen" in said, said
