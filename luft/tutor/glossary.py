@@ -38,6 +38,7 @@ ENTRIES = (
     Entry("skewer", r"skewer", "A skewer is a pin turned around: the valuable piece stands in front. It has to step aside, and the piece behind it is taken."),
     Entry("backrank", r"back[- ]?rank", "The back rank is the row where your king starts. If your own pawns shut the king in and no rook or queen guards the row, one check along it is mate. An open square for the king, or a rook that stays home, stops it."),
     Entry("discovered", r"discover", "A discovered attack happens when one piece steps aside and the piece behind it suddenly attacks something. If that something is the king, it is a discovered check, and the piece that moved can do what it likes."),
+    Entry("out_of_check", r"\b(?:deal with|get out of|answer|stop|escape|respond to|react to) (?:the |a |my |his |her )?check\b(?! ?mate)", "There are three ways out of a check: the king moves away, something goes in between, or the piece that gives check is taken. If one of them works, the check is dealt with.", exact=True),
     Entry("double_check", r"double check", "In a double check two pieces give check at once. Blocking or taking one of them does not help; the king has to move."),
     Entry("loose", r"\bloose\b|\bhanging\b|undefended|unprotected|en prise", "A loose piece is one that nobody protects. Loose pieces are what most tactics live on, because an attack on them comes with a gain."),
     Entry("exchange", r"\bthe exchange\b|exchange up|exchange down", "Winning the exchange means getting a rook for a knight or a bishop."),

@@ -509,13 +509,13 @@ LINES: dict[str, tuple[str, ...]] = {
         "Same idea, fewer pieces, and you take {who}'s side for a moment. What do you play?",
         "A small position with the same idea. What is the move for {who}?",
         "Leave your game for a minute. In this small one, find the move for {who}.",
-        "~I use this one to show the idea without the furniture. {Who} to move.",
+        "~The same idea, and nothing else on the board to distract you. {Who} to move.",
     ),
     "example_yours": (
         "Same idea, fewer pieces. It is your move.",
         "A small position with the same idea. What do you play?",
         "Leave your game for a minute. In this small one, find your move.",
-        "~I use this one to show the idea without the furniture. Your move.",
+        "~The same idea, and nothing else on the board to distract you. Your move.",
     ),
     "simple_found": (
         "Yes. Here is your own position again. Where is the same idea in it?",
@@ -2009,10 +2009,10 @@ LINES: dict[str, tuple[str, ...]] = {
     "play_her": ("I sit beside the board, not opposite you. But {who} would play: {rating}. Shall I set it up?", "I only watch and ask. {who} has time, though: {rating}. Shall we?"),
     "a_game_with": ("Shall I set up a game?", "Would you like to play?"),
     "for_later": (  # she has let a mistake pass, and now the piece is gone
-        "That {piece} we talk about when the game is over.",
-        "Afterwards I want to hear how the {piece} got there.",
-        "I saw it. We come to that {piece} later, play on.",
-        "One for afterwards.",
+        "There goes your {piece}. We look at how that happened after the game.",
+        "You have lost a {piece} there. I have marked the move, and we look at it afterwards.",
+        "Your {piece} is gone. Play on, and after the game I show you the moment.",
+        "That was your {piece}. I keep the move for our talk after the game.",
     ),
     "saw_it": (  # "I lost my bishop and you said nothing"
         "I saw it. I do not stop you every time, or it would be my game. Do you want to look at it now?",

@@ -117,7 +117,7 @@ def _weighed(text: str, boards: Sequence[chess.Board], names: Names, before: str
                 said = pattern.sub(word, said)
             if len(spoken_of) == 1 and not _NAMES_ONE.search(text[: text.find(part)]):  # "nobody can take it": the piece she has just spoken of
                 said = _ON_IT.sub(rf"\1 {next(iter(spoken_of.values()))}", said, count=1)
-            if safe := _safe(said, boards, names) or _all_of_them(said, boards[0], names):
+            if safe := _safe(said, boards, names) or _uncovered(said, boards[0], names) or _all_of_them(said, boards[0], names):
                 yield replace(safe, asked=safe.asked or safe.whole and raw.rstrip().endswith("?"))
                 continue
             if _POINTS.search(said):
@@ -382,6 +382,19 @@ def _safe(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | N
             return Hearsay(_sentence(said), (m.group(3).lower() in ("safe", "ok", "okay")) == (bad is None), found.text, bool(_ASKS.match(said)), False, True, b)
         return None
     return None
+
+
+_UNCOVERED = re.compile(r"^(?:nothing|no piece|none) of (?:yours|your pieces) (?:covers|protects|guards|defends|is covering|is protecting|is guarding|protect|cover|guard|defend) (?:your \w+ on )?([a-h][1-8])$", re.I)
+
+
+def _uncovered(said: str, board: chess.Board, names: Names) -> Hearsay | None:
+    """"Nothing of mine covers d2." That is about their own pieces, and not about a king of the other side next to it."""
+    if not (m := _UNCOVERED.match(said.rstrip("."))):
+        return None
+    square = chess.parse_square(m[1].lower())
+    by = [f"your {chess.piece_name(board.piece_type_at(s))} on {chess.square_name(s)}" for s in board.attackers(names.you, square)]
+    fact = f"{_sentence(words.join(by))[:-1]} {'looks' if len(by) == 1 else 'look'} at {m[1]}." if by else f"Nothing of yours covers {m[1]}."
+    return Hearsay(_sentence(said), not by, fact, False, True, False, board)
 
 
 _KIND = r"my (king|queen|rook|bishop|knight|horse|pawn)(?: on ([a-h][1-8]))?"

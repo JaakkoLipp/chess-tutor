@@ -210,3 +210,12 @@ def test_a_check_that_nobody_has(said, fact):
     after.push_uci("b1c3")
     h = weigh(said, [after, b], Names(chess.WHITE, "Kwame"))
     assert (h.fact if h and not h.true else "") == fact, h
+
+
+def test_nothing_of_mine_covers_it():
+    """Her king stood next to the rook, and "Nothing of mine covers d2" got the answer that the rook was guarded by that king."""
+    board = chess.Board("r7/pp5p/8/8/2b5/P1R5/3R1PPP/2k3K1 b - - 3 33")
+    names = Names(chess.WHITE, "Rosa", "she", "her", "her")
+    assert weigh("Nothing of mine covers d2, so it's just gone.", [board], names, "").true
+    h = weigh("Nothing of mine covers g2.", [board], names, "")
+    assert not h.true and h.fact == "Your king on g1 looks at g2."

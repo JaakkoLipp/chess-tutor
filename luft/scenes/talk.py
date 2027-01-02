@@ -138,7 +138,7 @@ async def reply(scene: Scene, heard: Heard) -> None:
             return await asked.progress(scene, heard.text)
         case "question" | "was_it_ok" | "standing" | "threat":
             entries = glossary.find(heard.text)
-            if not entries and heard.intent == "question" and (near := await glossary.nearest(room.llm, heard.text)):
+            if not entries and heard.intent == "question" and not (scene.name == "moment" and scene.stage == "hint") and (near := await glossary.nearest(room.llm, heard.text)):
                 entries = [near]
             if entries:  # word for word: half a rule is a wrong one
                 e = room.explained = entries[0]

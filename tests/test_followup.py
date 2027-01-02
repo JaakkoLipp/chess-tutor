@@ -1163,3 +1163,10 @@ async def test_the_sum_is_said_once(analyst):  # noqa: F811
     await d.say("Oh man, his pawn on d4 can just take my queen on e3, can't it.")
     said = _heard(d)
     assert said.count("a queen") == 1, said
+
+
+async def test_taking_the_attacker_ends_a_check(analyst):  # noqa: F811
+    d = await _hinted(analyst, ("rnb1kbnr/ppp2ppp/8/8/3q4/8/PPK2PPP/RNBQ1BNR b kq - 1 7", "d4c4"), 2)
+    await d.say("Wait, what? How's he getting my queen? Doesn't he have to deal with the check first?")
+    said = _heard(d)
+    assert "three ways out of a check" in said and "double check" not in said, said

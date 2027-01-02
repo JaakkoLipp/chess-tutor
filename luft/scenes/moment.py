@@ -558,7 +558,7 @@ class Moment(Scene):
             return self._fresh_line(f"now_{kind}", **fill)
         if kind in ("before", "made") and fill["victim"] and self.v.idea.id == "loose":
             text = self._fresh_line("now_before", **fill)
-            return re.sub(r", protect it, or take the king(?: if you can)?", " or protect it", text).replace("three usual ways", "two ways")  # nobody takes a king
+            return re.sub(r", protect it, or take the king(?: if you can)?", " or protect it", text).replace("three usual ways", "two ways") if fill["striker"] == "king" else text  # nobody takes a king
         return self._fresh_line("now_two" if self.v.idea.id == "fork" and self.v.idea.ply == 0 else "now_any")
 
     def _plainly(self, answered: bool = False) -> str:
@@ -1312,7 +1312,7 @@ class Moment(Scene):
         then = after.copy(stack=False)
         then.push(blow)
         prey = then.piece_type_at(back.to_square)
-        if VALUE.get(victim, 0) < 3 or not prey:
+        if VALUE.get(victim, 0) < 3 or not prey or back.to_square == blow.to_square:  # an even trade on one square is no news
             return ""
         where = lambda s: chess.square_name(s)  # noqa: E731
         return (f"{self.who.foe}'s {chess.piece_name(striker)} can take your {chess.piece_name(victim)} on {where(blow.to_square)} now, and then your {chess.piece_name(then.piece_type_at(back.from_square))} "
