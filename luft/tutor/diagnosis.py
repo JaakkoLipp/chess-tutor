@@ -241,15 +241,19 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
     d.hoped = d.hoped or h.reasons.get("expected", "")
     if v is not None and "line" not in h.reasons and set(words.read_squares(h.reasons.get("vague", ""))) - {v.move.to_square}:
         h = replace(h, reasons={"line" if k == "vague" else k: q for k, q in h.reasons.items()})  # "I saw bishop to f6, looking good for me": that is a move they reckoned with
-    fits = {k for k in h.reasons if CONFIRMS.get(k) in d.signs}
+    if _MY_NEXT.search(h.reasons.get("line", "")) and not _FOES_TURN.search(h.reasons["line"]):
+        h = replace(h, reasons={k: q for k, q in h.reasons.items() if k != "line"} if set(h.reasons) & {"attack", "king", "plan"} else {"attack" if k == "line" else k: q for k, q in h.reasons.items()})
+    fits = {k for k in h.reasons if CONFIRMS.get(k) in d.signs or k == "first_look" and _FIRST.search(h.reasons[k])}  # "I went with the first move I saw" is no wish: it says how they thought
+    if "free" in fits and len(h.reasons) > 1 and not _FOR_THE_TAKING.search(h.reasons["free"]):
+        fits.remove("free")  # "I just took on f4 and figured you'd take back": the move itself, and the thought comes after it
     thought = [k for k in h.reasons if k not in AIMS or k in fits]
     d.thought |= bool(thought) or "first_look" in h.reasons
     for place, (kind, quote) in enumerate(h.reasons.items()):
         share = (1.0, 0.7)[min(thought.index(kind), 1)] if kind in thought else (0.6 if thought else 1.0) * (1.0, 0.6, 0.3)[min(place, 2)]
         if kind in d.heard:
             share *= 0.4
-        if kind == "free" and len(thought) > 1 and not _GREEDY.search(quote):
-            share *= 0.35  # "okay, so I take the pawn, and then I saw...": the move itself, and the thought comes after it
+        if kind == "free" and len(h.reasons) > 1 and thought and not _FOR_THE_TAKING.search(quote):
+            share *= 0.35  # "okay, so I take the pawn, and then I saw...": the same
         witness = WITNESS[kind]
         if kind == "own_side" and "weakened_own_king" in d.signs and _MY_KING.search(quote):
             witness = {"weakened_own_king": 3.0}  # what they did not look at was their own king
@@ -288,8 +292,10 @@ def from_words(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
 # These reasons name one particular error by themselves, once the board shows that it could have happened.
 CONFIRMS = {"free": "grabbed_material", "took_back": "automatic_recapture", "trade": "traded_without_reason", "guard": "moved_the_guard", "winning": "relaxed_when_winning", "upset": "rushed_after_setback",
             "one_step": "one_move_threat", "king": "attacked_alone", "alone": "attacked_alone", "in_between": "missed_in_between", "count": "miscounted_exchange", "near": "missed_far_piece"}
-_GREEDY = re.compile(r"\b(?:free|grab\w*|snatch\w*|nab\w*|for nothing|hanging|win(?:s|ning)?|won|extra|material|up a|gift|loose|unprotected|undefended|resist|bonus|taking|just (?:took|take|sitting|standing|there)|there for)\b", re.I)
-_FOR_THE_TAKING = re.compile(_GREEDY.pattern.replace("|just (?:took|take|sitting|standing|there)", "|just (?:sitting|standing|there)"), re.I)
+_FOR_THE_TAKING = re.compile(r"\b(?:free|grab\w*|snatch\w*|nab\w*|for nothing|hanging|win(?:s|ning)?|won|extra|material|up a|gift|loose|unprotected|undefended|resist|bonus|taking|just (?:sitting|standing|there)|there for)\b", re.I)
+_FIRST = re.compile(r"\bfirst (?:move|idea|thing|one|thought)\b", re.I)
+_MY_NEXT = re.compile(r"\b(?:then|next|after that)\b[^.?!]{0,20}\bi(?:'ll|'d| can| could| will| would| might| get to)\b", re.I)  # "and then next I could push on it": a plan, and no line of moves
+_FOES_TURN = re.compile(r"\b(?:he|she|they|you|it)(?:'ll|'d|'s|'re)?\b[^.?!,]{0,24}\b(?:tak\w+|play\w*|go\w*|mov\w+|answer\w*|repl\w+|recapture\w*|ha(?:s|ve) to|check\w*)\b|\b(?:takes|recaptures|stopped)\b", re.I)
 _AFRAID = re.compile(r"\b(?:worr\w+|scar\w+|afraid|fear\w*|threat\w*|attack\w*|danger\w*|nervous|protect\w*|defend\w*|sav(?:e|ing)|out|coming|after|escap\w+|away from|stop\w*|block\w*|prevent\w*|before|hit\w*|aim\w*|eye\w*|take|taking|hurt\w*|get me)\b", re.I)
 _ROOM = re.compile(r"\b(?:space|room|crowd\w*|shov\w+|kick\w*|chas\w+|expand\w*|push\w* (?:\w+ ){0,2}(?:back|away|off))\b", re.I)
 _ONLY = re.compile(r"\b(?:only|just|nothing but)\b", re.I)
@@ -305,11 +311,16 @@ _LOOKING_BACK = re.compile(r"\b(?:before(?! (?:i|we|you|he|she|they|it|my|the|th
                            r"i was (?:\w+ )?(?:\w+ing|busy)|(?:was|were) still)\b", re.I)
 
 
+_A_CHECK = re.compile(r"\b(?:saw|see|seen|thought|liked|wanted|took|about|only|just) (?:\w+ )?(?:the|a|that|it was a) check\b", re.I)
+
+
 def later(d: Diagnosis, h: Heard, v: Verdict | None = None) -> None:
     """What they say about the first move once they have seen what was wrong with it. Often that is where the truth comes out.
     That they missed something is no news by then, so it does not count."""
     sentences = re.split(r"(?<=[.!?])\s+", h.text)
     back = {k: q for k, q in h.reasons.items() if k not in ("unseen", "own_side", "vague") and any(q.strip(" .,!") in s and _LOOKING_BACK.search(s) for s in sentences)}
+    if v is not None and not v.board.gives_check(v.move) and not v.board.is_check():
+        back = {k: q for k, q in back.items() if not _A_CHECK.search(q)}  # "before I just saw the check": their move gave none, so that is about something they have just named
     if "free" in back and not _FOR_THE_TAKING.search(back["free"]):
         del back["free"]  # "my knight just took the pawn, so that is fine": that is what stands on the board, and no reason
     if back:
@@ -323,7 +334,7 @@ def split(d: Diagnosis, seen: bool | None) -> None:
     d.thought = d.thought or seen is not None
     if seen:
         d.add("stopped_early", 3.0, "saw the reply and dismissed it")
-    elif seen is False and not d.heard & {"line", "expected", "lost_track"}:  # who worked out a line has just told us how they came to miss it
+    elif seen is False and not d.heard & {"line", "expected", "lost_track"} and not any(e == "first_idea_only" and _FIRST.search(why) for e, _, why in d.why):  # who worked out a line, or took the first idea, has just told us how they came to miss it
         told = max((e for e in ERRORS if ERRORS[e]["family"] == "missed_threat"), key=d.scores.get)  # not seen: that is the family, and their words say which of the five
         d.add(told if d.scores[told] >= 2 else next((e for e in ("moved_the_guard", "ignored_last_move", "missed_far_piece") if e in d.signs), "saw_only_own_attack"), 2.5, "did not see the reply")
 
@@ -369,7 +380,7 @@ ABOUT: dict[str, tuple[str, ...]] = {
     "one_move_threat": ("Your {piece} attacks something there. Say {foe} sees it and steps away: do you like it on that square then?", "Your {piece} attacks something there. And once {foe} has answered that, what does it do?", "What was your next move going to be, if {foe} simply got out of the way?"),
     "traded_without_reason": ("Who is happier once those two are off the board, you or {foe}?", "What did you like about the swap?", "What was the trade good for?"),
     "moved_the_guard": ("What was the {piece} doing on its old square?", "Did the {piece} have a job where it came from?", "What had the {piece} been looking after until then?"),
-    "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?", "Why do you think {foe} had played that last move?"),
+    "ignored_last_move": ("What did you make of {foe}'s last move?", "{foe} had just moved. What did that move do, as you saw it?", "Why do you think {foe} played that last move?"),
     "relaxed_when_winning": ("How did the game feel to you just before that move?", "How did you think you were standing?", "How sure of the game were you at that point?"),
     "rushed_after_setback": ("Was your head on this move, or still on the one before?", "What was going through your mind just before it, the board or the last two moves?", "Were you still thinking about something that had happened before?"),
     "grabbed_material": ("What did you look at before you took the {taken}?", "What did you think when you saw that {taken} standing there?", "Was there a reason for {foe} to leave that {taken} there?"),

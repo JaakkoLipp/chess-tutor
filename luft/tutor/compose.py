@@ -477,7 +477,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "Yes. Here is your own position again. Where is the same idea in it?",
         "Yes. Now with all the pieces back: can you see it here too?",
         "That is the idea. The full board is back. Find it once more.",
-        "Yes. Your own position is back, and the same move works there. Which one is it?",
+        "Yes. Your own position is back, and the same idea works there. Where?",
     ),
     "stuck": (
         "Then we take it more slowly.",
@@ -741,6 +741,16 @@ LINES: dict[str, tuple[str, ...]] = {
         "Yes, one of the {piece}s. Which one?",
         "It is about a {piece}, yes. You have more than one. Which?",
         "One of the {piece}s, yes. Find out which.",
+    ),
+    "half_hand": (  # "maybe she takes something with her knight?" It can, and another piece can do it as well
+        "{foe}'s {piece} can take something, yes. What?",
+        "With the {piece}, that is possible. What does it reach?",
+        "Yes, {his} {piece} has something in reach. What?",
+    ),
+    "other_answer": (  # "look for an answer you would not like." "I don't know what you mean."
+        "I mean {foe}'s next move. What else could {he} play?",
+        "It is {foe}'s turn now. Leave out the move you have just named. What is there besides?",
+        "Turn the board round in your head. You are {foe} now. What would you try?",
     ),
     "not_that_one": (  # "the knight on b1, then?", and it is the other knight
         "Not that {piece}. There is another one.",
@@ -1205,7 +1215,6 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "review_end": (
         "That is all I had on this one.",
-        "That was the last one.",
         "That is enough for one game.",
         "We will leave it there.",
         "That is it for this game.",

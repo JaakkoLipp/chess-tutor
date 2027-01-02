@@ -177,16 +177,18 @@ def ahead(boards: Sequence[chess.Board], mentions: Sequence) -> list[chess.Board
 def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | None:
     """A piece they see that is not there. If one could get there with a single move, they may be a move ahead, and she is silent."""
     sits = {m.group(3).lower() for m in _SITS.finditer(said)}
-    said = _SITS.sub(r"\1 \2 \3", said)
+    said, blocks = _SITS.sub(r"\1 \2 \3", said), bool(_BLOCKS.search(said))
     for m in _WHERE.finditer(said):
         whose, kind, square = (m.group(1) or "the").lower(), chess.PIECE_NAMES.index(m.group(2).lower()), chess.parse_square(m.group(3).lower())
         colour = names.you if whose == "my" else None if whose in ("the", "that", "this", "your") else not names.you
         there = [b.piece_at(square) for b in boards]
         if any(p and p.piece_type == kind and colour in (None, p.color) for p in there):
             continue
-        if m.group(3).lower() not in sits and any(_can_get(b, side, kind, square) for b in boards for side in chess.COLORS if colour in (None, side)):
+        if m.group(3).lower() not in sits and any(_can_get(b, side, kind, square) for b in boards for side in ((not names.you,) if blocks else chess.COLORS) if colour in (None, side)):
             continue
         p, piece, on, meant, other = there[0], chess.piece_name(kind), chess.square_name(square), "", None
+        if blocks and not any(there):
+            return Hearsay(_sentence(said), False, f"There is nothing on {on}.", False, False, True, boards[0], empty=square)
         if p and re.search(rf"^\W*(?:was|were|is|are|'s|it's)\b(?: \w+)? (?:an?|my|your|his|her|their) (?:\w+ )?{chess.piece_name(p.piece_type)}\b", said[m.end():], re.I):
             continue  # "the knight on a7 was actually a pawn": they have put it right themselves
         if p is None:
@@ -206,6 +208,7 @@ def _ghost(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | 
     return None
 
 
+_BLOCKS = re.compile(r"\b(?:block(?:s|ing)|(?:is|stands|sits|sitting|standing|'s) in (?:the|its|my|his|her) way|stopping (?:it|me|my))\b", re.I)
 _STANDS_THERE = re.compile(r"^(?:the |that )?([a-h][1-8])(?:'s| is) (?:just |already |still |always )*(?:sitting|standing|in (?:the|its|my) way|blocking|stopping|occupied|taken|there)\b", re.I)
 
 
@@ -289,6 +292,8 @@ def _same_side(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsa
     board = seen[0]
     side, square = board.color_at(a), chess.square_name(a)
     mine = side == names.you
+    if whose == "my" and not mine and any(_can_get(x, names.you, kind, a) for x in boards):
+        return None  # "my pawn on e4 takes his knight": it gets to e4 by taking there, and they are a move ahead
     fact, meant = f"Both of those are {'yours' if mine else names.foe + chr(39) + 's'}.", ""
     other = [s for s in board.attackers(not side, b) if board.piece_type_at(s) == kind]
     if len(other) == 1 and board.piece_type_at(a) == kind and whose != ("my" if mine else "his"):

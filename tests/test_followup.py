@@ -1015,3 +1015,79 @@ async def test_a_habit_does_not_say_the_same_word_again():
 async def test_a_dance_around_the_same_words_is_noticed():
     from luft.scenes.moment import _twice
     assert _twice("Where are there more attackers than protectors?", "One of Tomasz's pieces has more attackers than protectors.")
+
+
+KNIGHT_TO_G4 = ("r1bqk2r/1pp1nppp/1p1p1n2/1P2N3/4P3/2PP4/P4PPP/RN1QKB1R w KQkq - 0 10", "e5g4")
+ROOK_ON_G8 = ("r2qk1r1/ppp2p2/2n1bB2/4p3/5p2/3P4/PPP5/R2QKBR1 b Qq - 0 16", "d8f6")
+KING_TO_F5 = ("8/R6p/4k3/8/3r4/6K1/PPP3PP/5r2 b - - 0 27", "e6f5")
+PASSED_PAWN = ("4r1k1/pp4pp/8/2p1P3/8/8/P5PP/2K1R3 w - - 0 22", "e1e4")
+
+
+async def test_another_piece_that_can_take_there_as_well(analyst):  # noqa: F811
+    """The bishop takes on g4, and so could the knight. That gets a yes, and the square stays a secret."""
+    d = await _hinted(analyst, KNIGHT_TO_G4, 1)
+    await d.say("I don't know, maybe she just takes something with her knight? Hard to see a free one though.")
+    assert d.acts[-1] == "half" and d.room.top.level == 1
+    said = _heard(d)
+    assert "knight" in said and "g4" not in said, said
+
+
+async def test_no_bishop_any_more_but_the_rook_it_is(analyst):  # noqa: F811
+    """"The rook and the bishop. Maybe the rook?" There is no bishop, and that is no reason to say no to the rook."""
+    d = await _hinted(analyst, KING_TO_F5, 1)
+    d.room.top.asking = "Which of Tomasz's pieces work along whole lines?"
+    await d.say("The long ones? The rook and the bishop. But I don't know which one you mean. Maybe the rook, since my king was near the rook before?")
+    assert d.acts[-1] == "half"
+    said = _heard(d)
+    assert "no bishop on the board" in said and any(spoken(t) in said for t in compose.lines("half_striker", piece="rook", foe="Tomasz")), said
+
+
+async def test_the_question_which_rook_is_over_once_she_has_named_it(analyst):  # noqa: F811
+    """"A rook, yes. Which one?" Then she says which, and "the queen takes g8" is an answer to another question: no queen does."""
+    d = await _hinted(analyst, ROOK_ON_G8, 1)
+    await d.say("maybe my rook? not sure")
+    assert d.room.top.which == chess.ROOK
+    await d.press("hint")
+    assert d.room.top.which is None
+    d.room.top.asking = "Which lines lead to your rook on g8, and who stands on them?"
+    _heard(d)
+    await d.say("the queen takes g8 check")
+    assert "queen doesn't reach g8" in _heard(d)
+
+
+async def test_the_pawn_they_have_just_pushed(analyst):  # noqa: F811
+    from luft.tutor import answers
+    d = await _hinted(analyst, ("1kr2b1r/pp1q4/3p4/P2PpN1p/1P3p2/3Q1P2/6PP/R4RK1 b - - 2 23", "b7b6"), 1)
+    got = answers.parts(d.room.top.v, "If he takes something, probably that pawn I just pushed?")
+    assert got.targets == {chess.B6} and not got.vague
+
+
+async def test_nothing_stands_in_the_way_of_the_pawn(analyst):  # noqa: F811
+    """"The pawn on e6 is blocking it", "my pawn can take on e6": e6 is empty, and it is the right square."""
+    d = await _hinted(analyst, PASSED_PAWN, 1)
+    await d.say("Oh, it's the pawn on e6 that's blocking it. That's the one I need to go after.")
+    assert "nothing on e6" in _heard(d)
+    await d.say("Oh. My pawn on e5 can just take on e6. I didn't even see that it captures.")
+    assert d.acts[-1] == "found"
+    assert "nothing on e6 to take" in _heard(d)
+
+
+async def test_a_pawn_that_gets_there_by_taking(analyst):  # noqa: F811
+    """"My pawn on e4 takes his knight on f3." It gets to e4 by taking, so they are a move ahead, and not wrong about whose it is."""
+    d = await _hinted(analyst, ("rnbqkbnr/ppp1pppp/8/3p4/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2", "g8f6"), 2)
+    await d.say("Oh, my pawn on e4 takes his knight on f3. So I'm attacking something for real.")
+    assert "Both of those" not in _heard(d)
+
+
+async def test_what_do_you_mean_by_another_answer(analyst):  # noqa: F811
+    """She has asked for an answer they would not like, and they do not know what she means: then the question is put in other words."""
+    d = await _hinted(analyst, KNIGHT_TO_G4, 1)
+    d.room.top.level = 0
+    ways = {spoken(t) for t in compose.lines("other_answer", foe="Tomasz", he="he", his="his")}
+    assert spoken(d.room.top.rephrase()) in ways
+
+
+async def test_a_guess_with_a_question_mark_is_an_answer(analyst):  # noqa: F811
+    d = await _hinted(analyst, KNIGHT_TO_G4, 2)
+    await d.say("my pawn on e4?")
+    assert d.acts[-1] != "answer"

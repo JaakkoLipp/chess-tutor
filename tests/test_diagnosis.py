@@ -194,3 +194,36 @@ def test_what_stands_on_the_board_now_is_no_reason():
     assert d.scores == before and d.error == "assumed_reply"
     diagnosis.later(d, heard("I just grabbed the pawn because it was free.", free="I just grabbed the pawn because it was free"), v)
     assert d.scores["grabbed_material"] > before["grabbed_material"]
+
+
+def _told(**reasons: str) -> Diagnosis:
+    d = Diagnosis()
+    from_words(d, heard(**reasons))
+    return d
+
+
+def test_the_first_move_they_saw_is_how_they_thought():
+    """"I went with the first move I saw, without checking anything else." That they checked nothing follows from it."""
+    d = _told(first_look="just went with the first move I saw there", own_side="without really checking anything else")
+    split(d, False)
+    assert d.error == "first_idea_only"
+
+
+def test_what_i_do_next_is_a_plan_and_no_line_of_moves():
+    d = _told(attack="I wanted to line up something on it", line="So queen to e3, and then next I could maybe push on it")
+    assert d.scores["stopped_early"] == 0
+    assert _told(line="I take, he takes, and then I can take again").scores["stopped_early"] > 2
+
+
+def test_taking_is_the_move_and_not_the_reason():
+    """"I just took on f4 and figured you'd have to take back." The reason is what comes after the "and"."""
+    both = _told(free="I just took on f4", expected="figured you'd have to take back")
+    assert both.scores["assumed_reply"] > 2 * both.scores["grabbed_material"]
+    assert _told(free="I saw a free pawn", expected="figured you'd have to take back").scores["grabbed_material"] > 1.7
+
+
+def test_a_check_that_their_move_did_not_give(recapture):
+    """"Before, I just saw the check": they have just named a check, and the move they are asked about was none."""
+    d, said = Diagnosis(), "Before I just saw the check and figured it was fine"
+    diagnosis.later(d, heard(first_look=said), recapture)
+    assert d.scores["first_idea_only"] == 0

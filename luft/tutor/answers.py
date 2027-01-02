@@ -160,7 +160,7 @@ _LOOKED_AT = re.compile(r"\bi(?:'ve| have)? (?:already |also |just |even )?(?:lo
 _FINDS_NONE = re.compile(r"\b(?:(?:do|did|ca|could)(?:n'?t| not)|cannot|can not) (?:\w+ ){0,2}?(?:see|find|spot|tell|get)\b|\b(?:neither|none|nothing)\b|\bno idea\b", re.I)
 
 
-_JUST_MOVED = re.compile(rf"\b(?:the|that) (?:one|piece|{_KIND}) (?:that )?i(?:'ve| have)? just (?:moved|played|put|brought)\b|"
+_JUST_MOVED = re.compile(rf"\b(?:the|that) (?:one|piece|{_KIND}) (?:that )?i(?:'ve| have)? just (?:moved|played|put|brought|pushed|advanced|shoved|developed)\b|"
                          rf"\bmy (?:\w+ )?(?:one|piece|{_KIND}) (?:that|which|who)(?:'s| has| is| had)? just (?:went|gone|taken|took|grabbed|captured|moved|jumped|hopped|came|come|landed|ate|eaten|snatched|walked|stepped|run|ran)\b|"
                          r"\b(?:the|that) (?:one|piece) (?:that|which|who)(?:'s| has)? just (?:took|taken|grabbed|captured|ate|eaten|snatched|went|moved|jumped)\b(?! my\b)", re.I)
 _OFF = re.compile(r"^(?:'s| is| was)?(?: (?:already|now|just|long))* (?:gone|off the board|out of the way|dead)\b", re.I)  # "his pawn's gone"
@@ -324,6 +324,8 @@ _I_HOP = re.compile(rf"\b(?:maybe|perhaps|could|might|probably|something with|a 
 _MINE_DOES = re.compile(rf"\bmy (?:\w+ )?{_KIND}(?:'s| is| was) (?:the one )?(?:just |already |that is |that's |who is |who's )*(?:doing|taking|attacking)\b", re.I)  # "my knight's the one doing the taking"
 
 
+# "Maybe she just takes something with her knight?"
+_WITH = re.compile(rf"\b(?:maybe|perhaps|could|might|probably|i guess)\b[^.?!]{{0,24}}\b(?:tak(?:e|es|ing)|captur(?:e|es|ing)|grab(?:s|bing)?|win(?:s|ning)?|do(?:es|ing)?|hit(?:s|ting)?) (?:it|that|something|one|this) with (?:his|her|their|the|a|that|\w+'s) {_KIND}\b[^.?!]{{0,16}}\W*$", re.I)
 # "I guess the knight's kind of on its own over there?"
 _LONELY = re.compile(rf"\b(?:the|that|my) {_KIND}(?: on [a-h][1-8])?(?:'s| is| looks| seems) (?:\w+ ){{0,3}}?(?:on (?:its|his|her) own|(?:all )?alone|loose|hanging|unprotected|undefended|unguarded|weak|lonely)\b", re.I)
 # "Is it my knight that's in trouble now?", "Maybe you mean my bishop is weak?"
@@ -335,7 +337,12 @@ _WONDERS = re.compile(r"\?\W*$|\b(?:maybe|perhaps|probably|you mean|i guess|my g
 def guesses(text: str, own: bool = False) -> list[str]:
     """The sentences that are nothing but a guess at a piece. `own`: she is asking for a move of theirs."""
     said = _sentences(re.sub(r"(?<=\w), (?=(?:maybe|perhaps|is it|(?:some|any)thing with)\b)", ". ", text.replace("\u2019", "'")))
-    return [s for s in said if (any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS, *([_I_HOP] if own else []))) or (_TROUBLED.search(s) or _LONELY.search(s)) and _WONDERS.search(s)) and not _MINE_DOES.search(s)]
+    return [s for s in said if (any(p.search(s) for p in (_BARE, _PREY, _PUSH, _HOPS, _WITH, *([_I_HOP] if own else []))) or (_TROUBLED.search(s) or _LONELY.search(s)) and _WONDERS.search(s)) and not _MINE_DOES.search(s)]
+
+
+def only_names(guess: str) -> bool:
+    """"Maybe the rook?" They name a piece, and not what happens to it."""
+    return bool(_BARE.search(guess))
 
 
 _FINE = re.compile(rf"\bmy (?:own )?({_KIND})(?: (?:on|at) ([a-h][1-8]))?(?:'s| is| looks?| seems?| should be) (?:\w+ ){{0,2}}?(?:fine|safe|ok(?:ay)?|all ?right|good there|in no danger)\b", re.I)
@@ -447,6 +454,15 @@ def also_takes(v: Verdict, text: str) -> chess.Move | None:
             if m.to_square == blow.to_square and board.piece_type_at(m.from_square) in got.others:
                 return m
     return None
+
+
+def nothing_to_take(v: Verdict, heard: Heard) -> str:
+    """"My pawn on e5 can just take on e6." It belongs on e6, and nothing stands there. What is wrong with their words, or nothing."""
+    board, best = scene(v)
+    if v.kind != "missed" or best is None or board.is_capture(best):
+        return ""
+    return next((x.illegal for x in heard.mentions if x.illegal.startswith("there is nothing on") and x.whose != "foe" and best.to_square in x.squares
+                 and (best.from_square in x.squares or chess.piece_name(board.piece_type_at(best.from_square)) in heard.text[slice(*x.span)].lower())), "")
 
 
 def let_go(v: Verdict, text: str) -> bool:
