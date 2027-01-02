@@ -105,9 +105,9 @@ class Review(Scene):
         await self.room.show()
         if not n:
             return await self._tell("review", self._line("talked" if any(r["told"] for r in self.all) else "no_notes"))
-        text = "" if self.straight else compose.moments(n, number(n), self.room.store.recent(n=compose.FAR), self.room.rng)
+        text = "" if self.straight else compose.moments([chess.Board(r["fen"]).fullmove_number for r in self.moments], number(n), self.room.store.recent(n=compose.FAR), self.room.rng)
         own = len(self.moves[int(self.board_at(0).turn != self.you) :: 2])
-        if own < SHORT:  # nobody has to look for a turning point in three moves
+        if own < SHORT or n == 1:  # nobody has to look for a turning point in three moves, and with a single one there is nothing to choose
             if text:
                 await self._tell("review", text, (Fact("count", "moment", text, 0),))
             return await self._go_on()
@@ -243,6 +243,8 @@ class Review(Scene):
         i = asked.named(text, self.board_at(0), self.moves, self.who, dict(enumerate(json.loads(self.g["curve"])))) if heard.intent not in ("quiet", "goal", "progress", "standing", "play_on") and (heard.intent != "why_not" or not heard.mentions) else None
         if (self.at >= 0 or not _EVERYTHING.search(text)) and heard.intent in ("progress", "standing", "question") and (re.search(r"\bi play(?:ed)?\b|\bmy (?:game|play)\b|\bthe game\b", text, re.I) or heard.intent == "standing" and self.ply == len(self.moves)):
             return await self._tally()
+        if i is not None and i + 1 < len(self.moves) and heard.intent != "was_it_ok" and "?" not in text and self.board_at(i).turn != self.you and any(r["fen"] == self.board_at(i + 1).fen() for r in self.moments):
+            i += 1  # "when her queen came to g3 I did not know what to do": it is their answer to it that she had stopped at
         if heard.intent == "was_it_ok" and i is None:
             i = next((k for k in reversed(range(self.ply)) if (k % 2 == 0) == (self.board_at(0).turn == self.you)), None) if self.ply < len(self.moves) else None
             if i is None:

@@ -79,6 +79,6 @@ def test_a_word_about_the_person_is_heard(text, kind):
 def test_the_number_of_moments_is_said_in_another_way_the_next_time():
     rng, said = random.Random(4), []
     for _ in range(60):
-        said.insert(0, compose.moments(2, "two", said, rng))
+        said.insert(0, compose.moments([7, 19], "two", said, rng))
     assert all(a != b for a, b in zip(said, said[1:], strict=False)) and all(t[0].isupper() for t in said)
     assert len(set(said[:5])) == 5

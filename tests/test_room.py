@@ -150,11 +150,9 @@ async def test_after_the_game_she_asks_before_she_shows(analyst, monkeypatch):
     await d.move("c3d5")
     await d.press("play_on")
     await d.press("resign")
-    assert d.acts[-1] == "game_over" and "one moment" in d.last.lower() and d.last.endswith("?")
-    await d.press("start_review")
-    assert d.room.top.name == "review" and d.acts[-1] == "review" and d.last.endswith("?")
-    await d.say("when i took on d5 with the knight")
-    assert d.room.top.name == "moment" and "review_answer" in d.acts
+    assert d.acts[-1] == "game_over"
+    await d.press("start_review")  # a single moment: she does not ask which one
+    assert d.room.top.name == "moment" and d.acts[-1] == "ask" and d.last.endswith("?")
     await d.press("play_on")
     assert d.room.top.name == "review" and d.acts[-1] == "review_end"
 
@@ -662,9 +660,10 @@ QXG6 = ("2k1qr2/ppp1nNp1/3p2r1/2nPp2Q/2P1P3/1PN5/P4PPP/R4RK1 w - - 1 17", "h5g6"
 BG4 = ("rnbqkb1r/ppp2ppp/3p1n2/3Pp1B1/4P3/8/PPP2PPP/RN1QKBNR b KQkq - 2 4", "c8g4")  # Bxf6, and after the recapture Qxg4
 
 
-async def test_the_reason_for_the_first_move_is_no_reason_for_the_second(analyst):
+async def test_the_reason_for_the_first_move_is_no_reason_for_the_second(analyst, monkeypatch):
     d = Desk(analyst)
     await _talk_about(d, *QXG6, "I counted the attackers and defenders on g6, we have enough there")
+    monkeypatch.setattr(d.room.rng, "random", lambda: 0.1)  # so that she asks how they found the second move
     await d.say("knight takes g6")
     await d.move("f7g5")
     assert d.room.top.stage == "why", d.last

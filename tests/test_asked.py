@@ -96,6 +96,14 @@ async def test_she_says_what_she_is(analyst):  # noqa: F811
     assert not glossary.about_her("are you sure?") and not glossary.about_her("is that a real threat")
 
 
+def _another(s, game: int) -> None:
+    """A second open moment of the same game. With a single one she goes straight to it and asks nothing."""
+    b = chess.Board()
+    for u in GAME[:24]:
+        b.push_uci(u)
+    s.add("mistakes", game=game, ply=24, at=s.stamp(), source="game", fen=b.fen(), played="c4d5", reply="d5e5", better="c4b3", idea="loose", kind="allowed", win_before=50, win_after=38, ms=1500, hints=0, solved=0, told=0, pieces="[]")
+
+
 async def test_where_it_turned_is_looked_up(analyst):  # noqa: F811
     """They name the place where they felt it. She knows from the curve that it was decided before that."""
     d = Desk(analyst)
@@ -106,6 +114,7 @@ async def test_where_it_turned_is_looked_up(analyst):  # noqa: F811
     for u in GAME[:28]:
         before.push_uci(u)
     s.add("mistakes", game=id, ply=28, at=s.stamp(), source="game", fen=before.fen(), played="c2c4", reply="d5e5", better="e2e7", idea="pin", kind="allowed", win_before=50, win_after=8, ms=1500, hints=0, solved=0, told=0, pieces="[]")
+    _another(s, id)
     await d.room.push(Lobby(d.room))
     await d.room.go(Review(d.room, id))
     await d.quiet()
@@ -125,6 +134,7 @@ async def test_when_they_leave_the_choice_to_her(analyst):  # noqa: F811
     for u in GAME[:28]:
         before.push_uci(u)
     s.add("mistakes", game=id, ply=28, at=s.stamp(), source="game", fen=before.fen(), played="c2c4", reply="d5e5", better="e2e7", idea="pin", kind="allowed", win_before=50, win_after=8, ms=1500, hints=0, solved=0, told=0, pieces="[]")
+    _another(s, id)
     await d.room.push(Lobby(d.room))
     await d.room.go(Review(d.room, id))
     await d.quiet()
@@ -138,7 +148,7 @@ async def test_a_moment_that_is_behind_them_is_not_new(analyst):  # noqa: F811
     d = Desk(analyst)
     s = d.room.store
     id = s.add("games", started=s.stamp(), ended=s.stamp(), foe="tomasz", foe_rating=830, you="white", moves=GAME, result="lost", reason="checkmate", curve=[50] * 29 + [8] * 12)
-    for ply, played, better, idea, solved in ((28, "c2c4", "e2e7", "pin", 1), (24, "c4d5", "c4b3", "loose", 0)):
+    for ply, played, better, idea, solved in ((28, "c2c4", "e2e7", "pin", 1), (24, "c4d5", "c4b3", "loose", 0), (22, GAME[22], "h2h3", "loose", 0)):
         b = chess.Board()
         for u in GAME[:ply]:
             b.push_uci(u)

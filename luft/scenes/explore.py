@@ -90,14 +90,16 @@ class Explore(Scene):
         if v.move == v.best[0].moves[0]:
             return self.room.pick(compose.BEST)
         if not v.is_mistake:
-            return self.room.pick(compose.PLAYABLE)
-        return self.room.pick(compose.WALKS_PAST if v.kind == "missed" else compose.SLOWLY)
+            return self.room.pick(compose.PLAYABLE if v.win_after >= 30 or v.drop >= 5 else compose.LINES["no_better"])
+        return compose.walks_past(self.room.pick, v, self.who.foe) if v.kind == "missed" else self.room.pick(compose.SLOWLY)
 
     async def _harmless(self, v: Verdict, first: Fact, reply: list[Fact], after: chess.Board, cost: Fact | None) -> None:
         """No worse than other moves: one likely answer and a plain word are enough. When it costs something all the same, that is said."""
         verdict = Fact("verdict", "verdict", self._verdict(v), 0, data={"drop": v.drop})
         if cost and not v.is_mistake and reply and (back := self._takes_back(after, v.reply.moves[0])):
             verdict = Fact("verdict", "verdict", f"{back} {verdict.text}", 0, after.fen(), data={"drop": v.drop})
+        elif v.move == v.best[0].moves[0] and v.reply.moves and VALUE.get(after.piece_type_at(v.reply.moves[0].to_square), 0) >= 3 and not cost:  # "why can the king not just take it?" It can, and something falls all the same
+            verdict = Fact("verdict", "verdict", self.room.pick(compose.LINES["best_and_yet"]), 0, data={"drop": v.drop})
         elif cost and not v.is_mistake:
             verdict = Fact("verdict", "verdict", f"{cost.text} {self.room.pick(compose.LINES['no_better' if v.drop < 5 else 'a_bit_better_there'])}", 0, after.fen(), data={"drop": v.drop, "proof": cost.data["proof"]})
         cue = [CLEAR, play(self.start, v.move), *draw([first])]

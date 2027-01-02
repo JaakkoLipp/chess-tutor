@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 STOCK = re.compile(
+    r"\bcan(?:not| not|'t) see (?:the|your|this|that|any) (?:board|position|game|pieces?)\b|\b(?:as an ai|language model)\b|"
     r"\b(?:great|good|nice|excellent|solid|fair|interesting|awesome|amazing|wonderful|fantastic|lovely) (?:job|work|move|question|point|try|effort|choice|idea|thinking|catch|eye|start|stuff)\b"
     r"|\bwell (?:done|played|spotted)\b|\b(?:exactly|absolutely|certainly|definitely|precisely|perfect|totally)\b[,.!]"
     r"|\blet'?s (?:take a|have a|dive|explore|break|unpack|dig|walk through|see if|look at)\b|\btake a (?:closer|deep|moment|step|second|breath)\b"

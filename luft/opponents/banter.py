@@ -109,10 +109,10 @@ LINES: dict[str, dict[str, tuple[str, ...]]] = {
 }
 
 
-def line(store: Store, person: str, event: str, rng: random.Random) -> str | None:
-    """Something they have not said lately. None when all of it is still in the air."""
+def line(store: Store, person: str, event: str, rng: random.Random, never: tuple[str, ...] = ()) -> str | None:
+    """Something they have not said lately, and with none of these words in it. None when all of it is still in the air."""
     recent = store.recent(person, 12)
-    options = [x for x in LINES.get(person, {}).get(event, ()) if x not in recent]
+    options = [x for x in LINES.get(person, {}).get(event, ()) if x not in recent and not any(w in x for w in never)]
     return rng.choice(options) if options else None
 
 
@@ -124,4 +124,4 @@ def hello(store: Store, person: str, rng: random.Random, table: bool = False) ->
         you, me = r.data["won"], r.data["lost"]
         if you + me >= 2 and person != "mei":
             return f"{number(me).capitalize()} to {number(you)} for me so far. Just saying." if me > you else f"{number(you).capitalize()} to {number(me)} for you. That can't stay like this." if you > me else f"{number(you).capitalize()} each. Then this one decides."
-    return line(store, person, "hello", rng)
+    return line(store, person, "hello", rng, ("last time",) if not r else ())

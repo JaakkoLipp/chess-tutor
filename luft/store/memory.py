@@ -255,6 +255,11 @@ def keep(store: Store, kind: str, text: str, source: str) -> None:
     store.add("notes", at=store.stamp(), kind=kind, text=text, source=source)
 
 
+def stranger(store: Store) -> bool:
+    """Nothing has been played yet, and there has been no lesson."""
+    return not store.value("select count(*) from games where result is not null") and not store.value("select count(*) from lessons where ended is not null")
+
+
 def notes(store: Store, kind: str, limit: int = 3) -> list[Memory]:
     """Goals, takeaways and things the student said about themselves, in their own words."""
     lead = {"goal": "You said you want to: ", "takeaway": "Your takeaway was: ", "about": "You told me: "}[kind]

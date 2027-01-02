@@ -634,7 +634,7 @@
      "about_you": [
       "You played the first move that came up and did not compare it with another.",
       "The first idea was the only one you looked at.",
-      "You liked the move, and there the looking stopped.",
+      "You liked the move, and then you stopped looking.",
       "You had one idea and played it.",
       "The {mover} move was the first that came to mind, and you did not look for a second.",
       "You found one move and stopped looking for others."
@@ -667,7 +667,7 @@
       "You were ahead and stopped looking so closely.",
       "The game felt won, and you looked away for a moment.",
       "You were winning, and it felt finished.",
-      "You were ahead, and the looking got shorter.",
+      "You were ahead, and you looked less closely than before.",
       "You were ahead, so you stopped asking what {foe} could still do.",
       "The lead was there, but the last look was missing."
      ]
@@ -697,7 +697,7 @@
      ],
      "about_you": [
       "Your head was still on the move before.",
-      "You were still with the last move when you played this one.",
+      "You were still busy with what had gone wrong before.",
       "You were still annoyed about what had happened before.",
       "Something had just gone wrong, and it was still on your mind.",
       "The last thing that went wrong was still sitting at the board with you.",

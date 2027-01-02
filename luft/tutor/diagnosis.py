@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -388,18 +388,22 @@ ABOUT: dict[str, tuple[str, ...]] = {
 }
 
 
+_LOOKED_AT = re.compile(r"\b(?:check before|looked at|go through|look at what)\b", re.I)
 _REPLY = re.compile(r"\b(?:answer|reply|do about it|busy with)\b", re.I)
 
 
-def question(d: Diagnosis, told: Iterable[str] = ()) -> tuple[str, ...]:
+def question(d: Diagnosis, told: Mapping[str, str]) -> tuple[str, ...]:
     """What to ask when it is not clear yet: about the error the board points to, or else what tells the two leading families apart.
-    `told`: the kinds of reason they have given. Who has said which reply they expected is not asked for it again."""
+    `told`: the reasons they have given, with their words. Who has said which reply they expected is not asked for it again, and
+    who "only looked at the queen" not what else they had looked at."""
     top = max(d.scores.values())
     near = sorted((e for e in d.signs if e in ABOUT and d.scores[e] >= top - 2.2), key=lambda e: -d.scores[e])
     if near:
         return ABOUT[near[0]]
     asks = BETWEEN[frozenset(name for name, _ in d.ranked[:2])]
-    return tuple(q for q in asks if not _REPLY.search(q)) or asks if {"expected", "line"} & set(told) else asks
+    if {"expected", "line"} & set(told):
+        asks = tuple(q for q in asks if not _REPLY.search(q)) or asks
+    return tuple(q for q in asks if not _LOOKED_AT.search(q)) or asks if any(_ONLY.search(told.get(k, "")) for k in ("near", "own_side", "unseen")) else asks
 
 
 # What they have to say for her to answer "So the threat was all of it." It is their own word for it, and she only repeats it.
@@ -426,11 +430,16 @@ _LITTLE = frozenset("""your yours that this these those what which when where th
 # -- the result --------------------------------------------------------------------------------------------------------------
 
 
+_MOODS = ("rushed_after_setback", "relaxed_when_winning")
+
+
 def fact(d: Diagnosis, pick=lambda options: options[0], fill: dict[str, str] | None = None, flags: set[str] = frozenset()) -> Fact:
     """What Maren may say about how the move came about. It rests on the student's own words, the board and the clock.
     When those do not settle it, she says nothing about the student and only passes on the habit. `pick` chooses the wording;
     `fill` and `flags` are the pieces and the circumstances of this moment, for the lines that name them."""
     e = ERRORS[d.error]
+    if not d.clear and e["id"] in _MOODS and (board := [x for x in d.signs if x not in _MOODS]):  # they have not said how it came about: then what stood on the board counts, and not how they may have felt
+        e = ERRORS[max(board, key=d.scores.get)]
     about = [t for t in hints.usable(tuple(e["about_you"]), set(flags)) if set(re.findall(r"\{(\w+)\}", t.lower())) <= set(fill or {})]
     about = pick([hints.fill(t, fill or {}) for t in about])
     habits = hints.usable(tuple(e["habit"]), set(flags))

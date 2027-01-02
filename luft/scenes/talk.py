@@ -17,7 +17,7 @@ from luft.scenes import asked, remarks
 from luft.scenes.base import CLEAR, draw
 from luft.store import memory
 from luft.tutor import compose, glossary
-from luft.tutor.listen import Heard
+from luft.tutor.listen import LAUGH, Heard
 from luft.tutor.speak import Brief
 
 if TYPE_CHECKING:
@@ -56,7 +56,9 @@ def _drawn(h: Hearsay) -> list[dict]:
     return [{"do": "ring", "squares": squares[:2], "tone": "idea"}]
 
 
+HOW_I_LOSE = re.compile(r"\b(?:los(?:e|ing|t)|hang(?:ing)?|blunder\w*|throw\w* (?:\w+ ){0,3}away|drop\w*|g[ia]ve\w* (?:\w+ ){0,2}(?:back|away)|miss\w*|r[ua]n(?:ning)? out of|collaps\w+|f[ae]ll apart|(?:get|got|getting) mated)\b", re.I)
 _ABOUT_THE_BOARD = re.compile(r"\b(?:kings?|queens?|rooks?|bishops?|knights?|horses?|pawns?|pieces?|squares?|[a-h][1-8]|castl\w+|check\w*|mate|threat\w*|attack\w*|defend\w*|protect\w*|trad\w+|swap\w*|take[sn]?|taking|took|captur\w*|centre|center|(?:king|queen)side)\b", re.I)
+_SAY_IT = re.compile(r"\b(?:tell|show|give) me\b|\bmy (?:progress|level|rating|stats|weak\w*|strong\w*|strengths?)\b|\bhow (?:am )?i(?:'m| am)?\b", re.I)  # asked for without a question mark
 _LATER = re.compile(r"^\W*(?:(?:and|but|so|hm+|ok|okay|wait),? )*(?:after|if|once|when)\b[^?]*\b(?:is|are|can|could|would|will|does|do)\b[^?]*\?", re.I)
 
 
@@ -68,6 +70,28 @@ def _ending(scene: Scene) -> tuple[Fact, ...]:
     winner, loser = ("You", scene.names.foe) if g["result"] == "won" else (scene.names.foe, "You")
     text = "The game was a draw." if g["result"] == "drawn" else f"{f'{loser} resigned. ' if g['reason'] == 'resignation' else ''}{loser} lost. {winner} won."
     return (Fact("ending", "result", text, 1),)
+
+
+_NOT_HERS = (r"\b(?:we|you)(?:'ll|'re going| will| can| could| should| are going)\b|\blet(?:'s| us)\b|\bI(?:'ll|'ve| will| have| had| once| used| remember| know| was)\b|\bme,? too\b|\bwith me\b|\bmy\b|\bmine\b|\bwhere (?:we|to|you) (?:start|begin)\b|\b(?:start|begin|try|remember) (?:with|by|to|at)\b|\busually\b|\ba sign\b",
+             "only what you make of their words: no plan, no advice, no theory about them, and nothing about your own past")
+
+
+async def take_up(scene: Scene, heard: Heard, job: str) -> None:
+    """An answer to what they have said about themselves. This is the one thing that needs somebody who understands them."""
+    await scene.room.tell(Brief(act="taken_up", job=f"{job} Take it up in one short line, like somebody who has listened: say what you make of it, not what they said once more. No advice, no question, nothing about a position.",
+                                heard=heard.text, noted=True, echo=True, ask=False, words=16, lines=1, forbid=_NOT_HERS, fallback=compose.lines("noted")))
+
+
+def joking(heard: Heard) -> bool:
+    """A joke, and not an answer that somebody gives with a laugh."""
+    return bool(LAUGH.search(heard.text)) and heard.mood in ("amused", "pleased", "calm", "curious") and not heard.reasons and not heard.problem and not heard.hearsay and not any(m.own_moves or m.foe_moves for m in heard.mentions)
+
+
+async def joke(scene: Scene, heard: Heard) -> None:
+    """Who makes a joke wants somebody to have noticed it."""
+    scene.room.aside = ""
+    await scene.room.tell(Brief(act="joke", job="They have made a joke. Play along with it in one short, dry line, at most twelve words: stay inside their picture. Do not explain it, do not say that it is funny, no question, no chess.",
+                                heard=heard.text, mood="amused", ask=False, words=14, lines=1, forbid=_NOT_HERS, fallback=compose.lines("their_joke")))
 
 
 async def reply(scene: Scene, heard: Heard) -> None:
@@ -103,7 +127,7 @@ async def reply(scene: Scene, heard: Heard) -> None:
             return await asked.standing(scene, board)
         case "threat" if scene.game_id:
             return await asked.threat(scene, board, heard.text)
-        case "progress" if lookup.QUESTION.search(heard.text) or room.store.last_act() not in ("stuck_where", "how_long", "no_promises"):
+        case "progress" if lookup.QUESTION.search(heard.text) or _SAY_IT.search(heard.text):
             return await asked.progress(scene, heard.text)
         case "question" | "was_it_ok" | "standing" | "threat":
             entries = glossary.find(heard.text)
@@ -128,6 +152,9 @@ async def reply(scene: Scene, heard: Heard) -> None:
         case _:
             if await remarks.follow_up(scene, heard.text):
                 return
+            if joking(heard):
+                await joke(scene, heard)
+                return await room.show()
             if scene.name == "game" and not scene.result and not lookup.QUESTION.search(heard.text) and _ABOUT_THE_BOARD.search(heard.text):
                 return await asked.say(scene, "so_your_move", asked.line(scene, "so_your_move"))  # they talk chess, and she has nothing to look up
             about = tuple(memory.notes(room.store, "goal", 1))

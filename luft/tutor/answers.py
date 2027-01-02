@@ -279,12 +279,22 @@ _CLAUSES = re.compile(r"(?<=[.?!\u2026])\s+|\s*[\u2013\u2014;]\s*|,\s+|\s+(?:and
 _IT = re.compile(rf"{_UNSEEN.pattern}\W+(?:it|him|her|that|that one|this one)\b|\b(?:it|that|that one|which) (?:\w+ ){{0,2}}(?:escaped|slipped)\b", re.I)
 
 
+# "My bishop on d5 was protected by the queen, and now it is not." Nobody has to ask them what was lost.
+_NO_LONGER = re.compile(r"\b(?:was|were|had been|used to be)\b[^.?!]{0,24}\b(?:protect|guard|defend|cover|held)\w*[^.?!]*\b(?:(?:and|but) (?:now|then)|any ?more|no longer)\b"
+                        r"|(?:\b(?:no longer|not)|n't)\b[^.?!]{0,16}\b(?:protect|guard|defend|cover|held)\w*[^.?!]{0,12}\b(?:any ?more|now)\b|\b(?:no longer|lost its) (?:protect|guard|defend|cover)\w*", re.I)
+
+
 def noticed(v: Verdict, text: str) -> tuple[str, chess.Square] | None:
     """Nobody has asked them about the answer yet, and they say themselves that they had not seen the piece that strikes, or that
-    it worries them ("striker"), or that the piece they moved had been guarding the one that falls ("guard"). And its square."""
+    it worries them ("striker"), that the piece they moved had been guarding the one that falls ("guard"), or that nothing protects
+    that one, whatever they think used to ("bare"). And its square."""
     board, blow = scene(v)
     if v.kind == "missed" or blow is None:
         return None
+    if blow.to_square != v.move.to_square and board.piece_at(blow.to_square) and not board.is_attacked_by(v.board.turn, blow.to_square):
+        for s in _sentences(text.replace("\u2019", "'")):
+            if _NO_LONGER.search(s) and blow.to_square in parts(v, s).targets:
+                return "guard" if blow.to_square in v.board.attacks(v.move.from_square) else "bare", blow.to_square
     said = [c for c in _CLAUSES.split(text.replace("\u2019", "'")) if c and c.strip()]
     for i, unseen in enumerate(said):
         if not _UNSEEN.search(unseen):
@@ -435,7 +445,7 @@ _IN_THE_WAY = re.compile(r"\bpawns?\b[^.?!]{0,24}\b(?:in (?:the|its|my) way|bloc
 
 def free_file(v: Verdict, text: str, asked: str = "") -> str:
     """They believe that a pawn stands in the way on a file, and there is none on it. The letter of the file, or nothing. `asked`: her question."""
-    if not _IN_THE_WAY.search(text):
+    if not (_IN_THE_WAY.search(text) or "stands between" in asked and re.search(r"\bpawns?\b", text, re.I)):
         return ""
     board, letter = scene(v)[0], next((m[1].lower() for t in (text, asked) if (m := re.search(r"\b([a-h])[- ]?file\b", t, re.I))), "")
     return letter if letter and not (board.pawns & chess.BB_FILES["abcdefgh".index(letter)]) else ""
@@ -448,8 +458,10 @@ def also_takes(v: Verdict, text: str) -> chess.Move | None:
         return None
     for s in guesses(text):
         got = parts(v, s)
-        if got.striker or got.targets or OWN.search(s):
+        if got.striker:
             return None
+        if got.targets or OWN.search(s):  # they say the question once more: "one of hers is looking at my knight?"
+            continue
         for m in board.legal_moves:
             if m.to_square == blow.to_square and board.piece_type_at(m.from_square) in got.others:
                 return m

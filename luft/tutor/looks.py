@@ -65,6 +65,8 @@ def missing_before(error: str, text: str, v: Verdict) -> bool:
     told = now(text)
     if _LOOKS[error].search(told) or error == "missed_in_between" and _INSTEAD.search(text):
         return True
+    if re.search(r"\bignor\w+|\bdid(?:n't| not)\b|\bnever\b|\bmissed\b", told, re.I) and not _NOW.search(text):  # that is what they did the first time
+        return False
     squares = {chess.parse_square(s) for s in re.findall(r"\b[a-h][1-8]\b", told.lower())}
     if error == "ignored_last_move":  # they name the piece that had just moved
         return bool(v.board.move_stack) and v.board.peek().to_square in squares

@@ -561,8 +561,9 @@ def _takes_it(v: Verdict, names: Names, story: Story | None, move: chess.Move) -
     """The piece that would have struck is taken itself."""
     if story is None or story.idea.id == "quiet" or v.kind != "allowed" or story.moves[0].from_square != move.to_square or v.board.color_at(move.to_square) in (None, v.board.turn):
         return None
-    piece = _piece(v.board, move.to_square, names)
-    return ((f"It takes {piece}, the piece that does the damage.", f"It takes {piece}, which was going to do the damage."), [],
+    blow = story.moves[0]
+    piece, aim = _piece(v.board, move.to_square, names), f"{'take on' if story.start.is_capture(blow) else 'go to'} {_name(blow.to_square)}"
+    return ((f"It takes {piece}, which was going to {aim}.", f"It takes {piece}, and that is the piece that wanted to {aim}."), [],
             [["before", "piece", _name(move.to_square), v.board.piece_at(move.to_square).symbol()], ["before", "legal", move.uci()]])
 
 

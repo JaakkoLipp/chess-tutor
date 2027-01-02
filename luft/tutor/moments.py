@@ -85,6 +85,8 @@ def choose(v: Verdict, c: Common | None, *, setting: str = "some", stops: list[i
         limit, apart = max(1, limit - 2), 2 * apart
     if len(stops) >= limit:
         return Choice(False, True, value, "enough interruptions for one game")
+    if 3 <= v.idea.gain < MATE_GAIN and v.idea.ply <= 1 and v.kind == "allowed" and mood not in ("frustrated", "tired"):
+        apart //= 2  # a whole piece for nothing: there is hardly anything they can learn more from
     if stops and ply - stops[-1] < apart:
         return Choice(False, True, value, "too soon after the last one")
     bar = BAR[setting] + 0.35 * len(stops)

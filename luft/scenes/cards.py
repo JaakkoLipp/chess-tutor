@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import chess
 
@@ -20,6 +20,7 @@ from luft.board.motifs import find_idea
 from luft.lessons import cards, homework, plan, positions, skills, today
 from luft.scenes import asked, talk
 from luft.scenes.base import CLEAR, Button, Scene, View, draw, ladder, place, play
+from luft.scenes.explore import Explore
 from luft.store import memory
 from luft.tutor import compose
 from luft.tutor.blow import answered
@@ -32,6 +33,11 @@ PAUSE = 0.4  # seconds between their move and the answer to it
 
 _POINTS_AT = re.compile(r"\b(?:king|queen|rook|bishop|knight|horse|pawn)s?\b|\b[a-h][1-8]\b", re.I)
 _NO_ANSWER = ("play_on", "tell_me", "feeling", "quiet", "goal", "resign", "progress", "takeback")  # a move named with one of these is not their answer
+_RIGHT_ONE = re.compile(r"\bwhat (?:should|could|would|can|do|did|must) (?:i|you|he|she|one) (?:have )?(?:play(?:ed)?|do|done)\b|\b(?:right|best|better|good|correct|winning) (?:move|one|answer|reply)\b"
+                        r"|\bwhat(?:'s| is| was| would(?:'ve| have)? been) (?:the )?(?:right|better|best|correct|it)\b|\bshow me\b|\bsolution\b|\binstead\b", re.I)
+_ONCE_MORE = re.compile(r"\b(?:again|once more|one more time|repeat|slow(?:er|ly)|replay)\b|\bwhy (?:was|is) (?:that|it|this|my move|mine)\b|\bwhat(?:'s| is| was) wrong\b|\bwhat (?:just )?happened\b|\b(?:didn't|don't|did not|do not) (?:get|understand|follow|see) (?:that|it|why)\b", re.I)
+_ONE_MORE_TRY = re.compile(r"\b(?:try|do|have) (?:it |that |this |one )?(?:again|once more|another (?:go|try))\b|\b(?:another|second|one more) (?:try|go|chance)\b|\btake (?:it|that|my move) back\b", re.I)
+_CAN_IT = re.compile(r"\b(?:can|could)(?:n't| not)\b|\b(?:can|could) (?:\w+ ){1,3}not\b|\bwhy (?:not|don't|doesn't)\b", re.I)
 _WHAT_IS_IT = re.compile(r"\bmate in (?:one|two|three|four|\d|how many)\b|\bhow (?:many moves|long) (?:is|are|does|do)\b|\bis (?:it|this|that|there) (?:a |an |one of |just )?(?:\w+ )?(?:check)?(?:mate|fork|pin|skewer|tactic|trick|combination|sacrifice|quiet|calm|nothing|something|anything|win)\b|\bwhat (?:kind|sort) of (?:puzzle|position|tactic)\b", re.I)
 
 
@@ -82,6 +88,7 @@ def _names(you: chess.Color, foe: str | None) -> Names:
 
 class Cards(Scene):
     name = "cards"
+    offered = False  # that they may try one again
 
     def __init__(self, room, tasks: list[Task], title: str = "Your positions", *, inside: int | None = None, quick: bool = False):
         """`inside` is the lesson this belongs to. `quick`: one try each, to see where the student stands."""
@@ -99,6 +106,15 @@ class Cards(Scene):
         self.tried: chess.Board | None = None  # their move on the board, while she looks at it
         self.heading = title
         self.slipped: tuple[chess.Board, Fact] | None = None  # where their last wrong move led, and what the other side does then
+        self._clear()
+
+    def _clear(self) -> None:
+        """Nothing has been said yet about how this position ended."""
+        self.mine: chess.Move | None = None  # the move that ended it
+        self.seen: list[chess.Board] = []  # every position she has shown since, beginning with the one they had to solve
+        self.told: tuple[Brief, list] | None = None  # what she said about it, for whoever wants to see it once more
+        self.open = False  # they lost something, and have not been told what was better: they may try it again
+        self.retry = False  # they are doing just that, and it does not count any more
 
     @classmethod
     def due(cls, room) -> Cards:
@@ -134,7 +150,7 @@ class Cards(Scene):
         if not self.tasks or self.at >= len(self.tasks):
             return [Button("leave", "Done", "primary")]
         if self.done:
-            return [Button("next", "Next" if self.at + 1 < len(self.tasks) else "Finish", "primary")]
+            return [Button("next", "Next" if self.at + 1 < len(self.tasks) else "Finish", "primary"), *([Button("again", "Try it again")] if self.open else [])]
         if self.quick:
             return [Button("show", "I don't see it")]
         return [Button("hint", "A hint"), Button("show", "Show me"), *([] if self.inside else [Button("leave", "Stop here")])]
@@ -156,6 +172,7 @@ class Cards(Scene):
         self.wrong = self.hints = self.level = self.ms = 0
         self.done, self.facts, self.found = False, [], []
         self.slipped = None
+        self._clear()
         await self.room.show()
         self.room.spawn(self.room.analyst.lines(self.board.copy(), 3))
         if first and not self.quick:
@@ -173,6 +190,8 @@ class Cards(Scene):
         self.ms += ms
         if v.drop < (CALM if self.calm else RIGHT) or v.label == "best":
             return await self._right(v)
+        if asked and self.quick:  # "why not the king there?" is a question, and she shows what comes of it. Their one try is still theirs
+            return await self.room.push(Explore(self.room, self.board, move, self.names))
         await self._not_yet(v, asked)
 
     @property
@@ -215,7 +234,8 @@ class Cards(Scene):
 
     async def _solved(self, v: Verdict, before: chess.Board, steps: list[Fact], there) -> None:
         task, clean = self.task, self.wrong == 0 and self.hints == 0
-        self.done, self.right = True, self.right + clean
+        self.done, self.open = True, False
+        self.mine, self.seen, self.told = v.move, [before, self.board.copy()], None
         self._record(self.wrong == 0, self.ms)
         self.room.face = "amused" if clean and task.source == "own" else "calm"
         await self.room.show()
@@ -289,7 +309,7 @@ class Cards(Scene):
             facts, text = tuple(answer), answer[0].text
             self.slipped = after, answer[0]
         else:
-            facts = (Fact("more", "verdict", self._pick(compose.WALKS_PAST), 1, self.board.fen()),)
+            facts = (Fact("more", "verdict", compose.walks_past(self._pick, v, self.names.foe), 1, self.board.fen()),)
             text = facts[0].text
         await self.room.tell(Brief(act="not_yet", job="", by_hand=True, facts=facts, names=self.names, now=after, before=self.board, fallback=(f"{text}\n{self._pick(compose.LINES['look_again'])}",)), cues=[shown, back])
         await self.room.show()
@@ -297,24 +317,30 @@ class Cards(Scene):
     async def _noted(self, v: Verdict, after: chess.Board) -> None:
         """In the first lesson a miss is just information. Say what happens then, or what was there, and go on."""
         self._record(False, None)
-        self.done = True
+        self.done, self.mine = True, v.move
         best = await self._told(self.board, v.best[0])
         there = find_idea(self.board, best)
         if v.kind == "allowed" and v.reply.moves and (self.calm or there.id == "quiet" or there.gain < 1):  # where there was something to find, that is what they want to know
             start, line, steps, shown = after, v.reply, [], [CLEAR, play(self.board, v.move), {"do": "wait", "ms": 450}]
+            self.open = True
         else:
             start, line, steps, shown = self.board, best, [Fact("more", "verdict", self._pick(compose.filled(compose.MISSED, foe=self.names.foe)), 1, self.board.fen())], [CLEAR, {"do": "wait", "ms": 300}, place(self.board, "puzzle")]
         told = [f for f in line_facts(start, line, self.names, since=self.board) if not (f.kind == "count" and ("nobody" in f.text or f.data["mate"]))]
         steps += told if len(told) <= (5 if line.mate and abs(line.mate) <= 3 else 3) else [told[0], *(f for f in told[1:] if f.kind == "count")]
-        cues, board = [], start
+        cues, board, self.seen = [], start, [self.board.copy(), *([after] if start is after else [])]
         for i, f in enumerate(steps):
             beat = list(shown) if i == 0 else [CLEAR]
             if (uci := f.data.get("move")) and (m := chess.Move.from_uci(uci)) in board.legal_moves:
                 beat.append(play(board, m))
                 board = board.copy()
                 board.push(m)
+                self.seen.append(board)
             cues.append([*beat, *draw([f])])
-        await self.room.tell(Brief(act="noted", job="", by_hand=True, steps=tuple(steps), facts=tuple(steps), names=self.names, now=after, before=self.board), cues=cues)
+        self.told = Brief(act="noted", job="", by_hand=True, steps=tuple(steps), facts=tuple(steps), names=self.names, now=after, before=self.board), cues
+        await self.room.tell(self.told[0], cues=cues)
+        if self.open and not self.offered:
+            self.offered = True
+            await asked.say(self, "try_it_again", asked.line(self, "try_it_again"))
         await self.room.show()
 
     def held_back(self) -> tuple[tuple[Fact, ...], tuple[Fact, ...]]:
@@ -366,10 +392,19 @@ class Cards(Scene):
         return [f for f in mistake_facts(v, self.names, None) if f.reveals]
 
     async def _show(self) -> None:
+        self._record(False, None)
+        self.done, self.open = True, False
+        await self._play_best(self.board)
+
+    async def _play_best(self, start: chess.Board) -> None:
+        """The best move in `start`, and what comes of it."""
+        self.board = start.copy()
         best = (await self.room.analyst.lines(self.board, 3))[0]
         steps = line_facts(self.board, await self._told(self.board, best), self.names)
-        self._record(False, None)
-        self.done = True
+        if steps[-1].kind == "count" and not steps[-1].data["got"] and not steps[-1].data["lost"] and not steps[-1].data["mate"]:  # nothing is won: then what the move does is all there is to say
+            aim = point(self.board, best.moves[0], self.names)
+            steps = [replace(steps[0], text=aim.text if aim else steps[0].text, arrows=aim.arrows if aim else ()), Fact("nothing", "verdict", asked.line(self, "nothing_to_win"), 0)]
+        self.mine, self.seen = best.moves[0], [self.board.copy()]
         cues, boards, board = [], [], self.board
         for f in steps:
             beat = [CLEAR]
@@ -380,10 +415,15 @@ class Cards(Scene):
             cues.append([*beat, *draw([f])])
             boards.append(board)
         start, self.board = self.board, board
-        await self.room.tell(Brief(act="show", angle="tell", steps=tuple(steps), facts=tuple(steps), by_hand=True, names=self.names, now=start, before=start, after=tuple(boards), job=""), cues=cues)
+        self.seen += boards
+        self.told = Brief(act="show", angle="tell", steps=tuple(steps), facts=tuple(steps), by_hand=True, names=self.names, now=start, before=start, after=tuple(boards), job=""), cues
+        await self.room.tell(self.told[0], cues=cues)
         await self.room.show()
 
     def _record(self, clean: bool, ms: int | None) -> None:
+        if self.retry:
+            return
+        self.right += clean and not self.hints
         t, s = self.task, self.room.store
         # A calm position tests whether they see what the other side is up to, unless they simply had no plan.
         skill = t.skill if t.source != "quiet" else "planning" if self.wrong and self.slip == "quiet" else "threats"
@@ -394,11 +434,11 @@ class Cards(Scene):
         self.log.append({"source": t.source, "right": clean and not self.hints, "clean": clean})
 
     async def on_say(self, text: str) -> None:
+        if self.done:
+            return await self._afterwards(text)
         heard = await self.room.hear(text, "They are solving a position. The tutor waits for their move.", self.board, tried=self.slipped[0] if self.slipped else None)
         if heard.hearsay or heard.intent == "question":
             await self.prepare()
-        if self.done:
-            return await (self.on_act("next", {}) if heard.intent == "play_on" else talk.reply(self, heard))
         if (named := words.definite(heard.mentions, self.board, foe=False)) and heard.intent not in _NO_ANSWER:  # "can my queen take it?" is an answer with a question mark
             return await self.on_move(named, 0, asked=heard.intent == "why_not" or "?" in text)
         if not named and _WHAT_IS_IT.search(text):  # "is it mate in one?"
@@ -408,6 +448,8 @@ class Cards(Scene):
             return await self.room.show()
         if heard.intent == "standing":
             return await asked.standing(self, self.board, silent=True)
+        if self.quick and heard.intent == "no_idea":  # the same as the button
+            return await self._show()
         if heard.intent in ("hint", "no_idea", "simpler", "threat", "was_it_ok"):
             return await self._hint()
         if heard.intent == "tell_me":
@@ -419,8 +461,46 @@ class Cards(Scene):
             return await asked.say(self, "play_it", asked.line(self, "play_it"))
         await talk.reply(self, heard)
 
+    async def _afterwards(self, text: str) -> None:
+        """This position is over, and they want to know more: what was right, what about another move, show me that again."""
+        boards = self.seen or [self.board]
+        heard = await self.room.hear(text, "A position has just been solved or shown, and the student says something about it.", *boards)
+        if self.open and (_ONE_MORE_TRY.search(text) or heard.intent == "takeback"):
+            return await self._once_more()
+        if heard.intent == "play_on":
+            return bool(await self.on_act("next", {})) or None
+        for board in boards:  # "why can't the king just take it?" is about the position after the capture
+            move = words.definite(heard.mentions, board)
+            if move and not (board is boards[0] and move == self.mine):
+                if _CAN_IT.search(text) and not re.search(r"\bwhy not\b", text, re.I):
+                    await asked.say(self, "it_can", asked.line(self, "it_can"))
+                return await self.room.push(Explore(self.room, board, move, self.names))
+        said = text.replace("\u2019", "'")
+        if self.told and _ONCE_MORE.search(said) and not _RIGHT_ONE.search(said):
+            await self.room.tell(self.told[0], cues=self.told[1])
+            return await self.room.show()
+        if _RIGHT_ONE.search(said) or heard.intent in ("tell_me", "hint", "no_idea"):
+            if self.open:
+                self.open = False
+                return await self._play_best(boards[0])
+            if self.told:
+                await self.room.tell(self.told[0], cues=self.told[1])
+                return await self.room.show()
+            return await asked.say(self, "yours_was_it", asked.line(self, "yours_was_it"))
+        await talk.reply(self, heard)
+
+    async def _once_more(self) -> None:
+        """The same position, for them alone: it has been counted already."""
+        self.board, self.done, self.open, self.retry = self.seen[0].copy(), False, False, True
+        self.wrong = self.hints = self.level = 0
+        self.facts, self.found = [], []
+        await self.room.show()
+        await asked.say(self, "look_again", asked.line(self, "look_again"))
+
     async def on_act(self, name: str, args: dict) -> bool:
         match name:
+            case "again" if self.done and self.open:
+                await self._once_more()
             case "hint" if not self.done:
                 await self._hint()
             case "show" if not self.done:

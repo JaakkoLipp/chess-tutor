@@ -363,6 +363,9 @@ async def test_what_became_of_the_blow(analyst):  # noqa: F811
         assert len(seen) == 3
 
 
+KNIGHT_TAKES_G6 = ("b6r/p2kbB1p/1p1p1npB/4p3/7N/3P4/PP3PPP/2R3K1 w - - 0 17", "h4g6")
+QUEEN_TO_B3 = ("r1bqkb1r/pppp1p1p/2n2np1/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 5", "f3b3")
+KNIGHT_TO_F3 = ("r4rk1/pq3pp1/1p5p/2p1Q3/3n4/3P3B/PPP2P1P/2KR3R b - - 0 17", "d4f3")
 BISHOP_TO_G4 = ("rnbqkb1r/ppp2ppp/3p1n2/3Pp1B1/4P3/8/PPP2PPP/RN1QKBNR b KQkq - 2 4", "c8g4")
 QUEEN_TO_A2 = ("r5k1/p1p2ppp/1p6/2p5/2q2B2/5Q2/PP4PP/4R1K1 b - - 1 18", "c4a2")
 QUEEN_TO_E2 = ("r1b2rk1/p4pbp/5np1/2QNq1B1/8/8/PPP1BPPP/3R1RK1 b - - 1 16", "e5e2")
@@ -800,7 +803,7 @@ async def test_enough_questions(analyst):  # noqa: F811
     d = await _hinted(analyst, B6_AND_THEN, 1)
     await d.say("Stop asking questions and get to the point")
     said = _heard(d)
-    assert d.room.top.level == 2 and any(spoken(t) in said for t in compose.lines("show_soon")), said
+    assert "takes your pawn on b6" in said and "?" not in said, said  # who has had enough is not asked one more
 
 
 async def test_why_does_that_matter_gets_a_reason_from_the_board(analyst):  # noqa: F811
@@ -995,7 +998,7 @@ async def test_the_queen_that_would_have_done_it_is_gone(analyst):  # noqa: F811
     from luft.board.facts import why_it_holds
     d = await _hinted(analyst, KNIGHT_TAKES_B4, 2)
     fact = why_it_holds(d.room.top.v, chess.Move.from_uci("c7c4"), d.room.top.who)
-    assert "queen" in fact.text and "damage" in fact.text and "protecting" not in fact.text, fact.text
+    assert "queen" in fact.text and "take on c7" in fact.text and "protecting" not in fact.text, fact.text
 
 
 async def test_a_habit_does_not_say_the_same_word_again():
@@ -1091,3 +1094,27 @@ async def test_a_guess_with_a_question_mark_is_an_answer(analyst):  # noqa: F811
     d = await _hinted(analyst, KNIGHT_TO_G4, 2)
     await d.say("my pawn on e4?")
     assert d.acts[-1] != "answer"
+
+
+async def test_what_am_i_giving_up(analyst):  # noqa: F811
+    """"I'm still not seeing what I'm losing" is a question, and not the answer that it is the other side who wins something."""
+    d = await _hinted(analyst, KNIGHT_TAKES_G6, 2)
+    d.room.top.asking = "Now count what each side has given."
+    await d.say("Okay, so what am I actually giving up in that trade then? I'm still not seeing what I'm losing.")
+    said = _heard(d)
+    assert any(spoken(t) in said for t in compose.lines("sum", foe="Tomasz")), said
+
+
+async def test_it_is_his_knight_that_goes_there(analyst):  # noqa: F811
+    d = await _hinted(analyst, QUEEN_TO_B3, 2)
+    d.room.top.asking = "Where would you like Tomasz's knight on c6 least?"
+    await d.say("I think I'd want the knight on d4? Like my knight going there, where Tomasz's knight on c6 can't reach it.")
+    act, said = d.acts[-1], _heard(d)
+    assert act == "found" and "Tomasz's knight" in said.split(".")[0], said
+
+
+async def test_no_pawn_between_the_queen_and_the_end_of_the_file(analyst):  # noqa: F811
+    d = await _hinted(analyst, KNIGHT_TO_F3, 2)
+    d.room.top.asking = "What stands between that queen and the ends of the e-file?"
+    await d.say("Between the queen and the ends of the file... my own pawn, I think?")
+    assert "pawn" in (said := _heard(d)) and "e-file" in said and "o pawn" in said, said

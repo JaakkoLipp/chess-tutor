@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+from luft.board import hints
 from luft.tutor import style
 from luft.tutor.spoken import agree
 
@@ -176,6 +177,14 @@ LINES: dict[str, tuple[str, ...]] = {
         "Good that you mention the {piece}. What can {foe} do with it now?",
         "And now that you have seen the {piece}: what happens next?",
     ),
+    "noticed_bare": (  # they see that nothing protects it
+        "Nothing protects the {target} now, that is right. Who can take it?",
+        "The {target} is on its own now, yes. Which of {foe}'s pieces gets there?",
+    ),
+    "noticed_bare_before": (  # the same, and they believe that something used to
+        "Nothing protects the {target}, that is right. Nothing did before your move, either. Who can take it?",
+        "The {target} stands alone, yes, and it did before you moved. Which of {foe}'s pieces gets there?",
+    ),
     "noticed_guard": (
         "The {piece} was guarding the {target}, yes. Who gets to the {target} now?",
         "Yes, that was the {piece}'s job. What can {foe} do to the {target} now?",
@@ -244,6 +253,8 @@ LINES: dict[str, tuple[str, ...]] = {
         "On {square}, yes.",
         "{Piece} takes {square}, yes.",
         "Yes, {piece} takes {square}.",
+    ),
+    "found_victim": (  # they have named what falls
         "Yes, the {victim} on {square}.",
         "The {victim}, yes.",
     ),
@@ -462,13 +473,13 @@ LINES: dict[str, tuple[str, ...]] = {
         "~The same position, with the crowd sent home. What do you play?",
     ),
     "example": (
-        "This one is mine, not from your game. Same idea, fewer pieces. {Who} to move.",
+        "Same idea, fewer pieces, and you take {who}'s side for a moment. What do you play?",
         "A small position with the same idea. What is the move for {who}?",
         "Leave your game for a minute. In this small one, find the move for {who}.",
         "~I use this one to show the idea without the furniture. {Who} to move.",
     ),
     "example_yours": (
-        "This one is mine, not from your game. Same idea, fewer pieces. It is your move.",
+        "Same idea, fewer pieces. It is your move.",
         "A small position with the same idea. What do you play?",
         "Leave your game for a minute. In this small one, find your move.",
         "~I use this one to show the idea without the furniture. Your move.",
@@ -1064,6 +1075,11 @@ LINES: dict[str, tuple[str, ...]] = {
     "credit_takes": ("You do get the {taken}.", "The {taken} is yours, yes.", "Yes, you can take the {taken}.", "The {taken} comes off the board, that much works."),
 
 
+    "credit_fork": (
+        "The {piece} does hit the king and the {target} at once.",
+        "King and {target} with one {piece}, that is really there.",
+        "The fork is there, king and {target}.",
+    ),
     "credit_attacks": ("Your {piece} does hit the {target}.", "The {target} is under attack, that part is right.", "Yes, the {piece} attacks the {target} now.", "{foe}'s {target} is attacked, yes.", "You do go after the {target} with it."),
     "credit_castles": (
         "You have castled, and that was worth thinking about.",
@@ -1129,6 +1145,14 @@ LINES: dict[str, tuple[str, ...]] = {
         "~Now, or after a cup of coffee?",
         "~Come, before you forget what you were thinking.",
         "~Pull up a chair?",
+    ),
+    "talk_now": (  # instead of saying how many there are
+        "Shall we talk about it?",
+        "Do you want to go through it with me?",
+        "Have you got a few minutes, or was that enough for now?",
+        "I have a thought or two about it, if you have the time.",
+        "Shall I ask you something about it?",
+        "Would you like to go back over it?",
     ),
     "no_notes": (
         "I have no notes on this one.",
@@ -1277,7 +1301,7 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     "split": (
         "Had you seen that before you moved?",
-        "Did it cross your mind, or never?",
+        "Did that one cross your mind?",
         "Did you see that move before you played yours?",
         "Was that move in your head at all?",
         "Did you look at that and think it was harmless, or did you not look?",
@@ -1332,7 +1356,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "Then I do not have to tell you.",
         "Good. Then the next one will be easier to see.",
         "That is what I would have said.",
-        "You saw that without me.",
+        "Then you know what it was.",
+    ),
+    "the_one_that_counted": (  # she protected several things, and they name one that did not matter
+        "What counted was your {piece}. That was what your {mover} let go of.",
+        "It was your {piece} that lost its protector, and that was the trouble.",
     ),
     "unchecked": (  # "it looked ok": the second move holds, and they had not looked
         "It holds, and this time that was luck.",
@@ -1372,11 +1400,6 @@ LINES: dict[str, tuple[str, ...]] = {
         "You found that one yourself.",
         "That was without any help.",
         "I did not have to say anything.",
-    ),
-    "alone_after_one": (
-        "One hint, and the rest was you.",
-        "One hint was enough.",
-        "You needed one hint for that, and no more.",
     ),
     "seen_it_fail": (  # the second try is a move they have just asked about, and it was played out
         "That is the one we just played out.",
@@ -1419,6 +1442,20 @@ LINES: dict[str, tuple[str, ...]] = {
         "I would not stop here. You are better.",
         "~Hold on. If anybody should resign here, it is {foe}.",
     ),
+    "resign_behind": (  # "should I resign?"
+        "You are behind, that is true. {Foe} still has to win it, and I would like to see that first.",
+        "Not yet, if you ask me. You are behind, but {foe} has to show that {he} can win it.",
+        "I would play on. You are behind, and there is still enough on the board to make it difficult.",
+    ),
+    "resign_lost": (
+        "It is as good as lost. You may stop here, or you make {foe} show you how {he} does it.",
+        "There is not much left in it, that is true. Stop if you want to, or play on and watch how {foe} finishes it.",
+    ),
+    "look_through": (  # the game is over, and they want to be told something
+        "The game is over, so now I can tell you more. Shall we go through it?",
+        "We can look at it together now, move by move. Shall we?",
+        "Then let us go back to where it happened. Shall we?",
+    ),
     "resign_level": (
         "Before you do: this is about level. Do you still want to resign?",
         "Wait a moment. This game is not lost, it is about level. Shall we play on?",
@@ -1435,7 +1472,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "The point goes to {foe}, then.",
         "Then we stop here, and {foe} wins.",
         "Then this one goes to {foe}.",
-        "{Foe} wins. What was still in it we can see later.",
+        "{Foe} wins. Later we can look at what you still had.",
         "Your decision. {Foe} wins.",
     ),
     "aside_sorry": (  # to the person, before the chess goes on; each kind once a game
@@ -1475,6 +1512,12 @@ LINES: dict[str, tuple[str, ...]] = {
         "Gladly.",
         "You are welcome.",
         "With pleasure.",
+    ),
+    "their_joke": (  # they have made a joke, and nobody is there to think of a better answer
+        "I will allow that one.",
+        "Noted, and not in the chess column.",
+        "That one goes to you.",
+        "Very good. And now back to the board.",
     ),
     "aside_joy": (
         "You like that one.",
@@ -1642,6 +1685,31 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     # Hello. How long they were away, and then one thing she remembers. Said once a day, so there have to be many.
     "hello_first": ("I am Maren. Sit down, the board is set.\nWhat brings you here?", "Come in, sit down. I am Maren.\nWhat brings you to a chess board?"),
+    "nothing_to_win": (  # the best move of a quiet position has been shown
+        "There was nothing to win here. It gives nothing away, and that is enough.",
+        "A quiet move for a quiet position. Nothing is won, and nothing is lost.",
+        "It wins nothing, because there was nothing to win.",
+    ),
+    "try_it_again": (  # a position of the first lesson went wrong, and what was better has not been said
+        "You can try it again, if you want to. It does not count any more.",
+        "Have another go at it, if you like. Or go on to the next one.",
+    ),
+    "best_and_yet": (  # the best move of a position in which something falls whatever they do
+        "And still it is the best move there is in that position.",
+        "All the same, nothing better is left by then.",
+        "By then there is no better move than that one.",
+    ),
+    "it_can": (  # "why can't the king just take it?"
+        "It can. Watch what happens then.",
+        "It can. Let us see where that goes.",
+        "It may. Look what comes next.",
+    ),
+    "yours_was_it": ("The one you played will do.", "Yours was a good move for this one."),
+    "first_lesson": (  # somebody new has said something about their chess
+        "Shall we begin with the first lesson? It takes about a quarter of an hour.",
+        "I would like to see how you play. Have you got a quarter of an hour for a first lesson?",
+        "The first lesson takes about a quarter of an hour. Shall we?",
+    ),
     "hello_met": (  # they have talked with her, and nothing has been played yet
         "There you are again. We have not moved a piece yet.",
         "Good, you came back. Shall we begin with the first lesson?",
@@ -1747,7 +1815,7 @@ LINES: dict[str, tuple[str, ...]] = {
         "Your move again.",
         "Go on.",
         "last|Now comes the reason you played it.",
-        "last|What did you have in mind for now?",
+        "last|And what was it all for?",
     ),
     "gets_through": ("{It} gets through now.", "Nobody catches {it} any more.", "Nothing stops {it} now.", "And {it} runs.", "{It} becomes a queen. Nobody can stop that."),
     # What it was, by its name, once they have played it to the end.
@@ -1827,6 +1895,25 @@ LINES: dict[str, tuple[str, ...]] = {
     "rather_play": ("Then we play. {who} has time: {rating}. Shall I set it up?", "Then a game instead. {who}, {rating}: shall we?"),
     "play_her": ("I sit beside the board, not opposite you. But {who} would play: {rating}. Shall I set it up?", "I only watch and ask. {who} has time, though: {rating}. Shall we?"),
     "a_game_with": ("Shall I set up a game?", "Would you like to play?"),
+    "for_later": (  # she has let a mistake pass, and now the piece is gone
+        "That {piece} we talk about when the game is over.",
+        "Afterwards I want to hear how the {piece} got there.",
+        "I saw it. We come to that {piece} later, play on.",
+        "One for afterwards.",
+    ),
+    "saw_it": (  # "I lost my bishop and you said nothing"
+        "I saw it. I do not stop you every time, or it would be my game. Do you want to look at it now?",
+        "I saw it, and I let you play on. We can look at it now, or when the game is over. Now?",
+        "You are right, I said nothing. It is on the list for afterwards, but we can do it now. Shall we?",
+    ),
+    "saw_it_after": (
+        "I saw it, and I kept it for now. Shall we look at it?",
+        "I did not want to stop the game for it. Do you want to look at it now?",
+    ),
+    "nothing_to_stop_for": (
+        "So far there was nothing I wanted to stop you for.",
+        "I have been watching. There was no move yet that I would have stopped.",
+    ),
     "you_are_quiet": ("You are thinking. I do not like to get in the way of that.", "I keep quiet while you think. Ask me whenever you like."),
     "you_are_funny": ("That was not the plan.", "Not on purpose."),
     "you_are_kind": ("That is kind of you.", "Kind of you to say so."),
@@ -2048,17 +2135,17 @@ ABOUT_FIRST = ("One more thing about {first}.", "{First} was not the first of it
 # She has just said what the thinking was: then it is clear what "that" is.
 ECHO = (
     "It was like that {when}, against {foe}, too. \"{Words}\", you said.",
-    "I have heard that before. {When}, against {foe}: \"{words}\".",
+    "{When} you put it like this: \"{words}\". It was the same thing.",
     "Same as {when}, against {foe}. Your words then: \"{words}\".",
     "The same thing happened {when}, against {foe}. \"{Words}\", you told me.",
     "Remember {foe}, {when}? \"{Words}\", you said.",
     "You told me about one like that {when}, against {foe}: \"{words}\".",
     "{When}, against {foe}, it was no different. You said: \"{words}\".",
-    "~We are building a collection. {When}, against {foe}: \"{words}\".",
+    "\"{Words}\". That was you, {when}, against {foe}.",
 )
 ECHO_LATE = (
     "Behind {first} was the same thought as {when}, against {foe}: \"{words}\".",
-    "The thought behind {first} is one I know. {When}, against {foe}: \"{words}\".",
+    "{When} you told me: \"{words}\". {First} came about in the same way.",
     "One thing about {first}. {When}, against {foe}, you told me: \"{words}\". It fits here, too.",
     "{First} came from the same place as a move against {foe}, {when}. \"{Words}\", you said.",
     "I had to think of {foe}, {when}. \"{Words}\", you told me then. {First} was the same again.",
@@ -2113,6 +2200,22 @@ WALKS_PAST = (
     "It is not punished. It just is not the most you can get here.",
 )
 
+# The same when it is no small thing that they leave lying there.
+WALKS_PAST_A_LOT = (
+    "That one lets a big chance go by.",
+    "You leave something big lying on the board with that.",
+    "There is something much better here, and it matters a good deal.",
+)
+STANDS_BETTER = ("After that {foe} stands better.", "And {foe} is the one who stands better then.", "{Foe} stands better after it.")
+
+
+def walks_past(pick, v, foe: str) -> str:
+    """An honest word about a move that misses something: whether that is a small thing or a big one, and who stands better then."""
+    if v.drop < 20:
+        return pick(WALKS_PAST)
+    return f"{pick(WALKS_PAST_A_LOT)} {pick(filled(STANDS_BETTER, foe=foe))}" if v.win_after < 40 else pick(WALKS_PAST_A_LOT)
+
+
 # Said when they get one of their own old mistakes right.
 REDEEMED = (
     "This one got you {when}, against {foe}. Not today.",
@@ -2124,18 +2227,27 @@ REDEEMED = (
     "~That debt is paid. It was from {foe}.",
     "~You owed yourself that one since {foe}.",
 )
-MOMENTS = (
-    "There {is_are} {n} to talk about.",
-    "I would like to go back to {n}.",
-    "There {is_are} {n} I would like to ask you about.",
-    "We should look at {n}.",
-    "I would like to show you {n}.",
-    "I would like to go over {n} with you.",
-    "There {is_are} {n} I did not want to interrupt you for.",
+MOMENTS = (  # {n}: how many, {a} and {b}: the numbers of the first two moves
+    "one|I have a question about move {a}.",
+    "one|Move {a} is the one I would talk about.",
+    "one|At move {a} I would have liked to ask you something.",
+    "one|There is one move I kept quiet about, number {a}.",
+    "one|Move {a} made me curious.",
+    "one|I kept one question for now. It is about move {a}.",
+    "one|I would like to hear what you thought at move {a}.",
+    "one|Only move {a} I would look at once more.",
+    "two|Moves {a} and {b} are the ones I would talk about.",
+    "two|I have two questions, about move {a} and about move {b}.",
+    "two|At moves {a} and {b} I would have liked to ask you something.",
+    "many|I have {n} questions for you. The first is about move {a}.",
+    "many|There are {n} moves I kept quiet about.",
+    "many|I kept {n} questions for now.",
+    "many|{N} of your moves I would like to hear more about.",
+    "many|{N} things I did not want to interrupt you for.",
 )
 
 
-_ALL = [t for v in (*LINES.values(), COST, MISSED, UNEASY, UNUSED, FATAL, AS_WELL, SHARE, CONNECT, CONNECT_LATE, ECHO, ECHO_LATE, THAT_IS_WHY, BEST, PLAYABLE, SLOWLY, WALKS_PAST, REDEEMED, MOMENTS) for t in v] + [t for v in SAME_WAY.values() for t in v]
+_ALL = [t for v in (*LINES.values(), COST, MISSED, UNEASY, UNUSED, FATAL, AS_WELL, SHARE, CONNECT, CONNECT_LATE, ECHO, ECHO_LATE, THAT_IS_WHY, BEST, PLAYABLE, SLOWLY, WALKS_PAST, WALKS_PAST_A_LOT, STANDS_BETTER, REDEEMED, MOMENTS) for t in v] + [t for v in SAME_WAY.values() for t in v]
 _DRY = re.compile("|".join(re.sub(r"\\\{\w+\\\}", ".{1,80}?", re.escape(t[1:])) for t in _ALL if t[0] == "~"))
 APART = 25  # of her lines between two dry ones
 SOME = 0.07  # how often a dry one is wanted at all
@@ -2173,10 +2285,10 @@ def shall_we(before: str, them: str) -> tuple[str, ...]:
     return tuple(q for q in lines("shall_we", them=them) if not any(re.search(w, before) and re.search(w, q) for w in _SAME_WORD))
 
 
-def moments(n: int, number: str, recent: list[str], rng) -> str:
-    """How many moments of a finished game there are to talk about."""
-    ways = (t.format(n=f"{number} moment{'' if n == 1 else 's'}", is_are="is" if n == 1 else "are") for t in MOMENTS)
-    return pick([t[:1].upper() + t[1:] for t in ways], recent, rng)  # the way it was said before, or it would never be found there
+def moments(at: list[int], number: str, recent: list[str], rng) -> str:
+    """What there is to talk about after a game. `at`: the numbers of the moves, in the order of the game. `number`: how many, as a word."""
+    flags = {"one"} if len(at) == 1 else {"many", "two"} if len(at) == 2 else {"many"}
+    return pick(filled(hints.usable(MOMENTS, flags), n=number, a=str(at[0]), b=str(at[min(1, len(at) - 1)])), recent, rng)
 
 
 def connect(m, rng, last: list[str] = (), first: str = "") -> str:

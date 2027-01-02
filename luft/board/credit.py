@@ -47,6 +47,9 @@ def credit(v: Verdict, reasons: Iterable[str], names: Names, words: str = "") ->
                     s = max(helped, key=lambda s: VALUE[after.piece_type_at(s)])
                     return "credit_guards", {"target": f"{chess.piece_name(after.piece_type_at(s))} on {chess.square_name(s)}"}
             case "attack" | "king":
+                if after.is_check() and m.to_square in after.checkers() and (too := [s for s in after.attacks(m.to_square) if after.color_at(s) == foe and after.piece_type_at(s) in (chess.QUEEN, chess.ROOK) and s != striker
+                                                                                     and VALUE[after.piece_type_at(s)] > VALUE[after.piece_type_at(m.to_square)] and re.search(rf"\b{chess.piece_name(after.piece_type_at(s))}\b|\bfork", words, re.I)]):
+                    return "credit_fork", {"piece": chess.piece_name(after.piece_type_at(m.to_square)), "target": chess.piece_name(after.piece_type_at(max(too, key=lambda s: VALUE[after.piece_type_at(s)])))}
                 if after.is_check():  # everybody can see a check, and "yes, it is check" is no answer
                     continue
                 spoken = {k for k in chess.PIECE_NAMES[1:] if re.search(rf"\b{k}s?\b", words, re.I)} - {piece}

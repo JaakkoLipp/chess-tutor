@@ -34,7 +34,7 @@ def hello(room) -> Brief | None:
     last = s.value("select max(at) from said")
     if last and last > s.stamp(hours=-AWAY):
         return None
-    if not s.value("select count(*) from games where result is not null") and not s.value("select count(*) from lessons where ended is not null"):
+    if memory.stranger(s):
         if not s.value("select count(*) from said where who = 'you'"):
             return Brief(act="hello", job="", by_hand=True, fallback=(room.pick(compose.LINES["hello_first"]),))
         goal = next(iter(memory.notes(s, "goal", 1)), None)  # they have talked, and nothing has been played yet: she does not tell them her name twice

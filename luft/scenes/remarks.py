@@ -27,7 +27,7 @@ from luft.scenes.base import arrow, ring
 from luft.store import memory
 from luft.tutor import glossary
 from luft.tutor.diagnosis import AIMS, ERRORS, WITNESS
-from luft.tutor.listen import by_keywords
+from luft.tutor.listen import LAUGH, by_keywords
 
 if TYPE_CHECKING:
     from luft.scenes.base import Scene
@@ -278,6 +278,15 @@ async def _who_is(scene: Scene, m: re.Match, said: str) -> bool:
     return await _offer(scene, f"{text} {asked.line(scene, 'a_game_with')}", "start_game", opponent=foe.id)
 
 
+async def _their_style(scene: Scene, m: re.Match, said: str) -> bool:
+    """"How does he play?" """
+    foe = EVERYONE.get(getattr(getattr(scene, "foe", None), "id", ""))
+    if not foe:
+        return False
+    await asked.say(scene, "answer", f"{foe.line} {asked.line(scene, 'foe_visits', skill=skills.NAMES[foe.attacks].lower())}" if foe.visitor else foe.line)
+    return True
+
+
 async def _nobody(scene: Scene, m: re.Match, said: str) -> bool:
     """"Can I play Magnus?" """
     if next(g for g in m.groups() if g).lower() in _NOBODY:
@@ -407,10 +416,22 @@ async def _that_move(scene: Scene, m: re.Match, said: str) -> bool:
 
 async def _keep_it(scene: Scene, m: re.Match, said: str) -> bool:
     """What they take with them, in their own words. It stands in the notebook from now on."""
-    if len(said.split()) < 3:
+    if len(said.split()) < 3 or LAUGH.search(said):
         return False
     memory.keep(scene.room.store, "takeaway", said, "said")
     return await _line(scene, "noted")
+
+
+async def _kept_quiet(scene: Scene, m: re.Match, said: str) -> bool:
+    """"I lost my bishop, and you said nothing." She had seen it, and there is something to show for it."""
+    row = scene.room.store.row("select id, told, words from mistakes where game = ? order by id desc limit 1", scene.game_id)
+    if not row:
+        return await _line(scene, "nothing_to_stop_for")
+    if row["told"] or row["words"]:  # that one has been talked about
+        return await _line(scene, "you_are_quiet")
+    if _place(scene) == "after":
+        return await _offer(scene, asked.line(scene, "saw_it_after"), "start_review")
+    return await _offer(scene, asked.line(scene, "saw_it"), "look_back", id=row["id"])
 
 
 async def _worst(scene: Scene, m: re.Match, said: str) -> bool:
@@ -564,6 +585,8 @@ REMARKS: tuple[tuple[str | tuple[str, ...], re.Pattern, str | Answer], ...] = (
     (OPEN, _re(r"(?<!do )(?<!did )(?<!can )(?<!should )(?<!would )\bi (?:think i |finally |now )?(?:understand|get|got|see) (?:it|that|this)(?: (?:now|better))?\W*$|\b(?:that|it) makes sense\b|\bnow i (?:see|get it|understand)\b"), "understood"),
     (OPEN, _re(r"\b(?:i|this time i|today i) (?:really |actually |even )?(?:looked|checked(?! (?:him|her|them|his|the king))|asked myself|counted|remembered|took my time)\b(?!.*\b(?:but|and|because|so|nothing|found|saw|lost|missed)\b)"), "and_you_saw"),
     # about her, and about people
+    (("playing", "after"), _re(r"\byou (?:just |have |had |all |even |only )*(?:said|say|told me|tell me|did|do) (?:nothing|not (?:a|one) word)\b|\b(?:you (?:just |even )?(?:did not|didn'?t|never)|why (?:did not|didn'?t|did) you(?: not| never)?|why (?:do not|don'?t) you(?: ever)?) (?:even |just )?"
+                              r"(?:say (?:anything|something|a word|so|that)|warn|tell me|stop me|mention|speak up|help)\b|\bwhat (?:are|were) you (?:\w+ ){0,3}for\b|\byou (?:could|should|might)(?: have|'ve) (?:\w+ )?(?:said|told|warned|stopped|mentioned|helped)\b"), _kept_quiet),
     ("any", _re(rf"\byou(?:'re| are) {_VERY}(?:quiet|silent)\b|\bwhy (?:are you|so) {_VERY}(?:quiet|silent)\b|\byou (?:don'?t|do not|never) (?:say|talk|speak) (?:much|a lot|anything)\b"), "you_are_quiet"),
     ("any", _re(rf"\byou(?:'re| are) {_VERY}(?:funny|hilarious)\b|\bthat(?:'s| was) {_VERY}funny\b"), "you_are_funny"),
     ("any", _re(rf"\byou(?:'re| are) {_VERY}(?:nice|kind|great|good|lovely|sweet|wonderful|amazing|the best|cool|patient|helpful|smart|clever)\b|\bi like (?:you|talking to you)\b|\bgood teacher\b"), "you_are_kind"),
@@ -583,6 +606,7 @@ REMARKS: tuple[tuple[str | tuple[str, ...], re.Pattern, str | Answer], ...] = (
     (("playing", "after"), _SHOULD, _should_have),
     (("playing",), _re(r"\bdo you think (?:he|she|they|\w+) (?:saw|sees|noticed|notices|spotted|knows|realis\w+|realiz\w+)\b|\b(?:maybe|hope|hopefully|i think|i bet) (?:he|she|they) (?:did not|didn'?t|does not|doesn'?t|won'?t|will not) (?:see|notice|spot|realis\w+|realiz\w+)\b"), "assume_so"),
     (("playing",), _re(r"\b(?:is|how) (?!(?:this|that|it|my|your|the|there|a)\b)\w+ (?:\w+ )?(?:good|strong|any good|better than me|stronger than me)\W*$|\bhow (?:good|strong) is (?:he|she|\w+)\b|\b(?:his|her|their|\w+'s) (?:rating|elo|level)\b"), _how_good),
+    (("playing",), _re(r"\b(?:his|her|their|\w+'s) (?:playing )?style\b|\bhow does (?:he|she|(?!(?:this|that|it|my|the|a|one|your)\b)\w+) (?:usually |normally |like to )?play\W*$|\bwhat (?:kind|sort) of player\b"), _their_style),
     (("playing",), _re(r"\bmy (?:queen|rook|bishop|knight|horse|king)s? (?:is|are|has|looks?|feels?|does|do) (?:\w+ ){0,3}?(?:stuck|trapped|bad|useless|passive|nothing|no squares?|nowhere|sad|sleeping|asleep|lazy|locked in|shut in)\b|\b(?:don'?t|do not) (?:like|know what to do with) my (?:queen|rook|bishop|knight|horse)\b"), _own_piece),
     (("playing",), _re(r"^\W*(?:(?:the |my )?(?:one|pawn|piece) )?(?:on )?([a-h][1-8])\W*$"), _that_square),
     (("playing",), _re(rf"\b(?P<who>\w+) (?:is |are |just |always |really )*(?:play|move|answer|repl(?:y|ie)|respond|think|go|take)(?:s|es|ing)?\b[^.?!]{{0,16}}?\b(?P<pace>fast|quick(?:ly)?|slow(?:ly)?|forever|(?:so |very |too )long|ages)\b|\b(?P<who2>he|she|they)(?:'s| is| are|'re) {_VERY}(?P<pace2>fast|quick|slow)\b"), _pace),

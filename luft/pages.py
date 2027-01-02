@@ -33,7 +33,7 @@ async def people(request: Request) -> dict:
         return {"id": p.id, "name": p.name, "rating": p.rating or max(600, level + 60), "job": p.job, "line": p.line, "visitor": p.visitor, "attacks": skills.NAMES.get(p.attacks) if p.attacks else None, "in_town": p.attacks in weak if p.attacks else None,
                 "record": {k: score.data[k] for k in ("won", "lost", "drawn")} if score else None, "met": p.id in met}
 
-    return {"regulars": [one(p) for p in REGULARS], "visitors": [one(p) for p in VISITORS], "level": level}
+    return {"regulars": [one(p) for p in REGULARS], "visitors": [one(p) for p in VISITORS], "level": here["level"] if (here := _level(s))["known"] else level}
 
 
 GAMES = ("select g.*, (select count(distinct m.fen) from mistakes m where m.game = g.id) as moments, "

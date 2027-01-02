@@ -264,6 +264,7 @@ _KEYS = (
 )
 
 
+LAUGH = re.compile(r"\b(?:ha(?:ha)+h?|he(?:he)+|lol|lmao|rofl|jk|just (?:kidding|joking)|joking)\b|[\U0001F600-\U0001F606\U0001F609\U0001F61C\U0001F602\U0001F923]|[:;]-?[)DPp](?!\w)", re.I)  # somebody is joking
 _THEY = r"(?:he|she|they|you|it|(?!the |my |a |i )\w+)"
 _THEIR = r"(?:his|her|their|the)"
 _REASONS = {kind: re.compile(pattern, re.I) for kind, pattern in {

@@ -13,7 +13,7 @@ import chess
 from luft.board import lookup, overlay, words
 from luft.board.judge import judge
 from luft.board.model import VALUE, Fact, Names, Verdict
-from luft.board.motifs import material
+from luft.board.motifs import exchange, material
 from luft.lessons import cards, level, plan, skills
 from luft.opponents import banter, starts
 from luft.opponents import play as opponents
@@ -36,6 +36,7 @@ ENDS = {
 
 FULL, GONE = 750, 1250  # how well they see threats: overlays are at full strength below the first number and gone above the second
 _SHALL = re.compile(r"\b(?:should|shall|can|could|may|would it be|is it (?:good|ok|okay|safe) to|do you think i|thinking (?:of|about))\b", re.I)
+_I_RESIGN = re.compile(r"\b(?:i(?:'ll| will| want to|'d like to|'m going to| would like to)?(?: just)? (?:resign|give up|quit|surrender|concede)|i give up|^\W*resign)\b", re.I)
 _WHAT_IF = re.compile(r"\bwhy (?:not|can'?t)\b|\bwhat (?:if|about|happens)\b", re.I)  # these want to see it on the board
 STILL_THERE = 40  # with this chance to win, a game is not lost yet
 BOOK = 8  # moves that may be played quickly: nobody needs a minute for the first ones
@@ -55,6 +56,7 @@ class Game(Scene):
         self.times: list[int] = []
         self.easy: list[bool] = []
         self.stops: list[int] = []
+        self.let_go, self.owned = -1, 0  # the half move of the last mistake she only wrote down, and how often she has said that she saw it
         self.notes: list[int] = []  # rows of mistakes she has written down
         self.curve: dict[int, int] = {}  # half move -> the student's chance to win
         self.result = self.reason = None
@@ -166,12 +168,19 @@ class Game(Scene):
             won = None if end.winner is None else end.winner == self.you
             return await self._finish("drawn" if won is None else "won" if won else "lost", ENDS[end.termination])
         if self.board.turn == self.you:
-            if self.limit and len(self.times) >= self.limit:
-                return await self._finish("stopped", f"after {words.number(self.limit)} moves")
+            if self.limit and len(self.times) >= self.limit and (len(self.times) >= self.limit + 5 or not self._in_a_fight()):
+                return await self._finish("stopped", f"after {words.number(len(self.times))} moves")
             self.room.spawn(self._ahead(self.board.copy()))
         else:
             self._stop()
             self.task = self.room.spawn(self._answer())
+
+    def _in_a_fight(self) -> bool:
+        """Something is still to be taken or taken back. Nobody breaks off a game there."""
+        b, last = self.board, self.board.peek()
+        before = b.copy()
+        before.pop()
+        return b.is_check() or before.is_capture(last) or any(exchange(b, s, not b.color_at(s)) > 0 for s in chess.SquareSet(b.occupied & ~b.kings))
 
     async def _ahead(self, board: chess.Board) -> None:
         """Think while the student thinks, so that the answer to their move comes quickly."""
@@ -224,6 +233,7 @@ class Game(Scene):
                 self.watched += 1
                 return
             if choice.note:
+                self.let_go = before.ply()
                 self.notes.append(self._write_down(v, ms))
                 await self.room.note()
             elif await self._good(v):
@@ -299,6 +309,9 @@ class Game(Scene):
         if event and event not in self.said and self.room.rng.random() < 0.6 and (said := banter.line(self.room.store, self.foe.id, event, self.room.rng)):
             self.said.add(event)
             await self.room.foe_says(self.foe, said)
+        if won and before.is_capture(move) and self.let_go == before.ply() - 1 and self.owned < 2 and self.room.settings["interrupts"] in ("some", "many"):
+            self.owned += 1  # she has seen it, and did not stop the game for it: that should not look as if nobody had been watching
+            await asked.say(self, "for_later", asked.line(self, "for_later", piece=chess.piece_name(before.piece_type_at(move.to_square))))
 
     def _store(self) -> None:
         self.room.store.set("games", self.id, moves=[m.uci() for m in self.board.move_stack], curve=self._line())
@@ -350,14 +363,18 @@ class Game(Scene):
         elif not early and (told := tale.lines(self.curve, result)):
             text += f" {self.room.pick(told)}"
         if self.notes:
-            count = compose.moments(len(self.notes), words.number(len(self.notes)), recent, rng)
-            text += f" {count}\n{self.room.pick(compose.shall_we(count, 'it' if one else 'them'))}"
+            count = compose.moments(self._at(), words.number(len(self.notes)), recent, rng) if rng.random() < 0.7 else ""
+            text += f" {count}\n{self.room.pick(compose.shall_we(count, 'it' if one else 'them'))}" if count else f"\n{self.room.pick(compose.LINES['talk_now'])}"
         elif not early:  # who stopped in a level position has heard enough
             told = s.value("select count(*) from mistakes where game = ? and told = 1", self.id)
             text += f" {self.room.pick(compose.lines('talked' if told else 'no_notes'))}"
         await self.room.show()
         await self.room.tell(Brief(act="game_over", job="", by_hand=True, facts=tuple(facts), names=self.who, fallback=(text,)))
         await self.room.show()
+
+    def _at(self) -> list[int]:
+        """The numbers of the moves she has kept a question about."""
+        return [chess.Board(r["fen"]).fullmove_number for r in sorted(memory.moments(self.room.store, self.id), key=lambda r: r["ply"]) if r["id"] in self.notes]
 
     # -- talk and buttons -----------------------------------------------------------------------------------------------
 
@@ -370,14 +387,25 @@ class Game(Scene):
                 await self.on_act("takeback", {})
             case "hint" | "tell_me" | "no_idea" if not self.result:
                 await asked.think(self, self.board)
+            case "resign" if not self.result and ("?" in text or not _I_RESIGN.search(text)):  # "should I resign?" is a question
+                await self._shall_i_resign()
             case "resign":
                 await self.on_act("resign", {})
+            case "tell_me" | "hint" | "no_idea" if self.notes:  # the game is over, and they want to know: that is what the talk is for
+                self.room.offer = "start_review", {}
+                await asked.say(self, "offer", asked.line(self, "look_through"))
             case "was_it_ok":
                 await self.was_it_ok(heard.text)
             case "explains" | "answers" | "chat" if not self.result and self.board.turn == self.you and self._aloud(heard):
                 await self._think_aloud(heard.mentions, text)
             case _:
                 await talk.reply(self, heard)
+
+    async def _shall_i_resign(self) -> None:
+        """An honest word about the game, and the decision stays theirs: both buttons are there."""
+        win = await self._chances()
+        self.unsure = True
+        await asked.say(self, "resign", asked.line(self, "resign_better" if win >= 60 else "resign_level" if win >= STILL_THERE else "resign_behind" if win >= 3 else "resign_lost"))
 
     async def _think_aloud(self, mentions: list, text: str) -> None:
         """They think aloud before they move. She asks the same thing whether the idea is good or bad. Whoever asks again gets to see it played out."""
@@ -393,6 +421,8 @@ class Game(Scene):
         ahead = words.moves_in(text, [self.board], self.who) if not self.result and self.board.turn == self.you else []
         if words.definite(ahead, self.board, foe=False) and (i is None or lookup.OPENS.match(text) and not re.search(r"\bwas\b|\bdid\b", text, re.I)):  # "is d3 okay here?" Not played yet
             return await self._think_aloud(ahead, text)
+        if i is None:
+            i = asked.last_of(text, start, moves, self.who)
         if i is None and asked.points(text) and not re.search(r"\b(?:that|this|last)\b", text, re.I):
             return await asked.say(self, "was_it_ok", asked.line(self, "which_one"))
         if i is None:
@@ -425,6 +455,12 @@ class Game(Scene):
 
     async def on_act(self, name: str, args: dict) -> bool:
         match name:
+            case "look_back" if not self.result and self.board.turn == self.you:  # a move she had only written down, and they want to talk about it now
+                row = self.room.store.row("select * from mistakes where id = ? and game = ?", args.get("id"), self.id)
+                if not row:
+                    return False
+                v = await judge(self.room.analyst, chess.Board(row["fen"]), chess.Move.from_uci(row["played"]))
+                await self.room.push(Moment(self.room, v, self.who, ms=row["ms"], game=self.id, source="review", row=row["id"]))
             case "takeback" if not self.result and len(self.board.move_stack) >= (2 if self.board.turn == self.you else 1):
                 self._stop()
                 self.board.pop()

@@ -33,8 +33,6 @@ _NO = re.compile(r"^\W*(?:(?:um+|uh+|hm+|well|oh|honestly)\W+)*(?:no(?:pe)?\b(?!
 _OWN = re.compile(r"\b(?:own|my|mine|first)\b", re.I)
 _NEW = re.compile(r"\b(?:new|second|other|fresh)\b", re.I)
 _WENT_WELL = re.compile(r"\b(?:help(?:ed|s)|work(?:ed|s)|better|managed|improv\w*|saved me)\b", re.I)
-_NOT_HERS = (r"\b(?:we|you)(?:'ll|'re going| will| can| could| should| are going)\b|\blet(?:'s| us)\b|\bI(?:'ll|'ve| will| have| had| once| used| remember| know| was)\b|\bme,? too\b|\bwith me\b|\bmy\b|\bmine\b|\bwhere (?:we|to|you) (?:start|begin)\b|\b(?:start|begin|try|remember) (?:with|by|to|at)\b|\busually\b|\ba sign\b",
-             "only what you make of their words: no plan, no advice, no theory about them, and nothing about your own past")
 _IN_A_HURRY = "Does that happen when you are in a hurry, or when you have all the time in the world?"
 LOOK_AT = ("loose", "fork", "mate", "backrank", "pin", "skewer")  # what the first lesson tests
 
@@ -79,6 +77,7 @@ class Lesson(Scene):
         self.asked = 0
         self.sentence, self.question = "", ""  # what they took home last time, and what she asked about it
         self.told: str | None = None  # the skill they named when she asked how they usually lose
+        self.how = False  # and whether they have told her that at all
         self.id = s.add("lessons", started=s.stamp(), number=self.number, goal=self.goal.skill if self.goal else None, why=self.goal.why.text if self.goal else None)
 
     # -- what the student sees ------------------------------------------------------------------------------------------
@@ -124,11 +123,6 @@ class Lesson(Scene):
         await self.room.tell(Brief(act=act, job="", by_hand=True, ask=ask, facts=facts, fallback=("\n".join(b for b in beats if b),)))
         await self.room.show()
 
-    async def _take_up(self, heard: Heard, job: str) -> None:
-        """An answer to what they have said about themselves. This is the one thing here that needs somebody who understands them."""
-        await self.room.tell(Brief(act="taken_up", job=f"{job} Take it up in one short line, like somebody who has listened: say what you make of it, not what they said once more. No advice, no question, nothing about a position.",
-                                   heard=heard.text, noted=True, echo=True, ask=False, words=16, lines=1, forbid=_NOT_HERS, fallback=compose.lines("noted")))
-
     # -- the course of it -------------------------------------------------------------------------------------------------
 
     async def enter(self) -> None:
@@ -137,11 +131,17 @@ class Lesson(Scene):
 
     async def _hello(self) -> None:
         """Two questions: what they want, and how they lose. What they have told her on the way in is not asked again."""
-        told = {r["kind"]: r["text"] for r in self.room.store.rows("select kind, text from notes where kind in ('goal', 'about') order by id")}
-        self.asked, self.told = int("goal" in told), next(iter(skills.all_named(told.get("about", ""))), None)
+        rows = self.room.store.rows("select kind, text from notes where kind in ('goal', 'about') order by id")
+        goal, about = any(r["kind"] == "goal" for r in rows), " ".join(r["text"] for r in rows if r["kind"] == "about")
+        self.asked, self.told = int(goal), next(iter(skills.all_named(about)), None)
+        self.how = bool(self.told) or bool(talk.HOW_I_LOSE.search(about))
         question = "What do you want from your chess?"
-        if "goal" in told:
-            question = "What you want, you have told me already. " + (_IN_A_HURRY if self.told else "When you lose a game, what does it usually look like?")
+        if goal and self.how:
+            question = "What you want, and how you lose, you have told me already. " + _IN_A_HURRY
+        elif goal:
+            question = "What you want, you have told me already. When you lose a game, what does it usually look like?"
+        elif self.how:
+            question = "How you lose, you have told me already. What do you want from your chess?"
         await self._tell("lesson_hello", "Before I teach you anything I would like to know who is sitting here.", question, ask=True)
 
     async def _recap(self) -> None:
@@ -257,6 +257,8 @@ class Lesson(Scene):
         lv, weak = level.read(s), plan.weak_points(s)
         self.goal = plan.next_goal(s)
         s.set("lessons", self.id, goal=self.goal.skill, why=self.goal.why.text)
+        if lv.moves >= 10:  # the first number there is; from now on it moves in small steps
+            s.put("rating", round(lv.rating))
         found = [r["right"] for r in self.results if r["source"] == "theme"]
         seen = Fact("level", "verdict", f"From these moves you look like a player of about {round(lv.rating, -1):.0f}, give or take {max(50, round(lv.give, -1)):.0f}.", 0, data={"rating": lv.rating, "give": lv.give, "moves": lv.moves})
         first, second = plan.GOALS[weak[0]][0], plan.GOALS[weak[1]][0] if len(weak) > 1 else ""
@@ -333,13 +335,13 @@ class Lesson(Scene):
         self.asked += 1
         if self.first and self.asked == 1:
             memory.keep(s, "goal", heard.goal or text, "first lesson")
-            await self._take_up(heard, "They have told you what they want from their chess.")
-            return await self._tell("first_talk", "You have told me how you lose, too. " + _IN_A_HURRY if self.told else "And when you lose a game, what does it usually look like?", ask=True)
+            await talk.take_up(self, heard, "They have told you what they want from their chess.")
+            return await self._tell("first_talk", _IN_A_HURRY if self.how else "And when you lose a game, what does it usually look like?", ask=True)
         named = skills.all_named(text)
         if self.first:
             memory.keep(s, "about", text, "first lesson")
             self.told = named[0] if named else self.told
-            await self._take_up(heard, "They have told you how they usually lose.")
+            await talk.take_up(self, heard, "They have told you how they usually lose.")
             return await self._next()
         well = _WENT_WELL.search(text) and not _NO.search(text.replace("\u2019", "'"))
         if named and not well and self.goal.skill not in named and (wish := plan.next_goal(s, wish=named)).skill in named:
@@ -358,7 +360,7 @@ class Lesson(Scene):
         elif self.question in ("recap_sentence", "recap_lent") and (came := False if _NOTHING.search(text) else _agrees(text)) is not None:
             first = self._line("it_did" if came else "it_did_not")
         elif says:
-            await self._take_up(heard, "It is the start of a lesson. You asked what they noticed since last time, and they have told you.")
+            await talk.take_up(self, heard, "It is the start of a lesson. You asked what they noticed since last time, and they have told you.")
         await self._next(first, not first and self.goal.skill in named)
 
     async def _recalled(self, heard: Heard | None) -> None:

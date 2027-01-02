@@ -99,6 +99,19 @@ def lost_piece(text: str) -> bool:
     return bool(_GONE.search(text.replace("\u2019", "'")))
 
 
+def last_of(text: str, start: chess.Board, moves: Sequence[chess.Move], names: Names) -> int | None:
+    """"Did I do something wrong? My queen is out early." The last move they have made with a piece of that kind."""
+    kinds = {chess.PIECE_NAMES.index(k.lower().replace("horse", "knight")) for k in re.findall(r"\bmy (?:own |poor )?(king|queen|rook|bishop|knight|horse|pawn)\b", text, re.I)}
+    if len(kinds) != 1:
+        return None
+    b, out = start.copy(), None
+    for i, move in enumerate(moves):
+        if b.turn == names.you and b.piece_type_at(move.from_square) in kinds:
+            out = i
+        b.push(move)
+    return out
+
+
 def points(text: str) -> bool:
     """Do they mean one particular move, or just the last one? "Was that okay?" names nothing."""
     return bool(_NTH.search(text) or _SWAP.search(text) or _GONE.search(text) or words.read_squares(text) or re.search(r"\b(?:king|queen|rook|bishop|knight|horse|pawn|castl\w*|trad\w*|exchang\w*|swap\w*)\b", text, re.I))
@@ -164,7 +177,7 @@ async def standing(scene: Scene, board: chess.Board, win: float | None = None, s
     if board.is_game_over():
         return await say(scene, "standing", line(scene, "it_is_over"))
     if win is None:
-        win = (await scene.room.analyst.lines(board, 1))[0].win
+        win = (await scene.room.analyst.lines(board, 1, nodes=900_000))[0].win
         win = win if board.turn == scene.names.you else 100 - win
     kind = next(kind for floor, kind in STANDS if win > floor)
     even = count.text.startswith("Both")
@@ -249,8 +262,8 @@ def _nothing_on(board: chess.Board, names: Names) -> list[tuple[str, list[chess.
     if board.is_check():
         return [("think_check", [])]
     if at_home and board.fullmove_number <= 15:
-        n = words.number(len(at_home))
-        out.append((f"{n[:1].upper()}{n[1:]} of your pieces {'has' if len(at_home) == 1 else 'have'} not moved yet. Which one do you bring out next, and where to?", at_home))
+        who = [f"your {chess.piece_name(board.piece_type_at(s))} on {chess.square_name(s)}" for s in at_home]
+        out.append((f"Still at home: {words.join(who)}. {'Where should it go?' if len(who) == 1 else 'Which of them do you bring out next, and where to?'}", at_home))
     if board.has_castling_rights(you) and board.queens and board.fullmove_number >= 4:
         out.append(("think_king", [king]))
     idle = [r for r in board.pieces(chess.ROOK, you) if any(board.piece_type_at(q) == chess.PAWN and board.color_at(q) == you for q in chess.SquareSet(chess.BB_FILES[chess.square_file(r)]))]
