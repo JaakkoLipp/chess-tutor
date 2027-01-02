@@ -131,15 +131,16 @@ async def reply(scene: Scene, heard: Heard) -> None:
             return await asked.progress(scene, heard.text)
         case "question" | "was_it_ok" | "standing" | "threat":
             entries = glossary.find(heard.text)
-            if entries and (entries[0].more or entries[0].exact):
-                await room.tell(Brief(act="answer", job="", by_hand=True, facts=(Fact(entries[0].id, "general", entries[0].text),), fallback=(entries[0].text, *entries[0].more), **base))
+            if not entries and heard.intent == "question" and (near := await glossary.nearest(room.llm, heard.text)):
+                entries = [near]
+            if entries:  # word for word: half a rule is a wrong one
+                e = entries[0]
+                await room.tell(Brief(act="answer", job="", by_hand=True, facts=(Fact(e.id, "general", e.text),), fallback=(e.text, *e.more, *e.ways), **base))
                 return await room.show()
             known, secret = scene.held_back()
             seen = [f for f in position_facts(board, names) if not given_away(f.text, names, board, None, known, secret)] if scene.on_board else []
-            facts = tuple(Fact(e.id, "general", e.text) for e in entries) or tuple(seen[:4])
-            job = "They have asked you something. Answer from the facts, in your own words, as short as it can be." if entries else (
-                "They have asked you something. If the facts answer it, say so in your own words. If they do not, say in a few plain words that you do not know that one, without excuses.")
-            await room.tell(Brief(act="answer", facts=facts, ask=None, words=48, lines=2, job=job, fallback=tuple(e.text for e in entries) or compose.lines("no_answer"), **base))
+            await room.tell(Brief(act="answer", facts=tuple(seen[:4]), ask=None, words=48, lines=2, fallback=compose.lines("no_answer"), **base,
+                                  job="They have asked you something. If the facts answer it, say so in your own words. If they do not, say in a few plain words that you do not know that one, without excuses."))
         case "goal":
             memory.keep(room.store, "goal", heard.goal or heard.text.strip(), "said")  # she says that she writes it down, so she does
             await room.tell(Brief(act="goal", noted=True, ask=None, words=26, job="They have told you what they want from their chess. You are writing it in your notebook. Take it seriously, in a few words.", fallback=compose.lines("goal"), **base))

@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+import chess
+
 from luft.board import hearsay, lookup, words
 from luft.board.leaks import given_away
 from luft.lessons import cards, homework, level, plan, skills, today
@@ -30,7 +32,7 @@ async def at_once(scene: Scene, text: str) -> bool:
         return True
     if offer and _NO.match(said):
         return await _say(scene, "as_you_like")
-    for step in (_voice, _herself, recall.answer, _wish, _look, _rule, remarks.answer):
+    for step in (_voice, _herself, recall.answer, _wish, _drawing, _look, _rule, remarks.answer):
         if await step(scene, said):
             return True
     return False
@@ -306,10 +308,36 @@ async def _no_board(scene: Scene) -> bool:
     return await _say(scene, "no_board" if row else "no_board_yet", "answer")
 
 
+# "What do the red stripes on d5 and d6 mean?" That is her own drawing.
+_DRAWN = _re(r"\b(?:arrows?|strip(?:es?|ed)|hatch\w*|shad(?:ed|ing)|red (?:lines?|squares?|marks?|thing|area|stuff)|(?:lines?|squares?) (?:in |that (?:is|are) )?red|highlight\w*|marked squares?|markings?)\b")
+
+
+async def _drawing(scene: Scene, said: str) -> bool:
+    """What the marks on the board are for, and what these ones say."""
+    if scene.name != "game" or not _DRAWN.search(said) or not lookup.QUESTION.search(said):
+        return False
+    marks, names, board = scene.overlays(), scene.names, scene.view().board
+    parts = []
+    if marks["threats"] and not re.search(r"strip|hatch|shad|square", said, re.I):
+        a, b = (chess.parse_square(marks["threats"][0][k]) for k in ("from", "to"))
+        parts.append(f"{names.owner(not names.you).capitalize() if names.foe == 'your opponent' else names.owner(not names.you)} {chess.piece_name(board.piece_type_at(a))} on {chess.square_name(a)} can take your {chess.piece_name(board.piece_type_at(b))} on {chess.square_name(b)}, and that would cost you something. That is the arrow.")
+    elif marks["weak"]:
+        where = words.join(marks["weak"])
+        parts.append(f"{where[0].upper()}{where[1:]} {'is a weak square' if len(marks['weak']) == 1 else 'are weak squares'}: none of your pawns can protect {'it' if len(marks['weak']) == 1 else 'them'} any more, and {names.foe} can put a piece there.")
+    text = " ".join([*parts, asked.line(scene, "drawing_fades" if parts else "drawing")])
+    await asked.say(scene, "looked", text)
+    return True
+
+
+_MAY_I = _re(r"^\W*(?:(?:so|and|ok|okay|but|maren|hm+|um+|wait)\W+)*(?:can|could|may) i (?:\w+ )?(?:take|capture|play|move|go|put|win|grab|push|bring)\b")
+
+
 async def _statement(scene: Scene, said: str) -> bool:
     """"Is my knight pinned?" In a game nothing is held back, so what the board says can be said straight away."""
     if scene.name not in ("game", "review") or not lookup.OPENS.match(said):
         return False
+    if scene.name == "game" and _MAY_I.search(said) and words.definite(words.moves_in(said, [scene.view().board], scene.names), scene.view().board, foe=False):
+        return False  # "can I take on e5?" A yes would sound like advice. They are thinking aloud
     h = hearsay.weigh(said, [scene.view().board], scene.names, next(iter(scene.room.store.recent(n=1)), ""))
     if not h or not h.asked:
         return False

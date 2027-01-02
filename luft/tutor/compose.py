@@ -191,6 +191,39 @@ LINES: dict[str, tuple[str, ...]] = {
         "It was, until this move. So what happens to the {target}?",
         "That is just what the {piece} did there. Who takes the {target} now?",
     ),
+    # What the next move has to do. Ways, and no move: which one works is theirs to find.
+    "now_mate": (
+        "That has to be stopped before anything else: give your king a free square, put something in between, or take the attacker. What do you play?",
+        "Your move has to deal with the mate first. Can your king get a way out, or can you protect the square where it happens?",
+    ),
+    "now_into": (
+        "So {land} is not a safe square for your {mover}. Before you let go of a piece, ask who can take it there. What do you play instead?",
+        "Before a piece lands anywhere, look at who is aiming at that square. What do you play instead?",
+    ),
+    "now_into_guard": (
+        "So the {taken} was not free. Before you take something, ask what protects it. What do you play instead?",
+        "A capture is only free when nothing can take back. What do you play instead?",
+    ),
+    "now_left": (
+        "So your {mover} was needed on {start}. Find a move after which your {victim} still has a protector, or bring your {victim} to safety first.",
+        "Before a piece leaves its square, ask what it is protecting there. What can you play without leaving your {victim} alone?",
+    ),
+    "now_opened": (
+        "So your {mover} was closing a line. Before a piece moves, look at what stands behind it. What do you play instead?",
+        "When a piece steps off a line, something else can come through. What do you play instead?",
+    ),
+    "now_before": (
+        "The threat was there before your move, so your move has to answer it: bring your {victim} to safety, protect it, or take the {striker} if you can. What do you choose?",
+        "Deal with the threat first. There are three usual ways: move your {victim}, protect it, or take the {striker}. What do you play?",
+    ),
+    "now_two": (
+        "Your move has to prevent that: cover the square it comes from, or move one of the two out of the way in time. What do you play?",
+        "When two things can be hit at once, act before it happens: bring one of them to safety, or guard that square. What do you play?",
+    ),
+    "now_any": (
+        "Find a move after which {foe} cannot do that any more. What do you play?",
+        "So look for another move, and check it before you play it: can {foe} still do that afterwards?",
+    ),
     "again": (
         "Your move.",
         "Your turn again.",
@@ -611,7 +644,6 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is enough for one day.",
         "See you across the board.",
         "Come back when you feel like it.",
-        "The board stays where it is.",
         "See you next time.",
         "~Now put the kettle on.",
         "~Go and do something else for a while. It sinks in better that way.",
@@ -1032,7 +1064,23 @@ LINES: dict[str, tuple[str, ...]] = {
     "rest_is_yours": ("The rest is for you to find out.", "More than that I am not saying.", "That is all you get from me."),
     "tally": ("{Good} of your {all} moves gave nothing away.", "You made {all} moves, and {good} of them gave nothing away.", "Out of {all} moves of yours, {good} gave nothing away."),
     # -- what does he want?
-    "threat_yes": ("Yes, there is something.", "{He} is up to something, yes.", "There is. Look for it.", "There is a threat, yes."),
+    "threat_yes": (
+        "Yes, there is a threat.",
+        "{He} is threatening something, yes.",
+        "There is a threat, yes.",
+    ),
+    "threat_named": ("Yes, that is what {he} would like. What do you do about it?", "That is the threat, yes. What is your answer to it?", "You have seen it. Now find something against it."),
+    "it_holds": ("{He} does not win anything there yet.", "At the moment nothing falls there. Keep an eye on {square}.", "For now {square} holds."),
+    "drawing": (  # "what do the red arrows mean?", and there are none at the moment
+        "An arrow points at a piece of yours that can be taken. Stripes are squares your pawns can no longer protect.",
+        "Arrows show what can be taken from you, stripes show squares that no pawn of yours can protect any more. You can switch both off in the settings.",
+    ),
+    "drawing_fades": (
+        "You will see less of this as you get better at seeing it yourself.",
+        "I draw less of this the better you see it yourself.",
+        "You can switch that off in the settings.",
+    ),
+    "before_a_plan": ("Before any plan, one thing.", "The plan can wait for one move.", "First things first, then the plan."),
     "no_threat": ("Nothing that hurts you right now.", "No threat that I can see.", "At the moment {he} threatens nothing.", "Nothing you have to stop."),
     "not_that_but": ("No {what}. Something else, though.", "It is not a {what}, but there is something."),
     "small_threat": ("Small things. Nothing that would change the game.", "Nothing that would change much.", "{He} could nibble at something. It would not change the game."),
@@ -1043,12 +1091,15 @@ LINES: dict[str, tuple[str, ...]] = {
     "first_you": ("In a minute. First you: what was that move for?", "I will tell you. But you go first: what did you have in mind?", "I would like to hear you first. What was the idea?", "You first. What did you want with it?"),
     # -- "help me think": no move, a direction to look in
     "think_chance": (
-        "There is something in this position.",
-        "Stay on this one a little longer.",
-        "This is a position for a second look.",
-        "I would not hurry past this one.",
+        "You have a chance to win something here.",
+        "There is something to win for you here.",
+        "Look closely: this move can win you something.",
     ),
-    "think_threat": ("Before your own plans: {foe} has one, too.", "First the other side.", "{Foe} is up to something.", "Look at the board from {foe}'s chair first."),
+    "think_threat": (
+        "Before your own plans, look at {foe}'s threat.",
+        "{Foe} is threatening something.",
+        "First the other side: {foe} has a threat.",
+    ),
     "think_check": ("You are in check. Take it, block it, or step away: which of the three can you do?", "Check first. Can you take the piece, put something in between, or move the king?"),
     "think_king": (
         "Your king is still in the middle. What would have to happen before you can castle?",
@@ -1246,6 +1297,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "~Now it may be forgotten, all but the part we talked about.",
         "~That game has told us what it had to tell.",
     ),
+    "the_rest": (  # she has more, and three are enough for one sitting
+        "There {are} {n} more in this game. Another day.",
+        "I have {n} more from this game. We can do {them} later.",
+        "{N} more would be waiting here, but three are enough for today.",
+    ),
     "good_move": (
         "One more, and this one is for you: your move {n}, {move}. The position needed exactly that.",
         "Before you go: your move {n}, {move}, was the one that mattered.",
@@ -1396,9 +1452,14 @@ LINES: dict[str, tuple[str, ...]] = {
         "~A quiet position and a quiet move. They exist.",
         "~I put this one in to see whether you would chase ghosts. You did not.",
     ),
+    "unsaid": (  # they took the move back and have a better one, and nobody has said yet what was wrong
+        "As for {move}: {answer}",
+        "And what was wrong with {move}? {answer}",
+        "You took {move} back, and rightly. {answer}",
+    ),
     "alone": (
         "You found that one yourself.",
-        "That was without any help.",
+        "You did not need a hint for it.",
         "I did not have to say anything.",
     ),
     "seen_it_fail": (  # the second try is a move they have just asked about, and it was played out
@@ -1450,6 +1511,10 @@ LINES: dict[str, tuple[str, ...]] = {
     "resign_lost": (
         "It is as good as lost. You may stop here, or you make {foe} show you how {he} does it.",
         "There is not much left in it, that is true. Stop if you want to, or play on and watch how {foe} finishes it.",
+    ),
+    "may_offer": (  # "can I offer him a draw?"
+        "You can, and {he} decides. Shall I pass it on?",
+        "Yes. {Foe} may say no. Do you want to offer it?",
     ),
     "look_through": (  # the game is over, and they want to be told something
         "The game is over, so now I can tell you more. Shall we go through it?",
@@ -1569,11 +1634,9 @@ LINES: dict[str, tuple[str, ...]] = {
     "safe": (
         "That holds.",
         "That works.",
-        "Nothing wrong with that one.",
         "That one is sound.",
+        "Nothing wrong with that one.",
         "You can play that.",
-        "That one can stay.",
-        "~No objections from my side.",
     ),
     # They say something about the board, and the board can settle it.
     "so_it_is": (
@@ -1595,20 +1658,29 @@ LINES: dict[str, tuple[str, ...]] = {
         "That is not what I see.",
         "No, look at it again.",
     ),
-    "look_closer": (  # the same, when the reason would give the answer away
-        "Are you sure? Look at that one again.", "I would check that once more, piece by piece.", "That is not what I see. Look again.", "Is it? Put your finger on it and count.", "I see it differently. Have another look.",
+    "look_closer": (
+        "Are you sure? Look at that one again: what can it reach, and what stands in its way?",
+        "I would check that once more, piece by piece.",
+        "I see it differently. Look at that square again: what attacks it, and what protects it?",
     ),
-    "look_at_his": (  # and when it is about what the other side can do
-        "Are you sure? Look at {his} pieces, one after the other, and see whether that is still true.", "Check that against every piece {he} has.", "Say that again when you have looked at each of {his} pieces.", "I would ask each of {his} pieces about that first.",
+    "look_at_his": (
+        "Are you sure? Go through {his} pieces one by one and see whether that is still true.",
+        "Check that against every piece {he} has: which squares does it reach?",
+        "Say that again when you have looked at each of {his} pieces.",
     ),
     "find_out": (
-        "Find out. Ask each of {his} pieces about it.",
-        "That you can see for yourself. Look at each of {his} pieces.",
-        "Have a look: which of {his} pieces can reach it?",
-        "You tell me. Go through {his} pieces, the big ones first.",
+        "You can see that for yourself. Go through {his} pieces one by one and ask of each: can it get there?",
+        "Check it on the board: which of {his} pieces can reach that square in one move?",
+        "Have a look, one piece at a time, the big ones first: which of {his} pieces can reach it?",
     ),
     "his_turn": ("But it is {foe}'s turn then.", "It is {foe}'s move next, though.", "And then {foe} gets a move.", "But {foe} moves before you do.", "Now sit on the other side for a moment."),
-    "and_then": ("What do you make of it?", "And what follows from that?", "What does that tell you?", "Go on from there.", "And now?", "Keep that. What else do you see?"),
+    "and_then": (
+        "Now ask who can use that: you or {foe}?",
+        "So is it a danger for you, or a chance?",
+        "Next question: do you have to do something about it now, or can it wait?",
+        "And what could {foe} do with that on the next move?",
+        "Does your next move have to deal with that?",
+    ),
     "can_take_back": ("You can take back on {square}.", "And you can take back on {square}."),
     # -- answered at once, by code (luft/scenes/ready.py)
     "how_are_you": ("Well, thank you. And you?", "Good. Better with a board in front of me. You?", "I can't complain. How was your day?", "Fine, thank you. How are you today?"),
@@ -1705,6 +1777,11 @@ LINES: dict[str, tuple[str, ...]] = {
         "It may. Look what comes next.",
     ),
     "yours_was_it": ("The one you played will do.", "Yours was a good move for this one."),
+    "see_you_play": (  # "how do I get better?", and she has never seen them play
+        "That depends on how you play, and I have not seen it yet. The first lesson shows me, in about a quarter of an hour. Shall we?",
+        "Let me see you play first, then I can tell you where to begin. It takes about a quarter of an hour. Shall we?",
+        "I can answer that after the first lesson. It takes about a quarter of an hour. Have you got the time?",
+    ),
     "first_lesson": (  # somebody new has said something about their chess
         "Shall we begin with the first lesson? It takes about a quarter of an hour.",
         "I would like to see how you play. Have you got a quarter of an hour for a first lesson?",
@@ -1949,7 +2026,11 @@ LINES: dict[str, tuple[str, ...]] = {
     "with_which_move": ("Which move does that?", "And with which move?"),
     "where_would_you_like_it": ("Where would you like it to stand?", "Which square would you give it, if you could?"),
     "how_to_get_there": ("How does it get there?", "And how many moves does that take?"),
-    "so_your_move": ("So what does that mean for your next move?", "And what would you like to do about it?", "What follows from that?"),
+    "so_your_move": (
+        "Then look for a move that deals with it, and before you play it, check what {he} can take.",
+        "So pick a move that fits that, and then ask what {foe} can do against it.",
+        "Good to know before you move. Which move makes use of it, or stops it?",
+    ),
     "and_what_then": ("And what do you do then?", "And after that?"),
     "worth_the_look": ("Then it was worth the look.", "That is the look I mean."),
     "assume_so": ("Assume {he} did. What then?", "Always assume that {he} did. What would {he} play?"),
@@ -1995,52 +2076,48 @@ LINES: dict[str, tuple[str, ...]] = {
 
 # The plain word at the start of the first hint: that it fails, not why. All of them say the same thing.
 COST = (
-    "There is a catch, though.",
-    "The move runs into something, though.",
-    "That one costs you something, though.",
-    "{Foe} can make you pay for that move.",
-    "Something goes wrong after that move, though.",
-    "The move does not quite hold up, though.",
-    "Your move lets {foe} in, though.",
-    "The move does not work, though.",
-    "There is a hole in that idea, though.",
-    "Your move gives {foe} a chance, though.",
-    "The trouble comes with {foe}'s answer.",
-    "There is a problem with that move, though.",
-    "{Foe} has a good reply to that move, though.",
-    "That move can be punished, though.",
-    "The move has a weak side, though.",
-    "~{Foe} has just sat up straight.",
+    "That move costs you something, though.",
+    "{Foe} has an answer to that move, though, and it costs you something.",
+    "{Foe} can win something now, though.",
+    "There is a problem with that move, though: {foe} can win something now.",
+    "You lose something after that move, though.",
+    "{Foe} comes out ahead after that move.",
+)
+COST_SIZED = (  # how much it is, and not what: a new learner cannot tell "a catch" from a catastrophe
+    "That move costs you {size}, though.",
+    "{Foe} can win {size} now, though.",
+    "There is a problem with it, though: you can lose {size}.",
+    "{Foe} can win {size} after that move.",
+    "It has a price, though: {size}.",
+)
+SIZES = ((6, "a lot"), (3, "about a whole piece"), (1, "a little material"))
+MISSED_SIZED = (
+    "You could have won {size} there.",
+    "You had a chance to win {size}.",
+    "There was a better move: one that wins {size}.",
+    "{Foe} had left you {size} to win.",
 )
 MISSED = (
-    "You had something better than that.",
-    "There was a better move there.",
-    "You missed something there.",
-    "There was more in that position.",
-    "{Foe} got away with something there.",
-    "There was something on the board for you.",
-    "~The board had a present for you, and you stepped over it.",
-    "~You settled for less than there was.",
-    "~{Foe} has just breathed out.",
+    "You could have won something there.",
+    "You had a chance there, and that move lets it go.",
+    "There was something to win for you.",
+    "{Foe} had left you something to win.",
+    "You had a better move: one that wins something.",
 )
 # Nothing falls: a mistake without a tactic. What the opponent gets out of it, or what the student could have done instead.
 UNEASY = (
-    "Your move helps {foe} more than it helps you.",
-    "That makes things easier for {foe}.",
-    "You lose no piece, but {foe} is happier now than a move ago.",
-    "The move gives something away. Not a piece, but something.",
+    "You lose no piece, but {foe} stands better now than a move ago.",
+    "You lose no piece with that move, but your position gets worse.",
     "Your position was better before that move.",
-    "~You can live with that move. There was a better one.",
-    "~That one makes your life harder than it has to be.",
+    "Nothing is taken, and still that move makes things easier for {foe}.",
+    "That move loses no piece. It does make your next moves harder.",
 )
 UNUSED = (
-    "There was something more useful to do.",
-    "Another move did more for you.",
-    "There was a better way to spend that move.",
-    "There was more to do than that.",
-    "The move does not do much for you, though.",
-    "You could have had more for that move.",
-    "~You had a free move there, and you gave it away.",
+    "You lose no piece with that move, but you had a better one.",
+    "There was a better move, and it was not about winning a piece.",
+    "No piece is lost. But another move did more for you.",
+    "You could have done more with that move.",
+    "That move is not a disaster. There was a more useful one.",
 )
 FATAL = (
     "That one loses the game.",
@@ -2051,14 +2128,10 @@ FATAL = (
 )
 AS_WELL = (
     "That does not work either.",
-    "Not that one either.",
     "{Foe} has an answer to that one, too.",
-    "That one runs into something as well.",
-    "It is not that one either. Look what it leaves.",
-    "Another move, and it has a hole, too.",
-    "That one goes wrong in its own way.",
     "That one costs you something, too.",
-    "~Same trouble, different move.",
+    "{Foe} can win something after that one as well.",
+    "Not that one either: look at what {foe} can do now.",
 )
 NOT_YET = (  # nothing goes wrong, but the chance is gone again
     "That is not it yet.",
@@ -2160,9 +2233,7 @@ THAT_IS_WHY = (
     "That is why not.",
     "So that one does not work.",
     "That is the problem with it.",
-    "That is where it leads.",
-    "That is what it runs into.",
-    "~So much for that idea.",
+    "So that move costs you something.",
 )
 # A position without a trick for them. One natural move in it would have been a mistake, and they did not play it.
 AVOIDED = (
@@ -2191,7 +2262,6 @@ SLOWLY = (
     "No piece is lost, but your position gets worse.",
     "It loses nothing you could count. You would still be worse off than now.",
     "You lose no piece. The position gets worse all the same.",
-    "~It does no damage today. It makes tomorrow harder.",
 )
 WALKS_PAST = (
     "It can be played, but you had something better.",

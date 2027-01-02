@@ -247,12 +247,21 @@ def last_lesson(store: Store) -> Memory | None:
 
 def keep(store: Store, kind: str, text: str, source: str) -> None:
     """A sentence of theirs for the notebook, once: what stands there already is not written down again."""
+    text = about_them(text) or text if kind == "about" else text
     new = " ".join(re.findall(r"\w+", text.lower()))
     for r in store.rows("select text from notes where kind = ? order by id desc limit 60", kind):
         old = " ".join(re.findall(r"\w+", r["text"].lower()))
         if new in old or old in new:
             return
     store.add("notes", at=store.stamp(), kind=kind, text=text, source=source)
+
+
+_NOT_ABOUT_CHESS = re.compile(r"\b(?:told me (?:about|to)|recommended|found (?:this|you)|heard (?:of|about)|my name)\b", re.I)
+
+
+def about_them(text: str) -> str:
+    """Of what somebody says when they come in, the sentences about how they play. How they got here is nothing for the notebook."""
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if re.search(r"\b(?:i|my|me)\b", s, re.I) and not _NOT_ABOUT_CHESS.search(s))
 
 
 def stranger(store: Store) -> bool:
@@ -337,7 +346,8 @@ def check(text: str, cited: list[Memory], here: str = "", told: str = "", facts:
     if (m := re.search(r"\bsame (?:habit|reason|thinking|thought|way of thinking)\b", text, re.I)) and not any("quote" in x.data for x in cited):
         problems.append(f'"{m.group(0)}": the memory says what happened, not how they thought')
     for p in EVERYONE.values():
-        if re.search(rf"\b{re.escape(p.name)}\b", text) and p.name != here and p.name not in facts and not any(m.foe == p.name for m in cited):
+        name = p.name.removeprefix("The ")  # "the Magpie" stands in the middle of a sentence
+        if re.search(rf"\b{re.escape(name)}\b", text) and p.name != here and name not in facts and not any(m.foe == p.name for m in cited):
             problems.append(f"nothing you were given mentions {p.name}")
     for c in _COUNT.finditer(text):
         n = c.group(1).lower()

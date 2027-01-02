@@ -17,6 +17,7 @@
     { name: 'open', label: 'A lesson', args: { path: 'lesson' } },
     { name: 'open', label: 'Your positions', args: { path: 'positions' } },
   ];
+  const chips = $derived([...(desk.room?.offer ? ['Yes, please'] : []), ...desk.chips]);
   const choices = $derived(desk.room?.scene === 'lobby' && !desk.buttons.length ? doors : desk.buttons);
 
   const listening = $derived(desk.mic.state === 'listening' || desk.mic.state === 'asking');
@@ -33,9 +34,9 @@
 
 <div class="reply">
   <div class="offers">
-    {#if desk.chips.length}
+    {#if chips.length}
       <div class="chips">
-        {#each desk.chips as chip (chip)}<button class="chip" onclick={() => desk.say(chip, 'text')}>{chip}</button>{/each}
+        {#each chips as chip (chip)}<button class="chip" onclick={() => desk.say(chip, 'text')}>{chip}</button>{/each}
       </div>
     {/if}
     <div class="choices" data-count={choices.length}>

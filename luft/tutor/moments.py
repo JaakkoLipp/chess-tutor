@@ -67,6 +67,8 @@ def choose(v: Verdict, c: Common | None, *, setting: str = "some", stops: list[i
     """`stops` are the half moves at which she has stopped this game already, `weak` the skills the student has most trouble with."""
     if not v.is_mistake:
         return Choice(False, False, 0.0, "no mistake")
+    if v.idea.id == "quiet" and not v.plain:
+        return Choice(False, False, 0.0, "nothing she could show them on the board")
     ply = v.board.ply()
     value = min(v.drop, 45.0) / 20.0 * simple_enough(v)
     if v.idea.gain >= MATE_GAIN:
@@ -81,6 +83,8 @@ def choose(v: Verdict, c: Common | None, *, setting: str = "some", stops: list[i
         return Choice(False, True, value, "the game was decided anyway")
     setting = setting if setting in PER_GAME else "some"
     limit, apart = PER_GAME[setting], APART[setting]
+    if limit and ply > 50:
+        limit += 1
     if mood in ("frustrated", "tired"):
         limit, apart = max(1, limit - 2), 2 * apart
     if len(stops) >= limit:

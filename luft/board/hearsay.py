@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 
 import chess
 
+from luft.board import words
 from luft.board.claims import Context, judge_of
 from luft.board.facts import in_danger, safe_because
 from luft.board.model import Names
@@ -368,6 +369,23 @@ def _safe(said: str, boards: Sequence[chess.Board], names: Names) -> Hearsay | N
             return Hearsay(_sentence(said), (m.group(3).lower() in ("safe", "ok", "okay")) == (bad is None), found.text, bool(_ASKS.match(said)), False, True, b)
         return None
     return None
+
+
+_KIND = r"my (king|queen|rook|bishop|knight|horse|pawn)(?: on ([a-h][1-8]))?"
+_KEPT = r"(?:protect|defend|guard|cover)"
+_HAD_NONE = re.compile(rf"\b{_KIND} (?:(?:was|is|wasn't|isn't) (?:\w+ ){{0,2}}?(?:un{_KEPT}\w*)|(?:was|is) not (?:\w+ )?{_KEPT}\w*|(?:wasn't|isn't) (?:\w+ )?{_KEPT}\w*|had (?:no|not a) (?:{_KEPT}\w*|protection))"
+                       rf"|\b(?:nothing|nobody|no one) (?:was |is |had been )?{_KEPT}\w* {_KIND}", re.I)
+
+
+def had_protector(text: str, before: chess.Board, names: Names) -> str:
+    """"My knight on b2 was not protected, so I moved it." It was. That belief is why the move was played, so it is worth a word."""
+    for m in _HAD_NONE.finditer(text.replace("\u2019", "'")):
+        kind, square = (m[1] or m[3]).lower().replace("horse", "knight"), m[2] or m[4]
+        on = [s for s in before.pieces(chess.PIECE_NAMES.index(kind), names.you) if not square or chess.square_name(s) == square.lower()]
+        if len(on) == 1 and (by := before.attackers(names.you, on[0])):
+            who = words.join([f"your {chess.piece_name(before.piece_type_at(s))} on {chess.square_name(s)}" for s in by])
+            return f"Your {kind} on {chess.square_name(on[0])} did have a protector: {who}." if len(by) == 1 else f"Your {kind} on {chess.square_name(on[0])} did have protectors: {who}."
+    return ""
 
 
 def _there(t: Thing, board: chess.Board, names: Names) -> bool:

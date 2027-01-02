@@ -127,12 +127,11 @@ class _Look:
 
     def ask_doer(self) -> tuple[str, ...]:
         it = self.doer
-        return (f"Which squares can {it} reach in one move?", f"What would {it} look at from each square it can go to?", f"Where would you like {it} least?",
-                f"Which move with {it} would give you something to do?")
+        return (f"Go through the squares {it} can reach in one move. From which one does it bother you most?", f"Where can {it} go, and what would it attack from there?")
 
     def ask_mine(self) -> tuple[str, ...]:
         it, foe = self.mine(self.before, self.best[0].from_square), self.names.foe
-        return (f"Which squares can {it} go to?", f"What is {it} doing at the moment, and what could it do?", f"If you moved {it}, what would change?", f"What would {foe} like less: a move with {it}, or the one you played?")
+        return (f"Go through the squares {it} can reach. What would it attack or protect from each of them?", f"Where could {it} go, and what would {foe} have to do about it?")
 
 
 def _on(board: chess.Board, square: chess.Square) -> list:
@@ -187,7 +186,7 @@ def _mate_threat(look: _Look) -> Iterator[Reason]:
     n, king, on = look.names, look.after.king(look.you), chess.square_name(mate.to_square)
     who, who_proof = look.starts
     yield Reason(
-        "mate_threat", 1.4, (f"After this move {n.foe} can threaten something that you have to stop at once.", "It is about your king.", who),
+        "mate_threat", 1.4, (f"After this move {n.foe} can threaten mate, and you have to spend your next move on stopping it.", "It is about your king.", who),
         ((f"What would {n.foe} play with two moves in a row?", "What is the worst thing that could be threatened next?", "Which part of your camp is thinly guarded?", "How safe is your king where it stands?"),
          ("Which squares next to your king does only the king itself protect?", f"Which of {n.owner(look.foe)} pieces look towards your king?", "Who could help your king if it got serious?", "Which line towards your king is open?"), look.ask_doer()),
         why=f"It threatens mate on {on}.", rings=(king,),
@@ -231,7 +230,7 @@ def _king_moves(look: _Look) -> Iterator[Reason]:
         told.append(m.uci())
         checks += ply % 2 == 0 and board.is_check()
     if checks >= 2:
-        yield Reason("hunted", 1.1, ("After this move your king does not get any rest.", about[0], who), ask, why="And it will not be the last check.", rings=(king,),
+        yield Reason("hunted", 1.1, ("After this move your king gets one check after another, and you have no time for anything else.", about[0], who), ask, why="And it will not be the last check.", rings=(king,),
                      proof=([["checks", told, checks]], about[1], who_proof), why_proof=[["check"]])
 
 
@@ -246,7 +245,7 @@ def _strong_square(look: _Look) -> Iterator[Reason]:
     who, who_proof = look.starts
     area = _area(to)
     yield Reason(
-        "strong_square", 0.9, (f"After this move {n.foe} gets a very good square for one of {n.his} pieces.", f"It is a square {area}, on your side of the board.", who),
+        "strong_square", 0.9, (f"After this move {n.foe} can put a piece on a square on your side of the board where no pawn of yours can chase it away.", f"It is a square {area}.", who),
         (("Which squares on your side of the board can none of your pawns guard?", f"Where would {n.foe} like to put a piece and leave it there?", "Which square did your pawns leave behind?", f"Which of {n.owner(look.foe)} pieces is looking for a better place?"),
          (f"Which squares {area} can your pawns not guard any more?", f"Who could settle {area}, and who could chase it away?", "Which of your pieces keeps an eye on that part of the board?", f"What would you put {area}, if it were your turn there?"),
          look.ask_doer()),
@@ -264,7 +263,7 @@ def _free_road_foe(look: _Look) -> Iterator[Reason]:
         return
     who, who_proof = look.starts
     yield Reason(
-        "their_free_pawn", 0.9, (f"Something small of {n.owner(look.foe)} has a free road.", f"It is about {look.doer}.", who),
+        "their_free_pawn", 0.9, (f"{n.foe} can push a pawn that none of your pawns can stop any more.", f"It is about {look.doer}.", who),
         (("Where is the road to the last row open?", "Who has the shortest way to the last row?", "What could still be done to hold it up?", "Which of your pieces is close enough to stop it?"),
          (f"What stands in front of {look.doer}?", f"How many steps does {look.doer} need?", "Which of your pieces can get in front of it, and how fast?", "Can your king still catch it?"), look.ask_doer()),
         why=f"None of your pawns can stop it, and it has {words.number(left)} step{'s' if left > 1 else ''} to go.",
@@ -280,7 +279,7 @@ def _emptier(look: _Look) -> Iterator[Reason]:
     was, was_proof = look.was
     swap = _swap(look.before, m)
     yield Reason(
-        "traded_behind", 1.1, (f"{n.foe} has more on the board than you, and this move made the board emptier.", f"It is about the trade: {swap}.", was),
+        "traded_behind", 1.1, (f"{n.foe} has more on the board than you. Then every even trade helps {n.him}: with fewer pieces left, the extra one counts more.", f"It is about the trade: {swap}.", was),
         (("Who is happier when pieces come off the board: the one with more, or the one with less?", "What are your chances made of when you are behind?", "What did the trade do for you?", f"What would {n.foe} have thought of that trade?"),
          ("Which of the two pieces was doing more?", "Who of you needs the pieces more?", "What could your piece still have done?", f"What does {n.foe} have to fear now?"), look.ask_mine()),
         why="Each side has lost the same, and the one who had more is happier with that.",
@@ -304,7 +303,7 @@ def _simplify(look: _Look) -> Iterator[Reason]:
     was, was_proof = look.was
     swap = _swap(look.before, m)
     yield Reason(
-        "trade_when_ahead", 1.3, ("You have more on the board than " + n.foe + ", and there was a simple way to make that count.", f"It is about a trade {_area(m.to_square)}.", was),
+        "trade_when_ahead", 1.3, ("You have more on the board than " + n.foe + ". Then even trades help you: with fewer pieces left, your extra one counts more.", f"It is about a trade {_area(m.to_square)}.", was),
         (("Who is happier when pieces come off the board: the one with more, or the one with less?", "What do you want to do with a lead?", f"Which of your pieces could you swap for one of {n.owner(look.foe)} of the same kind?", "What would this look like with half of the pieces gone?"),
          ("Which trades were there?", "Which of your pieces could take something of its own size?", f"Which of {n.owner(look.foe)} pieces would you like to see gone?", "What is left if you take and get taken back?"), look.ask_mine()),
         better=f"It trades {swap}, and with more on the board than {n.foe} you want fewer pieces to be left.",
@@ -320,7 +319,7 @@ def _queens_off(look: _Look) -> Iterator[Reason]:
         return
     was, was_proof = look.was
     yield Reason(
-        "queens_off", 1.2, ("Your king stands in the open, and there was a way to take most of the danger away.", f"It is about your king on {chess.square_name(king)}, and about what could hurt it most.", was),
+        "queens_off", 1.2, ("Your king stands in the open while the big pieces are still on the board. The right trade makes it safer.", f"It is about your king on {chess.square_name(king)}, and about a trade that makes it safer.", was),
         (("How safe is your king where it stands?", f"Which of {n.owner(look.foe)} pieces does your king fear most?", "What would have to disappear from the board for your king to sleep well?", "Who is happier here when pieces come off the board?"),
          ("Which piece gives most of the checks?", "What could you swap?", "Which trade would your king like?", f"What is left of the danger if {n.foe} has no big pieces to attack with?"), look.ask_mine()),
         better="It trades queens, and without them your king has much less to fear.", rings=(king,),
@@ -336,7 +335,7 @@ def _busy(look: _Look) -> Iterator[Reason]:
     ask = (("Which checks and which attacks did you have before you moved?", f"Which of your moves would {n.foe} have had to answer?", f"What could you have done that {n.foe} cannot just ignore?", f"Which of {n.owner(look.foe)} pieces stands badly?"),)
     if b.is_check() and look.before.has_castling_rights(look.foe) and b.piece_type_at(look.best[1].from_square) == chess.KING:
         king, whose, forced = b.king(look.foe), n.owner(look.foe), _only_king(b)
-        yield Reason("their_king", 1.1, (f"You had a check that {n.foe} would not have liked.", f"It is about {whose} king.", was),
+        yield Reason("their_king", 1.1, (f"You had a check that could cost {n.foe} the right to castle.", f"It is about {whose} king.", was),
                      (("Which checks did you have before you moved?", f"Go through your checks one by one. What does {n.foe} do against each of them?", f"How safe is {whose} king where it stands?", f"Which way to {whose} king was open?"),
                       (f"What can {n.foe} do after a check?", f"If you give check, can {n.foe} put something in between, and at what price?", f"Where could {whose} king go after a check?", "Which of your pieces can give check in one move?"), look.ask_mine()),
                      better=f"{whose[:1].upper()}{whose[1:]} king has to move, and after that it cannot castle any more." if forced else f"The best answer is a step with {whose} king, and after that it cannot castle any more.", rings=(king,),
@@ -350,7 +349,7 @@ def _busy(look: _Look) -> Iterator[Reason]:
         s = look.best[1].from_square
         it, brings = words.piece_at(b, s, n), m.from_square in at_home(look.before, look.you)
         hit = ["attacks", chess.square_name(m.to_square), chess.square_name(s)]
-        one = Step(f"You had a move that {n.foe} would have had to answer.", *ask, [["after", [m.uci()], *hit]])
+        one = Step(f"You had a move that attacks one of {n.owner(look.foe)} pieces, so that {n.foe} has to spend a move on it.", *ask, [["after", [m.uci()], *hit]])
         two = Step(f"It is about {it}.", (f"What could attack {it}?", f"What does {it} do there, and who looks after it?", f"Where could {it} go if you attacked it?", f"Which of your pieces is smaller than {it} and close by?"), [_on(look.before, s)])
         if look.aims:
             one, two = _from_their_aim(look, s, two)
@@ -368,11 +367,11 @@ def _from_their_aim(look: _Look, s: chess.Square, two: Step) -> tuple[Step, Step
     that = "a pawn" if kind == "pawn" else f"{whose} {kind}"
     proof = [["after", [look.v.move.uci()], "attacks", chess.square_name(to), chess.square_name(t)]]
     if t == m.to_square:  # it could have been taken
-        return Step("You went for the right thing, but there was a quicker way.", ("Which captures did you have before you moved?", "Your move only gets ready for something. What could you have done at once?", "Which of your moves would have had an effect straight away?", "Your move threatens to take something. What could you have taken already?"), [*proof, ["legal", m.uci()]]), two
+        return Step("Your move only gets ready to take something. You could have taken it at once.", ("Which captures did you have before you moved? Go through them one by one.", "Look at your captures first. Which ones were there?"), [*proof, ["legal", m.uci()]]), two
     if t == s:
-        return (Step("You went for the right piece, but there was a better way to do it.", (f"Your move attacks {that}. What else of yours could have attacked it?", f"You went for {that}. Which of your other pieces could do that?",
+        return (Step(f"Attacking {that} was a good aim. Another of your pieces does it better.", (f"Your move attacks {that}. What else of yours could have attacked it?", f"You went for {that}. Which of your other pieces could do that?",
                                                                                              f"There is another way to attack {that}. Which one?", f"Who else of yours could go for {that}?"), proof), _way_there(look, s, words.piece_at(b, s, n)))
-    return Step("There was another attack, and it was the better one.", (f"Your move attacks {that}. What else could you have attacked?", f"You went for {that}. What else of {whose} could you have gone for?",
+    return Step(f"Your move attacks {that}. An attack on something else was better.", (f"Your move attacks {that}. What else could you have attacked?", f"You went for {that}. What else of {whose} could you have gone for?",
                                                                           f"What else was there to attack, besides {that}?", f"Say {n.foe} deals with that attack. Which other one did you have?"), proof), two
 
 
@@ -424,7 +423,7 @@ def _centre(look: _Look) -> Iterator[Reason]:
         return
     was, was_proof = look.was
     yield Reason(
-        "centre", 0.85, ("The middle of the board was there to be fought for, and this move leaves it alone.", "It is about the four squares in the middle.", was),
+        "centre", 0.85, ("This move does nothing for the middle of the board. Whoever holds the middle has more room for everything else.", "It is about the four squares in the middle.", was),
         (("Who has more to say in the middle of the board?", "What does this move do for the middle?", "Which of your moves would have claimed some space?", f"What does {n.foe} do if you leave the middle alone?"),
          ("Who controls those squares at the moment?", "What could you put there?", f"What would {n.foe} have to do if you moved forward there?", "Which of your pieces would be glad if the middle opened up?"), look.ask_mine()),
         better="It takes its share of the middle, and the pieces behind it get room.",
@@ -437,7 +436,7 @@ def _castle(look: _Look) -> Iterator[Reason]:
         return
     king = look.before.king(look.you)
     yield Reason(
-        "castle", 1.15, ("Your king still stands in the middle.", "It is about your king, and about the way to a safer place.", "It was a move with your king."),
+        "castle", 1.15, ("Your king still stands in the middle, where it is easiest to attack.", "It is about bringing your king to a safer place.", "It was a move with your king."),
         (("How safe is your king where it stands?", "How long do you want your king to stay there?", "What would have to happen before the middle opens up?", "Which of your pieces has waited longest?"),
          ("What stands between your king and a safe place?", "Which move gets your king away and does something else as well?", "Which side of the board is safer for your king?", "What do you still need before you can castle?"),
          ("Which moves does your king have?", "How do you get your king out of the middle in one move?", "Which move brings two of your pieces to better places at once?", "What is your king waiting for?")),
@@ -478,7 +477,7 @@ def _free_road(look: _Look) -> Iterator[Reason]:
     was, was_proof = look.was
     it = look.mine(look.before, m.from_square)
     yield Reason(
-        "free_pawn", 1.1, ("Something small of yours has a free road, and this move leaves it standing.", f"It is about {it}.", was),
+        "free_pawn", 1.1, (f"You have a pawn that none of {n.owner(look.foe)} pawns can stop any more, and this move leaves it standing.", f"It is about {it}.", was),
         (("Where is the road to the last row open?", "Who has the shortest way to the last row?", f"What does {n.foe} have to stop at all costs?", "Which of your pieces gets stronger with every step?"),
          (f"What stands in the way of {it}?", f"How many steps does {it} need?", f"Which of {n.owner(look.foe)} pieces can still stop it?", f"What happens if {it} just walks?"), look.ask_mine()),
         better=f"None of {n.owner(look.foe)} pawns can stop it, and it has {words.number(left)} step{'s' if left > 1 else ''} to go." if left else "", rings=(m.from_square,),

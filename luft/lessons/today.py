@@ -30,7 +30,7 @@ def offers(s, rating: int) -> list[dict]:
     elif lesson["ended"] < s.stamp(hours=-12):
         g = plan.next_goal(s)
         offer("lesson", f"Lesson {lesson['number'] + 1}", f"Ten minutes on {g.what}.", "Start the lesson", f"There is a lesson ready: ten minutes on {g.what}. Shall we?", "start_lesson")
-    last = s.row("select g.id, g.foe, (select count(distinct m.fen) from mistakes m where m.game = g.id and m.solved = 0 and m.fen not in (select fen from mistakes where game = g.id and solved = 1)) as open "
+    last = s.row("select g.id, g.foe, (select count(distinct m.fen) from mistakes m where m.game = g.id and m.solved = 0 and m.told = 0 and m.fen not in (select fen from mistakes where game = g.id and (solved = 1 or told = 1))) as open "
                  "from games g where result in ('won', 'lost', 'drawn') order by id desc limit 1")
     if last and last["open"] and s.row("select id from games where id=? and ended > ?", last["id"], s.stamp(days=-2)):
         n, foe = last["open"], memory.foe_name(last["foe"], inside=True)

@@ -157,14 +157,17 @@ async def judge(analyst, board: chess.Board, move: chess.Move, nodes: int | None
         idea = find_idea(after, reply)
         mate = best[0].mate
         overlooked_mate = mate is not None and 0 < mate <= SHORT_MATE and idea.gain < MATE_GAIN
+        far = idea.ply >= 2 and idea.gain < A_PIECE and played.win >= 50  # a pawn falls some moves later, and they stand better all the same: that is not what was wrong
         if reply.moves and (idea.gain < A_PIECE or overlooked_mate):
             # Nobody punishes this with much, or there was a mate to give. Then the point may be what the student could have had.
             here = board.copy(stack=False)
             own = await plain(analyst, here, best[0], nodes)
             chance = find_idea(here, own)
             # What the move did win is not something they walked past.
-            if chance.ply < HORIZON and chance.gain - _took(board, move, reply) > idea.gain:
+            if chance.ply < HORIZON and chance.gain - _took(board, move, reply) > (0 if far else idea.gain):
                 idea, kind, best[0] = chance, "missed", own
+            elif far:
+                idea = Idea("quiet", 0, idea.by)
         if kind == "allowed" and idea.gain >= 1:
             threat = await standing_threat(analyst, board, nodes)
             if threat and _same_blow(after, reply, idea, *threat):

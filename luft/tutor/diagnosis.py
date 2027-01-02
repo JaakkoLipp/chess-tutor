@@ -114,7 +114,8 @@ def signs(v: Verdict, setback: bool = False) -> set[str]:
         if worth == VALUE[piece] and quiet:
             out.add("traded_without_reason")
     king = b.king(b.turn)
-    if piece == chess.PAWN and king is not None and chess.square_distance(m.from_square, king) <= 2 and chess.square_rank(king) in (0, 7):
+    central = king is not None and chess.square_file(king) in (3, 4) and chess.square_file(m.from_square) in (2, 3, 4)  # a king that has not castled does not miss its d-pawn
+    if piece == chess.PAWN and king is not None and chess.square_distance(m.from_square, king) <= 2 and chess.square_rank(king) in (0, 7) and not central:
         out.add("weakened_own_king")
     if piece == chess.QUEEN and _at_home(b) >= 3 and _camp(m.to_square, b.turn) >= 4:
         out.add("attacked_alone")
@@ -430,7 +431,7 @@ _LITTLE = frozenset("""your yours that this these those what which when where th
 # -- the result --------------------------------------------------------------------------------------------------------------
 
 
-_MOODS = ("rushed_after_setback", "relaxed_when_winning")
+_GUESSES = ("rushed_after_setback", "relaxed_when_winning", "stopped_early")
 
 
 def fact(d: Diagnosis, pick=lambda options: options[0], fill: dict[str, str] | None = None, flags: set[str] = frozenset()) -> Fact:
@@ -438,7 +439,7 @@ def fact(d: Diagnosis, pick=lambda options: options[0], fill: dict[str, str] | N
     When those do not settle it, she says nothing about the student and only passes on the habit. `pick` chooses the wording;
     `fill` and `flags` are the pieces and the circumstances of this moment, for the lines that name them."""
     e = ERRORS[d.error]
-    if not d.clear and e["id"] in _MOODS and (board := [x for x in d.signs if x not in _MOODS]):  # they have not said how it came about: then what stood on the board counts, and not how they may have felt
+    if not d.clear and e["id"] in _GUESSES and (board := [x for x in d.signs if x not in _GUESSES]):  # they have not said how it came about: then what stood on the board counts, and not how they may have felt or how far they may have looked
         e = ERRORS[max(board, key=d.scores.get)]
     about = [t for t in hints.usable(tuple(e["about_you"]), set(flags)) if set(re.findall(r"\{(\w+)\}", t.lower())) <= set(fill or {})]
     about = pick([hints.fill(t, fill or {}) for t in about])

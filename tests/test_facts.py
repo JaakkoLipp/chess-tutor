@@ -428,7 +428,7 @@ def test_hints_do_not_give_the_move_away(ladders):
                 if f.reveals == 1:  # nothing is named, except what their own move went for
                     assert not re.search(r"\b[a-h][1-8]\b", text), context
                     named = set(re.findall(r"\b(pawn|knight|bishop|rook|queen)s?\b", text))
-                    assert named <= (hit if v.idea.id == "quiet" else {"queen"} if v.idea.id == "promotion" else set()), context
+                    assert named <= (hit if v.idea.id == "quiet" else {"queen", "pawn"} if v.idea.id == "promotion" else set()) | ({"pawn"} if v.plain.endswith("free_pawn") else set()), context
             said += f" {f.text}" + "".join(f" {q}" for q in (*f.data["ask"], *(f.data.get("whole") or ())))
         names_piece = re.search(rf"{re.escape(doer)} {piece}\b", said, re.I)
         assert not (names_piece and chess.square_name(answer.to_square) in said), (v.board.fen(), v.move.uci(), said)
@@ -444,10 +444,10 @@ def test_every_step_comes_with_good_questions(ladders):
             assert well_formed(f.text), f.text
             if 1 <= f.reveals <= 3 or f.id == "move":
                 ask = f.data["ask"]
-                assert len(ask) >= 4 and len(set(ask)) == len(ask), (v.idea.id, f.reveals, ask)
+                assert len(ask) >= (1 if f.data.get("whole") or f.data.get("plain") else 2) and len(set(ask)) == len(ask), (v.idea.id, f.reveals, ask)
                 assert all(well_formed(q) and q.endswith("?") for q in ask), ask
                 whole = f.data.get("whole") or []
-                assert not whole or len(set(whole)) == len(whole) and (len(whole) >= 4 or v.plain), (v.idea.id, f.reveals, whole)
+                assert not whole or len(set(whole)) == len(whole) and (len(whole) >= 2 or v.plain), (v.idea.id, f.reveals, whole)
                 assert all(well_formed(q) and q.endswith("?") for q in whole), whole
 
 

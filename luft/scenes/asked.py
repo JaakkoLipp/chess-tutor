@@ -14,11 +14,11 @@ from typing import TYPE_CHECKING
 
 import chess
 
-from luft.board import words
-from luft.board.facts import nothing_free, position_facts, purpose, threat_facts
+from luft.board import lookup, words
+from luft.board.facts import aloud, nothing_free, position_facts, purpose, threat_facts
 from luft.board.judge import follow, judge, standing_threat
 from luft.board.model import VALUE, Fact, Names, Verdict
-from luft.board.motifs import find_idea
+from luft.board.motifs import exchange, find_idea
 from luft.lessons import homework, plan, skills, today
 from luft.opponents.roster import REGULARS
 from luft.scenes.base import CLEAR, draw
@@ -207,6 +207,13 @@ async def threat(scene: Scene, board: chess.Board, text: str = "") -> None:
     found = await standing_threat(room.analyst, board)
     passed = board.copy(stack=False)
     passed.push(chess.Move.null())
+    meant = [chess.parse_square(s) for s in re.findall(r"\b[a-h][1-8]\b", text.lower())]
+    real = bool(found) and found[0].win - (100 - now) >= THREAT
+    if real and found[0].moves[0].to_square in meant:  # they have found it
+        return await say(scene, "threat", line(scene, "threat_named"))
+    aim = next((s for s in meant if board.color_at(s) == names.you and passed.is_attacked_by(not names.you, s) and exchange(passed, s, not names.you) <= 0), None)
+    if aim is not None and not real and (who := lookup.look_up(f"what attacks {chess.square_name(aim)}?", board, names)):
+        return await say(scene, "threat", f"{who.text} {line(scene, 'it_holds', square=chess.square_name(aim))}", (), [{"do": "arrow", "from": chess.square_name(a), "to": chess.square_name(b), "tone": "danger"} for a, b in who.arrows])
     if not found:
         does = purpose(board, names) if scene.asked != (board.fen(), 0) else None
         scene.asked = board.fen(), 0
@@ -227,26 +234,26 @@ async def _climb(scene: Scene, act: str, board: chess.Board, steps: list[Fact], 
         blow = next(f for f in steps if f.reveals == 4)
         return await say(scene, act, f"{line(scene, tells)} {blow.text}", (blow,), draw((blow,)))
     fact = next(f for f in steps if f.reveals == min(level, 3))
-    question = scene.room.pick(fact.data["ask"])
-    text = f"{lead or line(scene, opens)} {question}" if level == 1 else f"{lead} {fact.text} {question}"
+    text = f"{lead or line(scene, opens)} {scene.room.first_hint(fact, scene.room.pick(fact.data['ask']))}" if level == 1 else f"{lead} {scene.room.pick(aloud(fact))}"
     await say(scene, act, text.strip(), (fact,), draw((fact,)) if level >= 2 else [])
 
 
-async def think(scene: Scene, board: chess.Board) -> None:
+async def think(scene: Scene, board: chess.Board, text: str = "") -> None:
     """"Help me think." What matters most here, as a question: something to find, something to stop, or a piece without a job.
-    No move is ever suggested."""
+    No move is ever suggested. `text`: who asks for a plan hears that something else comes before it."""
     room, names = scene.room, scene.names
+    lead = line(scene, "before_a_plan") if re.search(r"\bplans?\b|\baim for\b", text, re.I) else ""
     lines = await room.analyst.lines(board, 3)
     if len(lines) > 1 and lines[0].win - lines[1].win >= THREAT:
         first = await follow(room.analyst, board, lines[0])
         idea = find_idea(board, first)
         if idea.id != "quiet" and idea.gain >= 2:
-            return await _climb(scene, "think", board, threat_facts(board, first, idea, names), "think_chance", "")
+            return await _climb(scene, "think", board, threat_facts(board, first, idea, names), "think_chance", "", lead)
     found = await standing_threat(room.analyst, board)
     if found and found[0].win - (100 - lines[0].win) >= THREAT:
         passed = board.copy(stack=False)
         passed.push(chess.Move.null())
-        return await _climb(scene, "think", board, threat_facts(chess.Board(passed.fen()), *found, names), "think_threat", "")
+        return await _climb(scene, "think", board, threat_facts(chess.Board(passed.fen()), *found, names), "think_threat", "", lead)
     level = scene.asked[1] + 1 if scene.asked and scene.asked[0] == board.fen() else 0
     scene.asked = board.fen(), level
     options = _nothing_on(board, names)
@@ -299,6 +306,9 @@ async def progress(scene: Scene, text: str) -> None:
         facts = _map(s) + facts
         memories = [m for m in (_last_game(s),) if m] if not facts else []
     said = [told(m) for m in memories] or [f.text for f in facts][:2]
+    if not said and scene.name == "lobby" and not s.row("select id from lessons where ended is not null limit 1"):  # "how do I get better?" That is what the first lesson finds out
+        scene.room.offer = "start_lesson", {}
+        return await say(scene, "offer", line(scene, "see_you_play"))
     await say(scene, "progress", " ".join(said) or line(scene, "know_nothing_yet"), tuple(facts))
 
 
@@ -349,6 +359,8 @@ def tally(scene: Scene, game: int) -> Fact | None:
 
 async def weakness(scene: Scene, skill: str, said: str, playing: bool = False) -> bool:
     """"I keep hanging pieces." They have named it themselves, so she takes them at their word."""
+    if scene.name == "lobby" and memory.stranger(scene.room.store):  # the first lesson comes before any work on it
+        return False
     what, habit = plan.GOALS[skill]
     memory.keep(scene.room.store, "about", said, "said")
     if playing:

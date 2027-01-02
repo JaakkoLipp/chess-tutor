@@ -275,6 +275,7 @@ _HUNCH = re.compile(rf"\b{_THEIR_ONE}(?:'s| is| was)? (?:\w+ ){{0,3}}?(?:opinion
 _GUARDED = re.compile(r"\b(?:guard|protect|defend|cover|hold|keep|look(?:ing)? after|watch|shield)\w*\b", re.I)
 
 
+_STRIKES_AT = re.compile(r"\b(?:attack|hit|threaten|tak|captur|win|eat|grab|go(?:es|ing)? (?:for|after))(?:s|es|ing|ed|en)?\b", re.I)
 _CLAUSES = re.compile(r"(?<=[.?!\u2026])\s+|\s*[\u2013\u2014;]\s*|,\s+|\s+(?:and|but|so|because|cause|cos|then|when|while)\s+", re.I)
 _IT = re.compile(rf"{_UNSEEN.pattern}\W+(?:it|him|her|that|that one|this one)\b|\b(?:it|that|that one|which) (?:\w+ ){{0,2}}(?:escaped|slipped)\b", re.I)
 
@@ -287,7 +288,7 @@ _NO_LONGER = re.compile(r"\b(?:was|were|had been|used to be)\b[^.?!]{0,24}\b(?:p
 def noticed(v: Verdict, text: str) -> tuple[str, chess.Square] | None:
     """Nobody has asked them about the answer yet, and they say themselves that they had not seen the piece that strikes, or that
     it worries them ("striker"), that the piece they moved had been guarding the one that falls ("guard"), or that nothing protects
-    that one, whatever they think used to ("bare"). And its square."""
+    that one, whatever they think used to ("bare"). And its square. "all": the piece and what it hits, in one breath."""
     board, blow = scene(v)
     if v.kind == "missed" or blow is None:
         return None
@@ -307,7 +308,9 @@ def noticed(v: Verdict, text: str) -> tuple[str, chess.Square] | None:
                 if blow.to_square in got.targets and blow.to_square != v.move.to_square and blow.to_square in v.board.attacks(v.move.from_square):
                     return "guard", blow.to_square
             elif got.striker:
-                return "striker", blow.from_square
+                whole = next((s for s in _sentences(text.replace("\u2019", "'")) if clause in s), clause)  # "... his pawn went to f6 and attacks my rook"
+                named = _STRIKES_AT.search(whole) and set(parts(v, whole).targets)
+                return "all" if named and named >= set(v.idea.targets) else "striker", blow.from_square
     for clause in said:
         if _HUNCH.search(clause) and parts(v, clause).striker:
             return "striker", blow.from_square
@@ -541,7 +544,7 @@ def wrong_hand(v: Verdict, said: set[chess.PieceType], names: Names, known: bool
     return f"{names.foe}'s {piece} does not reach {square}." if n == 1 else f"None of {names.foe}'s {piece}s can take on {square}."
 
 
-ASKS_BACK = re.compile(r"\brecapture\b|\btakes? back\b", re.I)  # her question was what they could take back with
+ASKS_BACK = re.compile(r"\brecapture\b|\btakes? back with\b|\bwhat takes back\b|\bwith what\b[^.?!]*\btakes? back\b", re.I)  # her question was what they could take back with
 _NOTHING = re.compile(r"^\W*(?:(?:oh|um+|uh+|hm+|well|honestly|i think|i guess|so|ok|okay)\b[\s,.]*)*(?:nothing\b(?!(?:'s| is)? (?:really )?(?:jump\w*|com(?:es|ing) to|i can see|(?:stand|stick|spring|leap)\w* (?:out|to)|obvious))|none\b|no ?body\b|no one\b|no piece\b|no\W*$|not (?:a|one) (?:piece|thing)\b)|\b(?:i (?:can'?t|cannot|couldn'?t)(?= (?:take|recapture|get|do|win)\b|\W*$)|i have nothing\b|nothing (?:can|of mine|left)\b)", re.I)
 _NOT_MINE = re.compile(rf"\b(?:he|she|they)(?:'s| has|'ve| have)(?: got)? (?:something|somebody|some piece)\b[^.?!,]*|{_TROUBLED.pattern}", re.I)  # "he's got something that just takes it", "is it my knight that's in trouble?"
 _SOME = r"(?:something|somebody|some piece|any ?thing|(?:my|the|an) ?other (?:piece|one))"

@@ -49,7 +49,7 @@ SAYS: dict[str, tuple[str, ...]] = {
     ),
     "into_guard": (
         "It was protecting {land} before you took there.",
-        "The {taken} you took there had a protector: the {striker}.",
+        "The {taken} you took there had a protector, {foe}'s {striker}.",
         "{Foe}'s {striker} had been protecting that {taken}.",
         "So the {taken} on {land} was not alone: the {striker} was protecting it.",
     ),

@@ -373,7 +373,7 @@ class Cards(Scene):
         known, secret = ladder(self.facts, self.level)
         fact = next((f for f in known if f.reveals == self.level), None)
         if fact:
-            text = self._pick(fact.data["ask"] if self.level == 1 else aloud(fact))
+            text = self.room.first_hint(fact, self._pick(fact.data["ask"])) if self.level == 1 else self._pick(aloud(fact))
         else:  # nothing to find here. The first hint does not say so: in a game nobody would
             text = self._pick(compose.LINES[f"calm_{self.level}"])
         await self.room.tell(Brief(act=f"hint{self.level}", job="", by_hand=True, facts=(fact,) if fact else (), known=known, secret=secret, names=self.names, now=self.board, before=self.board, fallback=(text,)),

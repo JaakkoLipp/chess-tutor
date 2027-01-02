@@ -157,7 +157,10 @@ class Room:
     async def handle(self, msg: dict) -> None:
         async with self.lock:
             try:
+                asked = self.offer
                 await self._handle(msg)
+                if self.offer != asked:  # the button for a yes comes and goes with the question
+                    await self.show()
             except Exception:
                 log.exception("could not handle %s", msg.get("t"))
                 self.busy = False
@@ -174,6 +177,7 @@ class Room:
                     move = view.board.parse_uci(msg["uci"])
                 except ValueError:
                     return await self.show()
+                self.offer = None
                 await self.top.on_move(move, int(msg.get("ms") or 0))
             case "refused":
                 if msg.get("board") in (None, self.board_id):
@@ -244,12 +248,25 @@ class Room:
                       "movable": {"color": v.movable if dests else None, "dests": dests}, "frame": v.frame, "caption": v.caption or None},
             "tutor": {"mood": self.face, "busy": self.busy},
             "buttons": [{"name": x.name, "label": x.label, "kind": x.kind, "args": x.args} for x in self.top.buttons()],
+            "offer": bool(self.offer) and all(x.name != self.offer[0] for x in self.top.buttons()),
             "overlays": self.top.overlays(),
             "noted": self.noted,
         }
         for scene in self.stack:
             state |= scene.extra()
         return state
+
+    def teach(self, fact) -> str:
+        """What the word behind a hint means. The first three times an idea comes up, and then they know it."""
+        idea, told = fact.data.get("idea", ""), self.store.get("explained", {})
+        if not fact.data.get("means") or told.get(idea, 0) >= 3:
+            return ""
+        self.store.put("explained", told | {idea: told.get(idea, 0) + 1})
+        return self.pick(fact.data["means"])
+
+    def first_hint(self, fact, question: str) -> str:
+        """Step 1 in full: what kind of trouble or chance it is, what that means, and how to look for it."""
+        return " ".join(x for x in (fact.text, self.teach(fact), question) if x)
 
     def pick(self, options) -> str:
         """One of these lines, with an eye on what she has said before."""

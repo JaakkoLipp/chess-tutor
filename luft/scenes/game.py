@@ -56,6 +56,7 @@ class Game(Scene):
         self.times: list[int] = []
         self.easy: list[bool] = []
         self.stops: list[int] = []
+        self.offered = -99  # the move at which they last offered a draw
         self.let_go, self.owned = -1, 0  # the half move of the last mistake she only wrote down, and how often she has said that she saw it
         self.notes: list[int] = []  # rows of mistakes she has written down
         self.curve: dict[int, int] = {}  # half move -> the student's chance to win
@@ -309,7 +310,7 @@ class Game(Scene):
         if event and event not in self.said and self.room.rng.random() < 0.6 and (said := banter.line(self.room.store, self.foe.id, event, self.room.rng)):
             self.said.add(event)
             await self.room.foe_says(self.foe, said)
-        if won and before.is_capture(move) and self.let_go == before.ply() - 1 and self.owned < 2 and self.room.settings["interrupts"] in ("some", "many"):
+        if won and before.is_capture(move) and self.let_go == before.ply() - 1 and self.owned < 3 and self.room.settings["interrupts"] in ("some", "many"):
             self.owned += 1  # she has seen it, and did not stop the game for it: that should not look as if nobody had been watching
             await asked.say(self, "for_later", asked.line(self, "for_later", piece=chess.piece_name(before.piece_type_at(move.to_square))))
 
@@ -386,8 +387,8 @@ class Game(Scene):
             case "takeback":
                 await self.on_act("takeback", {})
             case "hint" | "tell_me" | "no_idea" if not self.result:
-                await asked.think(self, self.board)
-            case "resign" if not self.result and ("?" in text or not _I_RESIGN.search(text)):  # "should I resign?" is a question
+                await asked.think(self, self.board, text)
+            case "resign" if not self.result and ("?" in text or not _I_RESIGN.search(text) or len(text.split()) > 6):  # "should I resign?" is a question, and "I give up, I am not made for this" says how they feel
                 await self._shall_i_resign()
             case "resign":
                 await self.on_act("resign", {})
@@ -400,6 +401,15 @@ class Game(Scene):
                 await self._think_aloud(heard.mentions, text)
             case _:
                 await talk.reply(self, heard)
+
+    async def _draw_offered(self) -> None:
+        """Whoever stands better plays on, and so does everybody as long as the game has hardly begun."""
+        win, n = await self._chances(), self.board.fullmove_number
+        yes = win >= 62 or win >= 44 and n >= 25 and n - self.offered >= 8
+        self.offered = n
+        await self.room.foe_says(self.foe, self.room.pick(banter.DRAW[yes]))
+        if yes:
+            await self._finish("drawn", "agreement")
 
     async def _shall_i_resign(self) -> None:
         """An honest word about the game, and the decision stays theirs: both buttons are there."""
@@ -455,6 +465,8 @@ class Game(Scene):
 
     async def on_act(self, name: str, args: dict) -> bool:
         match name:
+            case "offer_draw" if not self.result:
+                await self._draw_offered()
             case "look_back" if not self.result and self.board.turn == self.you:  # a move she had only written down, and they want to talk about it now
                 row = self.room.store.row("select * from mistakes where id = ? and game = ?", args.get("id"), self.id)
                 if not row:

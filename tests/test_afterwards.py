@@ -1,11 +1,14 @@
 """What the student says when a position is over, in the middle of a game, or to somebody they have only just met."""
 
+import random
+
 import chess
 import pytest
 from test_room import Desk, analyst  # noqa: F401
 
 from luft.board.judge import judge
 from luft.board.model import Names
+from luft.scenes import asked
 from luft.scenes.cards import Cards, Task
 from luft.scenes.lobby import Lobby
 from luft.scenes.moment import Moment
@@ -218,3 +221,201 @@ async def test_how_does_he_play(analyst):
     await d.game([])
     await d.say("What is his style? What do I have to watch out for?")
     assert "traps" in d.last
+
+
+async def test_a_draw_is_offered_and_answered(analyst):
+    """Level and late: agreed. Level and early: played on. And a question about it offers nothing yet."""
+    d = Desk(analyst)
+    await d.game([], "8/5pk1/6p1/8/8/6P1/5PK1/8 w - - 0 41")
+    game = d.room.top
+    await d.say("Can I offer him a draw?")
+    assert d.written in {x.format(he="he", foe="Tomasz", Foe="Tomasz") for x in compose.LINES["may_offer"]} and not game.result
+    await d.say("yes")
+    assert game.result == "drawn" and game.reason == "agreement"
+    d = Desk(analyst)
+    await d.game(["e2e4", "e7e5"])
+    await d.say("I would like to offer a draw now.")
+    assert not d.room.top.result and any(m["t"] == "foe" for m in d.got) and not any(m["t"] == "tutor" for m in d.got)
+
+
+@pytest.mark.parametrize(("words", "entry"), [("How do I win an endgame like this?", "endgame"), ("how do I win?", "mate"), ("how does a game end", "mate"), ("how do i win a game of chess", "mate")])
+async def test_how_to_win(words, entry):
+    assert glossary.find(words)[0].id == entry
+
+
+async def test_who_names_both_pieces_has_said_it_all(analyst):
+    """"I did not notice his pawn went to f6 and attacks my rook": nobody has to ask where that pawn can go."""
+    v = await judge(analyst, chess.Board("8/6kp/5pp1/4R3/8/7P/5rPK/8 w - - 0 31"), chess.Move.from_uci("h3h4"))
+    words = "Oh! I was so busy with my own plan that I did not notice his pawn went to f6 and attacks my rook."
+    assert answers.noticed(v, words)[0] == "all"
+    assert answers.noticed(v, "I did not notice the pawn on f6")[0] == "striker"
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await d.room.push(Moment(d.room, v, Names(chess.WHITE, "Tomasz", "he", "him", "his"), ms=9000, source="review"))
+    await d.quiet()
+    await d.say(words)
+    assert d.acts[-1] == "found", d.last
+
+
+async def test_the_habit_fits_the_size_of_the_mistake(analyst):
+    """One move deep, and nothing said about it: then "look three moves further" is no advice."""
+    v = await judge(analyst, chess.Board("6k1/2Rn1pbp/5np1/1P2p3/4b3/4B2P/1r1NBPP1/6K1 w - - 0 21"), chess.Move.from_uci("c7d7"))
+    d = diagnosis.Diagnosis(signs=diagnosis.signs(v))
+    d.add("stopped_early", 0.5, "")
+    how = diagnosis.fact(d)
+    assert d.error == "stopped_early" and not d.clear and how.data["habit"] not in diagnosis.ERRORS["stopped_early"]["habit"]
+
+
+class Picks:
+    """A language model that has one answer."""
+
+    ready = True
+
+    def __init__(self, id: str):
+        self.id = id
+
+    async def json(self, *args, **kwargs):
+        return {"id": self.id}
+
+
+async def test_the_model_picks_an_answer_and_writes_none():
+    words = "why does she bring her lady out so soon?"
+    assert not glossary.find(words)
+    assert (await glossary.nearest(Picks("queen_early"), words)).text.startswith("A queen that comes out early")
+    assert await glossary.nearest(Picks("none"), words) is None
+    assert await glossary.nearest(Picks("maren"), words) is None and await glossary.nearest(Picks("made_up"), words) is None
+
+
+async def test_more_moments_than_one_sitting(analyst):
+    """Five were announced and three were shown: then she says that there are two more, and home offers those two."""
+    from luft.lessons import today
+    from luft.scenes.review import Review
+
+    line = "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d7d5 e4d5 f6d5 d1f3 f7f6 c4d5 c6d4 f3h5 g7g6 h5h4 d8d5".split()
+    d = Desk(analyst)
+    s = d.room.store
+    id = s.add("games", started=s.stamp(), ended=s.stamp(), foe="tomasz", foe_rating=830, you="white", moves=line, result="lost", reason="resignation", curve=[50] * 17 + [20] * 2)
+    for ply, lost in ((4, 10), (8, 12), (10, 20), (12, 25), (16, 30)):
+        b = chess.Board()
+        for u in line[:ply]:
+            b.push_uci(u)
+        s.add("mistakes", game=id, ply=ply, at=s.stamp(), source="game", fen=b.fen(), played=line[ply], reply="d8d5", better="a2a3", idea="loose", kind="allowed", win_before=50, win_after=50 - lost, ms=1500)
+    review = Review(d.room, id)
+    assert [r["ply"] for r in review.moments] == [10, 12, 16] and review.rest == 2
+    for r in review.moments:
+        s.set("mistakes", r["id"], told=1)
+    await d.room.push(Lobby(d.room))
+    d.room.stack.append(review)
+    await review._end()
+    assert "two more" in d.last.lower()
+    assert next(o for o in today.offers(s, 800) if o["kind"] == "review")["line"] == "Two moments to talk about."
+
+
+async def test_the_first_words_are_kept_and_not_asked_again(analyst):
+    """Somebody new tells how they lose before there has been a lesson. The lesson does not ask for it once more."""
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await d.say("Hi. A friend told me about this. I keep losing games I was winning, I just hang my pieces.")
+    s = d.room.store
+    note = s.row("select * from notes where kind = 'about'")
+    assert note and "friend" not in note["text"] and "hang my pieces" in note["text"]
+    assert d.acts[-1] == "offer" and "quarter of an hour" in d.last
+    await d.say("yes")
+    assert d.room.top.name == "lesson" and "usually look like" not in d.last
+    await d.say("I want to beat my brother in law")
+    assert not any("usually look like" in b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"])
+
+
+async def test_how_do_i_get_better_leads_to_the_first_lesson(analyst):
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await asked.progress(d.room.top, "how do I get better?")
+    assert d.written in compose.LINES["see_you_play"]
+    await d.say("yes")
+    assert d.room.top.name == "lesson"
+
+
+OPENED = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+
+
+async def _in_game(analyst, fen: str, you: str = "white") -> Desk:
+    d = Desk(analyst)
+    await d.game([], fen, you)
+    return d
+
+
+async def test_can_i_take_that_is_thinking_aloud(analyst):
+    """A plain yes would be advice. She asks what the other side does then."""
+    d = await _in_game(analyst, "r1bqkb1r/pppp1ppp/2n2n2/4N3/4P3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 4", "black")
+    await d.say("Can I take the knight on e5?")
+    assert d.acts[-1] == "aloud", (d.acts[-1], d.last)
+
+
+async def test_she_takes_up_what_they_have_seen(analyst):
+    eyes = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 5 4"
+    d = await _in_game(analyst, eyes, "black")
+    await asked.threat(d.room.top, d.room.top.view().board, "does she want to take on f7?")
+    assert "bishop on c4" in d.written and d.written.split(". ", 1)[1] in compose.lines("it_holds", he="he", square="f7"), d.written
+    mate = "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3"
+    d = await _in_game(analyst, mate, "black")
+    await asked.threat(d.room.top, d.room.top.view().board, "she wants to take on f7 with queen and bishop?")
+    assert d.written in compose.lines("threat_named", he="he"), d.written
+
+
+async def test_a_plan_has_to_wait_when_something_hangs(analyst):
+    d = await _in_game(analyst, "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3", "black")
+    await asked.think(d.room.top, d.room.top.view().board, "I have no idea. What is my plan?")
+    assert any(d.written.startswith(x) for x in compose.LINES["before_a_plan"]), d.written
+
+
+async def test_she_can_explain_her_own_drawing(analyst):
+    d = await _in_game(analyst, "r4rk1/pp3ppp/8/8/4n3/2B5/1N3PPP/R3R1K1 w - - 0 25")
+    await d.say("What do the red arrows mean?")
+    assert "knight on e4 can take your bishop on c3" in d.written or d.written in compose.LINES["drawing"], d.written
+    await d.say("and what are the red stripes?")
+    assert "weak square" in d.written or d.written in compose.LINES["drawing"], d.written
+
+
+async def test_a_yes_has_a_button_as_long_as_it_is_asked(analyst):
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await asked.progress(d.room.top, "how do I get better?")
+    assert d.room.state()["offer"]
+    await d.say("no, not now")
+    assert not d.room.state()["offer"]
+
+
+async def test_a_protector_they_had_forgotten(analyst):
+    fen = "r3r1k1/pp3ppp/8/8/4n3/2B5/PN3PPP/R3R1K1 w - - 0 25"
+    b = chess.Board(fen)
+    v = await judge(analyst, b, chess.Move.from_uci("b2c4"))
+    assert v.is_mistake
+    d = Desk(analyst)
+    await d.room.push(Lobby(d.room))
+    await d.room.push(Moment(d.room, v, Names(chess.WHITE, "Rosa", "she", "her", "her"), ms=9000, source="review"))
+    await d.say("My knight on b2 was not protected, so I put it on a protected square.")
+    assert "did have a protector: your bishop on c3" in d.last, d.last
+
+
+FAR_BISHOP = ("rnbqkb1r/p2ppnpp/2p5/1p6/8/1P1P1Q2/P1P2PPP/RNB1K1NR b KQkq - 0 7", "f7g5")
+
+
+async def test_who_only_presses_buttons_hears_what_was_wrong(analyst):
+    """Take it back, play something better: then she may say it."""
+    d = Desk(analyst)
+    v = await judge(analyst, chess.Board(FAR_BISHOP[0]), chess.Move.from_uci(FAR_BISHOP[1]))
+    await d.room.push(Lobby(d.room))
+    await d.room.push(Moment(d.room, v, Names(chess.BLACK, "Rosa", "she", "her", "her"), ms=9000, source="review"))
+    await d.room.handle({"t": "act", "name": "takeback", "args": {}})
+    await d.move(v.best[0].moves[0].uci())
+    said = " ".join(b["text"] for m in d.got if m["t"] == "tutor" for b in m["beats"])
+    assert "bishop takes your knight on g5" in said, said
+
+
+def test_a_move_is_not_named_twice_in_one_breath():
+    from types import SimpleNamespace
+
+    past = SimpleNamespace(when="on Monday", foe="Pekka", data={"cause": SimpleNamespace(kind="before", words={"victim": "pawn on e4", "striker": "queen", "land": "e4", "mover": "knight"})})
+    for seed in range(8):
+        text = compose.same_way(past, random.Random(seed), first="that move")
+        assert "hat move" in text

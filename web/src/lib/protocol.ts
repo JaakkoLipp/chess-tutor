@@ -112,6 +112,8 @@ export interface RoomState {
   tutor: { mood: Mood; busy: boolean };
   buttons: Button[];
   /** What to look out for. strength 1 = beginner, 0 = faded out; `after`: ms the student first looks for themselves. */
+  /** She has asked "shall we?", and no button says yes to it yet. */
+  offer?: boolean;
   overlays: { threats: Mark[]; weak: Square[]; strength: number; after?: number };
   noted: number;
 }

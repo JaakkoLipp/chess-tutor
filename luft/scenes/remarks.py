@@ -278,6 +278,16 @@ async def _who_is(scene: Scene, m: re.Match, said: str) -> bool:
     return await _offer(scene, f"{text} {asked.line(scene, 'a_game_with')}", "start_game", opponent=foe.id)
 
 
+async def _a_draw(scene: Scene, m: re.Match, said: str) -> bool:
+    """A question about a draw gets an answer, and whoever wants to offer one does so."""
+    if scene.name != "game":
+        return False
+    if "?" in said or re.match(r"\W*(?:can|could|may|should|shall)\b", said, re.I):
+        return await _offer(scene, asked.line(scene, "may_offer"), "offer_draw")
+    await scene.room.act("offer_draw", {})
+    return True
+
+
 async def _their_style(scene: Scene, m: re.Match, said: str) -> bool:
     """"How does he play?" """
     foe = EVERYONE.get(getattr(getattr(scene, "foe", None), "id", ""))
@@ -606,6 +616,7 @@ REMARKS: tuple[tuple[str | tuple[str, ...], re.Pattern, str | Answer], ...] = (
     (("playing", "after"), _SHOULD, _should_have),
     (("playing",), _re(r"\bdo you think (?:he|she|they|\w+) (?:saw|sees|noticed|notices|spotted|knows|realis\w+|realiz\w+)\b|\b(?:maybe|hope|hopefully|i think|i bet) (?:he|she|they) (?:did not|didn'?t|does not|doesn'?t|won'?t|will not) (?:see|notice|spot|realis\w+|realiz\w+)\b"), "assume_so"),
     (("playing",), _re(r"\b(?:is|how) (?!(?:this|that|it|my|your|the|there|a)\b)\w+ (?:\w+ )?(?:good|strong|any good|better than me|stronger than me)\W*$|\bhow (?:good|strong) is (?:he|she|\w+)\b|\b(?:his|her|their|\w+'s) (?:rating|elo|level)\b"), _how_good),
+    (("playing",), _re(r"\b(?:offer\w*|propos\w*|suggest\w*|agree (?:to|on)|settle for|want|like|ask (?:\w+ )?for|have|make it|call it|take) (?:\w+ ){0,3}draw\b|^\W*(?:a )?draw\W*$|\bhow about a draw\b"), _a_draw),
     (("playing",), _re(r"\b(?:his|her|their|\w+'s) (?:playing )?style\b|\bhow does (?:he|she|(?!(?:this|that|it|my|the|a|one|your)\b)\w+) (?:usually |normally |like to )?play\W*$|\bwhat (?:kind|sort) of player\b"), _their_style),
     (("playing",), _re(r"\bmy (?:queen|rook|bishop|knight|horse|king)s? (?:is|are|has|looks?|feels?|does|do) (?:\w+ ){0,3}?(?:stuck|trapped|bad|useless|passive|nothing|no squares?|nowhere|sad|sleeping|asleep|lazy|locked in|shut in)\b|\b(?:don'?t|do not) (?:like|know what to do with) my (?:queen|rook|bishop|knight|horse)\b"), _own_piece),
     (("playing",), _re(r"^\W*(?:(?:the |my )?(?:one|pawn|piece) )?(?:on )?([a-h][1-8])\W*$"), _that_square),

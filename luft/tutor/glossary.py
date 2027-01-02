@@ -78,7 +78,7 @@ ENTRIES = (
     Entry("king_moves", _moves("king"), "One square in any direction, never onto a square that is attacked. And once in a game it may castle.", exact=True),
     Entry("pawn_moves", _moves("pawn"), "One square forwards, or two from where it starts. It takes diagonally, one square ahead, and it never goes back.", exact=True),
     Entry("check", r"\bwhat(?:'s| is| does)? (?:a |it |being )?(?:in )?check(?: mean)?\W*$", "Check means that the king is attacked. You must deal with it at once: take the attacker, put something in between, or move the king.", exact=True),
-    Entry("mate", r"\bwhat(?:'s| is| does)? (?:a )?(?:check)?mate(?: mean)?\W*$|\bhow (?:do|can|does) (?:i|you|one|a game) (?:win|end)\b", "Checkmate: the king is attacked, and nothing gets him out of it. Then the game is over.", exact=True),
+    Entry("mate", r"\bwhat(?:'s| is| does)? (?:a )?(?:check)?mate(?: mean)?\W*$|\bhow (?:do|can|does) (?:i|you|one|we|a game) (?:win|end)(?: (?:a|the|this) (?:game|match)(?: of chess)?| at chess| in chess)?\W*$", "Checkmate: the king is attacked, and nothing gets him out of it. Then the game is over.", exact=True),
     Entry("always_castle", r"\b(?:always|really|ever) (?:have to |need to |want to |should )?castle\b|\bwhy (?:do|should|would) (?:i|we|people|you|one) (?:\w+ )?castle\b|\bdo (?:i|you|we) (?:\w+ )?(?:have|need) to castle\b|\bwhat is castling (?:good )?for\b", "Nearly always, and early. In the middle the king is in everybody's way, and the rook in the corner does nothing. When the queens are gone it matters less.", exact=True, ways=(
         "You do not have to. But a king in the middle is easy to get at while the queens are on, and castling brings a rook into the game as well.",)),
     Entry("for_beginners", r"\b(?:good|ok|okay|easy|hard|right|too (?:hard|difficult)) for (?:a |an? absolute )?(?:beginners?|me|my level|someone like me)\b|\bat my level\b", "At your level every opening is fine that puts a pawn in the centre and brings the pieces out. Take one and stay with it for a while.", exact=True),
@@ -126,7 +126,7 @@ ENTRIES = (
     Entry("opening", r"\bopenings?\b|first moves|start the game", "In the opening put a pawn in the centre, bring out knights and bishops, castle, and connect the rooks. Move each piece once if you can, and leave the queen at home for a while."),
     Entry("center", r"cent(?:er|re)", "The centre is the four squares in the middle: d4, e4, d5 and e5. Pieces that stand there, or look at it, reach both sides of the board quickly."),
     Entry("development", r"develop", "Development means bringing your pieces from their first squares to places where they do something. A piece at home does not take part in the game."),
-    Entry("queen_early", r"queen (?:out )?early|early queen", "A queen that comes out early gets chased by smaller pieces, and each chase gives the other side a free developing move."),
+    Entry("queen_early", r"queen (?:out )?early|early queen", "A queen that comes out early gets chased by smaller pieces, and each chase gives the other side a free developing move. People do it because it wins quickly against anyone who does not look at what she attacks.", exact=True),
     Entry("italian", r"italian", "The Italian game starts with king's pawn two squares on both sides, knights out to f3 and c6, and White's bishop to c4, where it looks at f7."),
     Entry("scholars", r"scholar|four[- ]move mate|4 move mate", "Scholar's mate is an early attack on f7 with White's queen and the bishop on c4. Black's queen on e7 protects f7 against both of them. After that White's queen is out too early, and Black's pieces come out while she runs."),
     Entry("fried_liver", r"fried liver", "The Fried Liver is White's knight going to g5 against f7, with the bishop on c4 behind it. When Black's knight has taken back on d5, White takes on f7 with the knight and pulls the king out. Black avoids it by moving the attacked knight to a5 instead of taking back."),
@@ -164,6 +164,10 @@ ENTRIES = (
     Entry("opposition", r"opposition", "Two kings are in opposition when they face each other with one square between them. The side that does not have to move is the one who holds it, because the other king must give way."),
     Entry("kq_mate", r"mate with (?:a |the )?(?:king and )?queen|queen mate", "To mate with king and queen: put the queen a knight's move away from the lonely king and follow it to the edge, then bring your own king close and give mate. Look out for stalemate."),
     Entry("kr_mate", r"mate with (?:a |the )?(?:king and )?rook|rook mate|ladder", "To mate with king and rook: cut the king off with the rook, bring your king opposite to it, and check from the side when the kings face each other. That drives it back one row at a time."),
+    Entry("pawn_pushes", r"\bpush(?:ing)? (?:my |the |your )?pawns?\b", "A pawn cannot go back, and the squares it has passed are no longer protected by it. Push in the centre early, leave the pawns in front of your castled king alone, and push a passed pawn in the endgame.", exact=True),
+    Entry("under_attack", r"\b(?:defend|stop|beat|handle) (?:against )?(?:an? |the )?early attack", "An early attack usually aims at one square with two pieces. Protect that square once more, or swap one of the attackers off. When nothing falls, the attacker has pieces standing about, and you have yours in the game.", exact=True),
+    Entry("how_far", r"\bhow (?:many moves|far) (?:ahead|deep)\b", "My move, the answer, and my move after that: three steps are enough for most positions at your level. Seeing those every time is worth more than seeing ten now and then.", exact=True),
+    Entry("take_back", r"\balways (?:take|recapture) back\b|\balways recapture\b", "Mostly yes, but not without looking. There may be a check or a bigger capture first, and it matters which piece takes back.", exact=True),
     # this app and me
     Entry("scale", r"\b(?:lichess|chess\.?com|fide|uscf)\b[^.?!]*\b(?:or|number|rating|scale|level|points?|elo)\b[^.?!]*\?|\b(?:what|which) (?:scale|site|kind of (?:rating|number))\b|\bwhat (?:does|is|do you mean (?:by|with)) (?:that |this |the |a |your )?(?:number|\d{3,4})\b|\bwhere (?:does|did|do you get) (?:that|the|this) (?:number|\d{3,4})\b",
           "That number is my own estimate. I compare your moves with what people of each level play on Lichess, so it is closest to a Lichess rating. On Chess.com the same player usually has a lower number.",
@@ -188,6 +192,23 @@ def about_her(text: str) -> bool:
 
 _ASKS = re.compile(r"\?\s*$|^\W*(?:(?:and|but|so|ok|okay|hm+|um+|well|wait|sorry|maren)\b\W*)*(?:what|how|why|when|which|who|where|is|are|do|does|did|can|could|should|shall|would|will|may|explain|tell|teach|show|remind|define)\b", re.I)
 _REFERS = re.compile(r"\b(?:what|how|why)\b.{0,12}\b(?:that|it|this|those|they|them)\b", re.I)
+
+
+_NEAREST = {"type": "object", "additionalProperties": False, "required": ["id"], "properties": {"id": {"type": "string"}}}
+_PICKS = """A chess student has asked a question. Below are the only answers there are, each with its id.
+Reply with the id of the answer that really answers the question, or with "none". An answer about a related topic that leaves the question open is "none".
+A question about this very position, a move in it, or who stands better is always "none".
+
+"""
+
+
+async def nearest(llm, text: str) -> Entry | None:
+    """The same question in other words: "why does she bring her queen out so soon?" The model only says which of these texts
+    answers it. What the student gets to hear is the text."""
+    if not llm.ready or len(text.split()) < 3:
+        return None
+    out = await llm.json(_PICKS + "\n".join(f"{e.id}: {e.text[:150]}" for e in ENTRIES if not e.more), text, _NEAREST, max_tokens=20)
+    return next((e for e in ENTRIES if out and e.id == out["id"] and not e.more), None)
 
 
 def find(text: str, limit: int = 2) -> list[Entry]:

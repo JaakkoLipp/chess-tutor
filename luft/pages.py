@@ -37,7 +37,7 @@ async def people(request: Request) -> dict:
 
 
 GAMES = ("select g.*, (select count(distinct m.fen) from mistakes m where m.game = g.id) as moments, "
-         "(select count(distinct m.fen) from mistakes m where m.game = g.id and m.solved = 0 and m.fen not in (select fen from mistakes where game = g.id and solved = 1)) as open from games g")
+         "(select count(distinct m.fen) from mistakes m where m.game = g.id and m.solved = 0 and m.told = 0 and m.fen not in (select fen from mistakes where game = g.id and (solved = 1 or told = 1))) as open from games g")
 
 
 def _game(s, r: dict) -> dict:

@@ -44,7 +44,9 @@ class Review(Scene):
         self.who = Names(self.you, p.name, p.he, p.him, p.his)
         self.moves = [chess.Move.from_uci(u) for u in json.loads(self.g["moves"])]
         rows = sorted(memory.moments(s, game), key=lambda r: r["win_after"] - r["win_before"])
-        open_ = [r for r in rows if not (r["told"] and r["solved"])][:MOST]
+        waiting = [r for r in rows if not r["told"] and not r["solved"]]
+        open_ = (waiting or [r for r in rows if not (r["told"] and r["solved"])])[:MOST]
+        self.rest = max(0, len(waiting) - MOST)  # three are enough for one sitting
         self.moments = sorted(open_, key=lambda r: r["ply"])
         self.all = rows
         self.good = next((x for x in reversed(s.get("good", [])) if x["game"] == game), None)
@@ -227,7 +229,9 @@ class Review(Scene):
         rows = self.room.store.rows("select n.id, n.text from notes n join mistakes m on n.source = 'mistake ' || m.id where n.kind = 'takeaway' and m.game = ? order by n.id desc", self.g["id"])
         newest = self.room.store.value("select max(id) from notes where kind = 'takeaway'")
         keep = next((r for r in rows if r["id"] != newest), None)
-        await self._tell("review_end", self._line("takeaway", words=keep["text"].rstrip(".")) if keep else self._line("review_end"), cues=[[CLEAR]])
+        last = self._line("takeaway", words=keep["text"].rstrip(".")) if keep else "" if self.rest else self._line("review_end")
+        rest = self._line("the_rest", n=number(self.rest), are="is" if self.rest == 1 else "are", them="it" if self.rest == 1 else "them") if self.rest else ""
+        await self._tell("review_end", f"{last} {rest}".strip(), cues=[[CLEAR]])
 
     async def resume(self, result: dict) -> None:
         if "solved" in result:

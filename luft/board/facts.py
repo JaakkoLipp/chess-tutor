@@ -253,7 +253,7 @@ def _hints(s: Story) -> list[Fact]:
         return _ask(options, flags, w, fen + step, said)
 
     out = [Fact("idea", "idea", told(hints.IDEA[i.id], "1"), 1, fen, tone="idea",
-                data={"idea": i.id, "gain": i.gain, "ask": ask(hints.IDEA_ASK[i.id], "1"), "proof": _idea_proof(s, flags)})]
+                data={"idea": i.id, "gain": i.gain, "ask": ask(hints.IDEA_ASK[i.id], "1"), "means": ask(hints.MEANING.get(i.id, ()), "1"), "proof": _idea_proof(s, flags)})]
     rings = [start for start in hit if i.id != "defender" or start == hit[-1]]
     if i.id in ("mate", "backrank"):
         rings = [s.start.king(not s.hunter)]
@@ -269,7 +269,7 @@ def _hints(s: Story) -> list[Fact]:
     else:
         who = told(hints.WHO, "3")
         out.append(Fact("who", "piece", who, 3, fen, (first.from_square,), tone="idea",
-                        data={"idea": i.id, "ask": ask(hints.WHO_ASK, "3", who), "whole": ask(hints.WHO_ASK, "3") if "now" in flags else [], "proof": [_on(s.start, first.from_square), ["legal", first.uci()]]}))
+                        data={"idea": i.id, "ask": ask(hints.WHO_ASK, "3", who), "whole": ask(hints.WHO_ASK, "3"), "proof": [_on(s.start, first.from_square), ["legal", first.uci()]]}))
     return out
 
 
@@ -827,7 +827,7 @@ def _cause(v: Verdict, names: Names) -> list[Fact]:
     if c is None or v.idea.ply and c.kind in ("before", "made", "paired"):  # that the first move of a longer line was possible before does not say that all of it was
         return []
     ways = [hints.fill(t, c.words | {"foe": names.foe}) for t in hints.usable(cause.SAYS[c.kind], {c.words["mover"]})]
-    return [Fact("cause", "cause", hints.pick(ways, after.fen())[0], 4, after.fen(), data={"cause": c.kind, "ways": ways, "before": v.board.fen(), "proof": c.proof})]
+    return [Fact("cause", "cause", hints.pick(ways, after.fen())[0], 4, after.fen(), data={"cause": c.kind, "words": c.words, "ways": ways, "before": v.board.fen(), "proof": c.proof})]
 
 
 def threat_facts(passed: chess.Board, line: Line, idea: Idea, names: Names) -> list[Fact]:

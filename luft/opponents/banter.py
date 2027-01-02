@@ -11,6 +11,9 @@ import random
 from luft.store.db import Store
 from luft.store.memory import number, record
 
+DRAW = {True: ("A draw, then. Agreed.", "Agreed, a draw.", "Yes. Neither of us gets any further here."),
+        False: ("No, I'd like to play on.", "Not yet. There's still something in it for me.", "I'd rather see how this ends.", "No draw. It's your move.")}
+
 LINES: dict[str, dict[str, tuple[str, ...]]] = {
     "pekka": {
         "hello": ("I brought my own cushion. Shall we?", "Forty years on the number six tram, and I still can't sit still.", "If it's free, I'm having it. You have been warned."),

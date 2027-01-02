@@ -11,7 +11,7 @@ from dataclasses import replace
 import chess
 
 from luft.board import words
-from luft.board.facts import line_facts, point
+from luft.board.facts import line_facts, mistake_facts, point
 from luft.board.judge import follow, judge
 from luft.board.model import VALUE, Fact, Names, Verdict
 from luft.scenes import asked, talk
@@ -130,7 +130,8 @@ class Explore(Scene):
                 board.push(m)
             cues.append([*beat, *draw([f])])
             boards.append(board)
-        verdict = Fact("verdict", "verdict", self.room.pick(compose.THAT_IS_WHY), 0, data={"drop": v.drop})
+        how = next((f for f in mistake_facts(v, self.who) if f.id == "cause"), None) if v.kind == "allowed" and self.start.turn == self.who.you else None
+        verdict = Fact("verdict", "verdict", self.room.pick(how.data["ways"] if how else compose.THAT_IS_WHY), 0, data={"drop": v.drop})  # what made it possible says more than "that is why"
         await self.room.tell(Brief(act="explore", job="", by_hand=True, steps=(*steps, verdict), facts=(*steps, verdict), names=self.who, now=self.start, before=self.start, after=(*boards, board)),
                              cues=[*cues, [{"do": "wait", "ms": 700}, CLEAR, place(self.start, "whatif")]])
 

@@ -268,7 +268,12 @@ _IDIOM = re.compile(r"\W+(?:(?:good|better|more|some|any|no|a|an|the|my|your|his
                     r"(?:care|time|look|moment|minute|second|break|breath|while|step back|notes?|into account|it (?:easy|slow|slowly)|for granted|too long|so long|part in|place|turns)\b", re.I)
 
 
+# "The queen, to h5, that's check": a pause for breath, and still one move. Blanks, so that every word keeps its place.
+_BREATH = re.compile(r"(\b(?:king|queen|rook|bishop|knight|horse|pawn))([\s,.\u2026\u2013\u2014-]*[,.\u2026\u2013\u2014][\s,.\u2026\u2013\u2014-]*)(?=(?:to|takes) [a-h][1-8]\b)", re.I)
+
+
 def _read(text: str) -> list[Word]:
+    text = _BREATH.sub(lambda m: m[1] + " " * len(m[2]), text)
     words = [Word(m.group().lower().replace("’", "'"), m.start(), m.end()) for m in _WORDS.finditer(text)]
     chess_talk = any(w.text in _KINDS or w.text in _TAKES or w.text in _CHECKS or _SQUARE.fullmatch(w.text) for w in words)
 

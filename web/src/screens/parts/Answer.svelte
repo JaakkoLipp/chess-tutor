@@ -7,6 +7,7 @@
   let { desk, hint = 'Say it or type it' }: { desk: Desk; hint?: string } = $props();
 
   let text = $state('');
+  const chips = $derived([...(desk.room?.offer ? ['Yes, please'] : []), ...desk.chips]);
   const listening = $derived(desk.mic.state === 'listening' || desk.mic.state === 'asking');
   const placeholder = $derived(listening ? 'Listening' : desk.mic.state === 'writing' ? 'Writing it down' : hint);
   const note = $derived(desk.mic.problem || desk.error || (desk.online ? '' : 'The connection is gone. Trying again.'));
@@ -20,9 +21,9 @@
 </script>
 
 <div class="answer">
-  {#if desk.chips.length}
+  {#if chips.length}
     <div class="chips">
-      {#each desk.chips as chip (chip)}<button onclick={() => desk.say(chip, 'text')}>{chip}</button>{/each}
+      {#each chips as chip (chip)}<button onclick={() => desk.say(chip, 'text')}>{chip}</button>{/each}
     </div>
   {/if}
   <form class={{ listening }} onsubmit={send}>
