@@ -35,7 +35,12 @@ def hello(room) -> Brief | None:
     if last and last > s.stamp(hours=-AWAY):
         return None
     if not s.value("select count(*) from games where result is not null") and not s.value("select count(*) from lessons where ended is not null"):
-        return Brief(act="hello", job="", by_hand=True, fallback=(room.pick(compose.LINES["hello_first"]),))
+        if not s.value("select count(*) from said where who = 'you'"):
+            return Brief(act="hello", job="", by_hand=True, fallback=(room.pick(compose.LINES["hello_first"]),))
+        goal = next(iter(memory.notes(s, "goal", 1)), None)  # they have talked, and nothing has been played yet: she does not tell them her name twice
+        words = memory.quotable(goal.data["quote"]) if goal else ""
+        text = room.pick(compose.lines("hello_met_goal", words=words, when=goal.when) if words else compose.LINES["hello_met"])
+        return Brief(act="hello", job="", by_hand=True, recall=goal if words else None, fallback=(text,))
     now = s.now().astimezone()
     days = (now.date() - datetime.fromisoformat(last).astimezone().date()).days if last else 0
     away = "again" if days < 1 else "back" if days < 4 else "days" if days < 14 else "long"

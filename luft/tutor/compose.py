@@ -1642,6 +1642,16 @@ LINES: dict[str, tuple[str, ...]] = {
     ),
     # Hello. How long they were away, and then one thing she remembers. Said once a day, so there have to be many.
     "hello_first": ("I am Maren. Sit down, the board is set.\nWhat brings you here?", "Come in, sit down. I am Maren.\nWhat brings you to a chess board?"),
+    "hello_met": (  # they have talked with her, and nothing has been played yet
+        "There you are again. We have not moved a piece yet.",
+        "Good, you came back. Shall we begin with the first lesson?",
+        "Come in. The last time we only got as far as talking.",
+    ),
+    "hello_met_goal": (
+        "There you are again.\n\"{Words}\", you told me {when}. Shall we begin?",
+        "Good, you came back.\nYou told me {when}: \"{words}.\" The first lesson is where that starts.",
+        "Come in, sit down. I have not forgotten what you want.\n\"{Words}\", you said {when}.",
+    ),
     "hello_again": (
         "There you are again.",
         "Back again? Good.",

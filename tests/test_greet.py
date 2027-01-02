@@ -44,6 +44,18 @@ def test_somebody_new_hears_who_she_is():
     assert "Maren" in _says(room) and greet.hello(room) is None  # and not a second time when the page is loaded again
 
 
+def test_who_has_talked_with_her_does_not_hear_her_name_again():
+    """Yesterday they told her what they want, and played nothing. "I am Maren. What brings you here?" would be a slap."""
+    for seed in range(12):
+        room = _room(seed)
+        with _before(room.store, 1):
+            room.store.said("you", "I want to beat my brother in law")
+            if seed % 2:
+                room.store.add("notes", at=room.store.stamp(), kind="goal", text="I want to beat my brother in law", source="said")
+        text = _says(room)
+        assert "Maren" not in text and ("brother in law" in text and "yesterday" in text) == bool(seed % 2), text
+
+
 def test_who_was_here_a_moment_ago_is_not_greeted():
     room = _room()
     with _before(room.store, 2 / 24):
